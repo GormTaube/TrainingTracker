@@ -1,6 +1,6 @@
-# Werks
+# TrainingTracker
 
-Werks (part of Taube Werks) is a simple iOS strength-training log that replaces FitNotes 2. Milestone 1 is a plain "wireframe" build: system styling only, so the real design can be done in Figma first.
+A simple iOS strength-training log that replaces FitNotes 2. Milestone 1 is a plain "wireframe" build: system styling only, so the real design can be done in Figma first.
 
 ## What's in milestone 1
 

@@ -18,8 +18,8 @@
 <text x="32" y="405.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Import from FitNotes 2</text>
 <text x="361" y="405.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#b5b5b5" text-anchor="end">›</text>
 <rect x="16" y="430" width="361" height="44" rx="10" fill="#ffffff"/>
-<text x="32" y="457.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Werks</text>
-<text x="361" y="457.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#6b6b6b" text-anchor="end">Version 0.1</text>
+<text x="32" y="457.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Version</text>
+<text x="361" y="457.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#6b6b6b" text-anchor="end">0.1 wireframe</text>
 <rect x="0" y="769" width="393" height="83" rx="0" fill="#fafafa"/>
 <line x1="0" y1="769" x2="393" y2="769" stroke="#d9d9d9" stroke-width="1"/>
 <rect x="37.125" y="778" width="24" height="24" rx="6" fill="#b5b5b5"/>
