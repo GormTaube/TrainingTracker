@@ -162,11 +162,15 @@ struct ActiveWorkoutView: View {
         }
     }
 
-    /// Adds an exercise with its first set prefilled from last time.
+    /// Adds an exercise with its first set prefilled from today's aim (or last time).
     private func add(_ exercise: Exercise, _ variant: Variant?) {
         let previous = exercise.previousSets(variant: variant, before: workout).first
+        let aim = exercise.suggestion(variant: variant, before: workout)
+        var weight: Double = previous?.weightKg ?? 0
+        if let aim, aim.weightKg > 0 { weight = aim.weightKg }
+        let reps: Int = aim?.reps ?? previous?.reps ?? 0
         let set = SetEntry(workout: workout, exercise: exercise, variant: variant, order: workout.nextOrder,
-                           weightKg: previous?.weightKg ?? 0, reps: previous?.reps ?? 0,
+                           weightKg: weight, reps: reps,
                            seconds: previous?.seconds ?? 0, distanceMeters: previous?.distanceMeters ?? 0)
         context.insert(set)
     }
@@ -181,12 +185,19 @@ struct ExerciseSection: View {
 
     var body: some View {
         let previous = group.exercise.previousSets(variant: group.variant, before: workout)
+        let aim = group.exercise.suggestion(variant: group.variant, before: workout)
+        let perSide = group.variant?.isPerSide ?? false
         Section {
+            if !previous.isEmpty {
+                AimRow(previous: previous, aim: aim, unit: perSide ? "kg/side" : "kg") {
+                    if let aim { use(aim) }
+                }
+            }
             ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
                 SetRow(set: set,
                        number: index + 1,
                        previous: index < previous.count ? previous[index] : nil,
-                       perSide: group.variant?.isPerSide ?? false,
+                       perSide: perSide,
                        onDone: onDone)
             }
             .onDelete { offsets in
@@ -194,15 +205,15 @@ struct ExerciseSection: View {
             }
             Button("Add set") { addSet() }
         } header: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(group.title)
-                if let first = previous.first, let date = first.workout?.date {
-                    Text("Last time \(date.formatted(.dateTime.day().month())): \(previous.map(\.summary).joined(separator: ", "))")
-                        .textCase(nil)
-                        .font(.caption)
-                        .lineLimit(2)
-                }
-            }
+            Text(group.title)
+        }
+    }
+
+    /// Fills every set not yet done with the suggested weight and reps.
+    private func use(_ aim: Suggestion) {
+        for set in group.sets where !set.isDone {
+            if aim.weightKg > 0 { set.weightKg = aim.weightKg }
+            set.reps = aim.reps
         }
     }
 
@@ -213,6 +224,54 @@ struct ExerciseSection: View {
                                 order: workout.nextOrder,
                                 weightKg: last?.weightKg ?? 0, reps: last?.reps ?? 0,
                                 seconds: last?.seconds ?? 0, distanceMeters: last?.distanceMeters ?? 0))
+    }
+}
+
+/// Last session's sets and today's suggested target for one exercise.
+struct AimRow: View {
+    let previous: [SetEntry]
+    let aim: Suggestion?
+    let unit: String
+    var onUse: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let date = previous.first?.workout?.date {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Last · \(date.formatted(.dateTime.day().month()))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(previous.map(\.summary).joined(separator: ", "))
+                        .font(.caption.weight(.semibold))
+                        .multilineTextAlignment(.trailing)
+                }
+            }
+            if let aim {
+                HStack(spacing: 8) {
+                    Text("AIM")
+                        .font(.caption2.weight(.heavy))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .foregroundStyle(Color(.systemBackground))
+                        .background(.primary, in: Capsule())
+                    Text(aim.weightKg > 0 ? "\(aim.weightKg.clean) \(unit) × \(aim.reps)" : "\(aim.reps) reps")
+                        .font(.title3.weight(.bold))
+                    if aim.isIncrease {
+                        Image(systemName: "arrow.up")
+                            .font(.caption.weight(.bold))
+                    }
+                    Spacer()
+                    Button("Use", action: onUse)
+                        .buttonStyle(.bordered)
+                        .tint(.primary)
+                }
+                Text(aim.reason)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
     }
 }
 

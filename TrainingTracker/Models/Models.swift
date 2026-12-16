@@ -256,6 +256,16 @@ extension Exercise {
             .sorted { $0.order < $1.order }
     }
 
+    /// Suggested weight and reps for today, from the last session's working sets.
+    func suggestion(variant: Variant?, before workout: Workout) -> Suggestion? {
+        guard kind.usesReps else { return nil }
+        let last = previousSets(variant: variant, before: workout).filter { !$0.isWarmup }
+        let step = (variant?.isPerSide ?? false) ? weightIncrement / 2 : weightIncrement
+        return Progression.suggest(last: last.map { (weightKg: $0.weightKg, reps: $0.reps) },
+                                   step: step,
+                                   usesWeight: kind.usesWeight)
+    }
+
     /// Best estimated 1RM for this exercise + variant before the given date.
     func bestOneRepMax(variant: Variant?, before date: Date) -> Double {
         let variantID = variant?.persistentModelID

@@ -38,5 +38,7 @@ for s in suggestions { print(" ", s.source, "→", s.target, s.targetExists ? ""
 expect(suggestions.contains { $0.source == "Leg Extension, Single Leg" && $0.target == "Leg Extension" && $0.targetExists }, "leg extension merge")
 expect(!suggestions.contains { $0.source == "Straight-Arm Cable Pushdown" }, "no false positive on straight-arm")
 
+checkProgression(expect)
+
 print(failures == 0 ? "\nALL CHECKS PASSED" : "\n\(failures) CHECK(S) FAILED")
 exit(failures == 0 ? 0 : 1)

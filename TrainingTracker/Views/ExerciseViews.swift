@@ -2,56 +2,49 @@ import SwiftUI
 import SwiftData
 import Charts
 
-/// Exercise library grouped by category. Used by the Exercises tab and the picker.
-struct ExerciseList<Row: View>: View {
+/// Exercises tab: a plain list of muscle groups, then the exercises in it.
+struct ExercisesView: View {
     @Query(sort: \ExerciseCategory.sortOrder) private var categories: [ExerciseCategory]
     @Query(sort: \Exercise.name) private var all: [Exercise]
     @State private var search = ""
-    @ViewBuilder var row: (Exercise) -> Row
-
-    var body: some View {
-        List {
-            if search.isEmpty {
-                ForEach(categories) { category in
-                    let items = category.exercises.sorted { $0.name < $1.name }
-                    if !items.isEmpty {
-                        Section(category.name) {
-                            ForEach(items) { row($0) }
-                        }
-                    }
-                }
-                let other = all.filter { $0.category == nil }
-                if !other.isEmpty {
-                    Section("Other") {
-                        ForEach(other) { row($0) }
-                    }
-                }
-            } else {
-                ForEach(all.filter { $0.name.localizedCaseInsensitiveContains(search) }) { row($0) }
-            }
-        }
-        .searchable(text: $search, prompt: "Search exercises")
-        .overlay {
-            if all.isEmpty {
-                ContentUnavailableView("No exercises yet",
-                                       systemImage: "dumbbell",
-                                       description: Text("Add one with + or import from FitNotes 2 in Settings."))
-            }
-        }
-    }
-}
-
-struct ExercisesView: View {
     @State private var showNew = false
 
     var body: some View {
         NavigationStack {
-            ExerciseList { exercise in
-                NavigationLink(value: exercise) {
-                    ExerciseRowLabel(exercise: exercise)
+            List {
+                if search.isEmpty {
+                    ForEach(categories) { category in
+                        NavigationLink(value: category) {
+                            LabeledContent(category.name, value: "\(category.exercises.count)")
+                        }
+                    }
+                    let other = all.filter { $0.category == nil }
+                    if !other.isEmpty {
+                        NavigationLink {
+                            CategoryExercisesView(title: "Other", exercises: other)
+                        } label: {
+                            LabeledContent("Other", value: "\(other.count)")
+                        }
+                    }
+                } else {
+                    ForEach(all.filter { $0.name.localizedCaseInsensitiveContains(search) }) { exercise in
+                        NavigationLink(value: exercise) { ExerciseRowLabel(exercise: exercise) }
+                    }
+                }
+            }
+            .searchable(text: $search, prompt: "Search exercises")
+            .overlay {
+                if all.isEmpty {
+                    ContentUnavailableView("No exercises yet",
+                                           systemImage: "dumbbell",
+                                           description: Text("Add one with + or import from FitNotes 2 in Settings."))
                 }
             }
             .navigationTitle("Exercises")
+            .navigationDestination(for: ExerciseCategory.self) { category in
+                CategoryExercisesView(title: category.name,
+                                      exercises: category.exercises.sorted { $0.name < $1.name })
+            }
             .navigationDestination(for: Exercise.self) { ExerciseDetailView(exercise: $0) }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -60,6 +53,20 @@ struct ExercisesView: View {
             }
             .sheet(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
         }
+    }
+}
+
+struct CategoryExercisesView: View {
+    let title: String
+    let exercises: [Exercise]
+
+    var body: some View {
+        List {
+            ForEach(exercises) { exercise in
+                NavigationLink(value: exercise) { ExerciseRowLabel(exercise: exercise) }
+            }
+        }
+        .navigationTitle(title)
     }
 }
 
@@ -207,6 +214,7 @@ struct ExerciseEditView: View {
     @State private var newCategory = ""
     @State private var kind: TrackingKind = .weightReps
     @State private var rest = 120
+    @State private var step = 2.5
     @State private var loaded = false
 
     var body: some View {
@@ -225,6 +233,9 @@ struct ExerciseEditView: View {
                         ForEach(TrackingKind.allCases) { Text($0.label).tag($0) }
                     }
                     Stepper("Rest: \(rest) s", value: $rest, in: 0...600, step: 15)
+                    Stepper("Weight step: \(step.clean) kg", value: $step, in: 0.25...20, step: 0.25)
+                } footer: {
+                    Text("Weight step is how much the aim goes up when you hit all your reps. Per-side variants use half.")
                 }
             }
             .navigationTitle(exercise == nil ? "New exercise" : "Edit exercise")
@@ -244,6 +255,7 @@ struct ExerciseEditView: View {
                     category = exercise.category
                     kind = exercise.kind
                     rest = exercise.defaultRestSeconds
+                    step = exercise.weightIncrement
                 } else {
                     rest = defaultRest
                 }
@@ -270,6 +282,7 @@ struct ExerciseEditView: View {
         target.category = chosen
         target.kind = kind
         target.defaultRestSeconds = rest
+        target.weightIncrement = step
         try? context.save()
         dismiss()
     }

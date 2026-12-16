@@ -96,6 +96,16 @@ def set_row(num, prev, kg, reps, done, unit="kg"):
         checkbox(s, x + w - 38, y + 11, done)
     return f
 
+def aim_row(last_date, last, aim, reason):
+    def f(s, x, y, w, h):
+        s.text(x + 16, y + 20, "Last · " + last_date, 12, MID)
+        s.text(x + w - 16, y + 20, last, 12, INK, anchor="end", weight=600)
+        s.rect(x + 16, y + 32, 34, 18, INK, rx=9); s.text(x + 33, y + 45, "AIM", 10, "#fff", anchor="middle", weight=800)
+        s.text(x + 58, y + 47, aim, 19, INK, weight=700)
+        s.rect(x + w - 66, y + 30, 50, 26, "#e6e6e6", rx=7); s.text(x + w - 41, y + 48, "Use", 14, INK, anchor="middle", weight=600)
+        s.text(x + 16, y + 72, reason, 11, MID)
+    return f
+
 def link_row(t, right=None):
     def f(s, x, y, w, h):
         s.text(x + 16, y + h / 2 + 5, t, 16, INK)
@@ -134,10 +144,18 @@ def main(d):
 
     s = S("02 Today - Workout", "Today", tab=0)
     s.section([lambda s_, x, y, w, h: (s_.text(x + 16, y + 27, "Started 17:42", 16, INK), s_.text(x + w - 16, y + 27, "0:32:10", 17, INK, anchor="end", weight=700))])
-    s.header("Barbell Front Squat", "Last time 20 Oct: 35 × 6, 35 × 6, 35 × 5")
-    s.section([set_row(1, "35 × 6", "37.5", "6", True), set_row(2, "35 × 6", "37.5", "6", True), set_row(3, "35 × 5", "37.5", "5", False), button_row("Add set")])
-    s.header("Cable Row · Single arm", "Last time 18 Oct: 20 × 10, 20 × 10")
-    s.section([set_row(1, "20 × 10", "22.5", "10", False, unit="kg/side"), button_row("Add set")])
+    s.header("Barbell Front Squat")
+    x0, y0 = 16, s.y; s.rect(x0, y0, W - 32, 84, CARD, rx=10)
+    aim_row("20 Oct", "35 × 6, 35 × 6, 35 × 6", "37.5 kg × 6  ↑", "All 3 sets hit 6 reps at 35 kg last time. Add 2.5 kg.")(s, x0, y0, W - 32, 84)
+    s.y += 84
+    s.out[-1:] = s.out[-1:]
+    s.y -= 10
+    s.section([set_row(1, "35 × 6", "37.5", "6", True), set_row(2, "35 × 6", "37.5", "6", False), button_row("Add set")])
+    s.header("Cable Row · Single arm")
+    x0, y0 = 16, s.y; s.rect(x0, y0, W - 32, 84, CARD, rx=10)
+    aim_row("18 Oct", "20 × 10, 20 × 8", "20 kg/side × 10", "1 of 2 sets missed 10 reps at 20 kg. Stay and get them all.")(s, x0, y0, W - 32, 84)
+    s.y += 74
+    s.section([set_row(1, "20 × 10", "20", "10", False, unit="kg/side"), button_row("Add set")])
     s.section([button_row("+  Add exercise")])
     s.rect(0, H - 83 - 130, W, 130, "#fafafa"); s.line(0, H - 213, W, H - 213)
     s.rect(16, H - 203, 22, 22, LIGHT, rx=5)
@@ -181,8 +199,12 @@ def main(d):
 
     s = S("05 Exercises", "Exercises", tab=1, right="+")
     s.rect(16, s.y, W - 32, 36, "#e3e3e3", rx=10); s.text(40, s.y + 23, "Search exercises", 16, MID); s.y += 50
-    s.header("Legs"); s.section([link_row("Barbell Front Squat"), link_row("Leg Extension", "1 variant"), link_row("Leg Press", "1 variant"), link_row("Seated Calf Raise", "1 variant"), link_row("Seated Leg Curl", "1 variant")])
-    s.header("Chest"); s.section([link_row("Cable Flies", "1 variant"), link_row("Dumbbell Bench Press")])
+    s.y += 8
+    s.section([link_row(g, str(n)) for g, n in [("Legs", 22), ("Back", 18), ("Chest", 14), ("Shoulders", 21), ("Biceps", 17), ("Triceps", 15), ("Abs", 8), ("Cardio", 6)]])
+    s.save(d)
+
+    s = S("05b Exercises - Muscle group", "Legs", tab=1, back="Exercises")
+    s.section([link_row("Barbell Front Squat"), link_row("Dumbbell Lunge"), link_row("Leg Extension", "1 variant"), link_row("Leg Press", "1 variant"), link_row("Seated Calf Raise", "1 variant"), link_row("Seated Leg Curl", "1 variant")])
     s.save(d)
 
     s = S("06 Exercise detail", "Leg Extension", tab=1, back="Exercises", right="Edit")

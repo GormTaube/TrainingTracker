@@ -8,57 +8,62 @@
 <text x="32" y="179" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Started 17:42</text>
 <text x="361" y="179" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#111111" text-anchor="end">0:32:10</text>
 <text x="32" y="230" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#6b6b6b" text-anchor="start">BARBELL FRONT SQUAT</text>
-<text x="32" y="248" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">Last time 20 Oct: 35 × 6, 35 × 6, 35 × 5</text>
-<rect x="16" y="256" width="361" height="176" rx="10" fill="#ffffff"/>
-<text x="32" y="283" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#6b6b6b" text-anchor="start">1</text>
-<text x="54" y="283" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">35 × 6</text>
-<rect x="128" y="264" width="50" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
-<text x="170" y="283" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">37.5</text>
-<text x="182" y="283" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">kg</text>
-<rect x="208" y="264" width="36" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
-<text x="236" y="283" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">6</text>
-<text x="248" y="283" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">reps</text>
-<rect x="339" y="267" width="22" height="22" rx="5" fill="#111111" stroke="#111111"/>
-<text x="350" y="284" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">✓</text>
-<line x1="32" y1="300" x2="377" y2="300" stroke="#d9d9d9" stroke-width="1"/>
-<text x="32" y="327" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#6b6b6b" text-anchor="start">2</text>
-<text x="54" y="327" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">35 × 6</text>
-<rect x="128" y="308" width="50" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
-<text x="170" y="327" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">37.5</text>
-<text x="182" y="327" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">kg</text>
-<rect x="208" y="308" width="36" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
-<text x="236" y="327" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">6</text>
-<text x="248" y="327" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">reps</text>
-<rect x="339" y="311" width="22" height="22" rx="5" fill="#111111" stroke="#111111"/>
-<text x="350" y="328" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">✓</text>
-<line x1="32" y1="344" x2="377" y2="344" stroke="#d9d9d9" stroke-width="1"/>
-<text x="32" y="371" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#6b6b6b" text-anchor="start">3</text>
-<text x="54" y="371" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">35 × 5</text>
-<rect x="128" y="352" width="50" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
-<text x="170" y="371" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">37.5</text>
-<text x="182" y="371" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">kg</text>
-<rect x="208" y="352" width="36" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
-<text x="236" y="371" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">5</text>
-<text x="248" y="371" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">reps</text>
-<rect x="339" y="355" width="22" height="22" rx="5" fill="#ffffff" stroke="#111111"/>
-<line x1="32" y1="388" x2="377" y2="388" stroke="#d9d9d9" stroke-width="1"/>
-<text x="32" y="415.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="500" fill="#111111" text-anchor="start">Add set</text>
-<text x="32" y="466" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#6b6b6b" text-anchor="start">CABLE ROW · SINGLE ARM</text>
-<text x="32" y="484" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">Last time 18 Oct: 20 × 10, 20 × 10</text>
-<rect x="16" y="492" width="361" height="88" rx="10" fill="#ffffff"/>
-<text x="32" y="519" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#6b6b6b" text-anchor="start">1</text>
-<text x="54" y="519" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">20 × 10</text>
-<rect x="128" y="500" width="50" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
-<text x="170" y="519" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">22.5</text>
-<text x="182" y="519" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">kg/side</text>
-<rect x="228" y="500" width="36" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
-<text x="256" y="519" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">10</text>
-<text x="268" y="519" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">reps</text>
-<rect x="339" y="503" width="22" height="22" rx="5" fill="#ffffff" stroke="#111111"/>
-<line x1="32" y1="536" x2="377" y2="536" stroke="#d9d9d9" stroke-width="1"/>
-<text x="32" y="563.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="500" fill="#111111" text-anchor="start">Add set</text>
-<rect x="16" y="588" width="361" height="44" rx="10" fill="#ffffff"/>
-<text x="32" y="615.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="500" fill="#111111" text-anchor="start">+  Add exercise</text>
+<rect x="16" y="238" width="361" height="84" rx="10" fill="#ffffff"/>
+<text x="32" y="258" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">Last · 20 Oct</text>
+<text x="361" y="258" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#111111" text-anchor="end">35 × 6, 35 × 6, 35 × 6</text>
+<rect x="32" y="270" width="34" height="18" rx="9" fill="#111111"/>
+<text x="49" y="283" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="800" fill="#fff" text-anchor="middle">AIM</text>
+<text x="74" y="285" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#111111" text-anchor="start">37.5 kg × 6  ↑</text>
+<rect x="311" y="268" width="50" height="26" rx="7" fill="#e6e6e6"/>
+<text x="336" y="286" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#111111" text-anchor="middle">Use</text>
+<text x="32" y="310" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b6b6b" text-anchor="start">All 3 sets hit 6 reps at 35 kg last time. Add 2.5 kg.</text>
+<rect x="16" y="312" width="361" height="132" rx="10" fill="#ffffff"/>
+<text x="32" y="339" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#6b6b6b" text-anchor="start">1</text>
+<text x="54" y="339" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">35 × 6</text>
+<rect x="128" y="320" width="50" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
+<text x="170" y="339" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">37.5</text>
+<text x="182" y="339" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">kg</text>
+<rect x="208" y="320" width="36" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
+<text x="236" y="339" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">6</text>
+<text x="248" y="339" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">reps</text>
+<rect x="339" y="323" width="22" height="22" rx="5" fill="#111111" stroke="#111111"/>
+<text x="350" y="340" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">✓</text>
+<line x1="32" y1="356" x2="377" y2="356" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="383" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#6b6b6b" text-anchor="start">2</text>
+<text x="54" y="383" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">35 × 6</text>
+<rect x="128" y="364" width="50" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
+<text x="170" y="383" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">37.5</text>
+<text x="182" y="383" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">kg</text>
+<rect x="208" y="364" width="36" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
+<text x="236" y="383" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">6</text>
+<text x="248" y="383" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">reps</text>
+<rect x="339" y="367" width="22" height="22" rx="5" fill="#ffffff" stroke="#111111"/>
+<line x1="32" y1="400" x2="377" y2="400" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="427.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="500" fill="#111111" text-anchor="start">Add set</text>
+<text x="32" y="478" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#6b6b6b" text-anchor="start">CABLE ROW · SINGLE ARM</text>
+<rect x="16" y="486" width="361" height="84" rx="10" fill="#ffffff"/>
+<text x="32" y="506" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">Last · 18 Oct</text>
+<text x="361" y="506" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#111111" text-anchor="end">20 × 10, 20 × 8</text>
+<rect x="32" y="518" width="34" height="18" rx="9" fill="#111111"/>
+<text x="49" y="531" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="800" fill="#fff" text-anchor="middle">AIM</text>
+<text x="74" y="533" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#111111" text-anchor="start">20 kg/side × 10</text>
+<rect x="311" y="516" width="50" height="26" rx="7" fill="#e6e6e6"/>
+<text x="336" y="534" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#111111" text-anchor="middle">Use</text>
+<text x="32" y="558" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#6b6b6b" text-anchor="start">1 of 2 sets missed 10 reps at 20 kg. Stay and get them all.</text>
+<rect x="16" y="560" width="361" height="88" rx="10" fill="#ffffff"/>
+<text x="32" y="587" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#6b6b6b" text-anchor="start">1</text>
+<text x="54" y="587" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">20 × 10</text>
+<rect x="128" y="568" width="50" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
+<text x="170" y="587" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">20</text>
+<text x="182" y="587" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">kg/side</text>
+<rect x="228" y="568" width="36" height="28" rx="6" fill="#f4f4f4" stroke="#d9d9d9"/>
+<text x="256" y="587" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="end">10</text>
+<text x="268" y="587" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="start">reps</text>
+<rect x="339" y="571" width="22" height="22" rx="5" fill="#ffffff" stroke="#111111"/>
+<line x1="32" y1="604" x2="377" y2="604" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="631.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="500" fill="#111111" text-anchor="start">Add set</text>
+<rect x="16" y="656" width="361" height="44" rx="10" fill="#ffffff"/>
+<text x="32" y="683.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="500" fill="#111111" text-anchor="start">+  Add exercise</text>
 <rect x="0" y="639" width="393" height="130" rx="0" fill="#fafafa"/>
 <line x1="0" y1="639" x2="393" y2="639" stroke="#d9d9d9" stroke-width="1"/>
 <rect x="16" y="649" width="22" height="22" rx="5" fill="#b5b5b5"/>
