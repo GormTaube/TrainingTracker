@@ -79,48 +79,118 @@ struct ExerciseRowLabel: View {
     }
 }
 
-/// Sheet for adding an exercise to the running workout. Exercises with
-/// variants ask which one (e.g. Standard or Single arm).
+/// Sheet for adding an exercise to the running workout: first a muscle group
+/// from large tiles, then the exercise. Exercises with variants ask which one
+/// (e.g. Standard or Single arm). Search jumps straight to exercises.
 struct ExercisePickerView: View {
     var onPick: (Exercise, Variant?) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Query(sort: \ExerciseCategory.sortOrder) private var categories: [ExerciseCategory]
+    @Query(sort: \Exercise.name) private var all: [Exercise]
+    @State private var search = ""
     @State private var choosing: Exercise?
     @State private var showNew = false
 
+    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+
     var body: some View {
         NavigationStack {
-            ExerciseList { exercise in
-                Button {
-                    if exercise.variants.isEmpty { pick(exercise, nil) } else { choosing = exercise }
-                } label: {
-                    ExerciseRowLabel(exercise: exercise)
+            Group {
+                if search.isEmpty {
+                    ScrollView {
+                        LazyVGrid(columns: columns, spacing: 12) {
+                            ForEach(categories) { category in
+                                NavigationLink {
+                                    exerciseList(category.name, category.exercises.sorted { $0.name < $1.name })
+                                } label: {
+                                    CategoryTile(name: category.name, count: category.exercises.count)
+                                }
+                            }
+                            let other = all.filter { $0.category == nil }
+                            if !other.isEmpty {
+                                NavigationLink {
+                                    exerciseList("Other", other)
+                                } label: {
+                                    CategoryTile(name: "Other", count: other.count)
+                                }
+                            }
+                        }
+                        .padding()
+                    }
+                    .overlay {
+                        if all.isEmpty {
+                            ContentUnavailableView("No exercises yet",
+                                                   systemImage: "dumbbell",
+                                                   description: Text("Tap New, or import from FitNotes 2 in Settings."))
+                        }
+                    }
+                } else {
+                    List {
+                        ForEach(all.filter { $0.name.localizedCaseInsensitiveContains(search) }) { row($0) }
+                    }
                 }
-                .tint(.primary)
             }
-            .navigationTitle("Add exercise")
+            .searchable(text: $search, prompt: "Search exercises")
+            .navigationTitle("Muscle group")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) { Button("New") { showNew = true } }
             }
-            .confirmationDialog(choosing?.name ?? "",
-                                isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
-                                titleVisibility: .visible) {
-                if let exercise = choosing {
-                    Button("Standard") { pick(exercise, nil) }
-                    ForEach(exercise.sortedVariants) { variant in
-                        Button(variant.name) { pick(exercise, variant) }
-                    }
-                }
-            }
             .sheet(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
         }
+        .confirmationDialog(choosing?.name ?? "",
+                            isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
+                            titleVisibility: .visible) {
+            if let exercise = choosing {
+                Button("Standard") { pick(exercise, nil) }
+                ForEach(exercise.sortedVariants) { variant in
+                    Button(variant.name) { pick(exercise, variant) }
+                }
+            }
+        }
+    }
+
+    private func exerciseList(_ title: String, _ exercises: [Exercise]) -> some View {
+        List {
+            ForEach(exercises) { row($0) }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func row(_ exercise: Exercise) -> some View {
+        Button {
+            if exercise.variants.isEmpty { pick(exercise, nil) } else { choosing = exercise }
+        } label: {
+            ExerciseRowLabel(exercise: exercise)
+        }
+        .tint(.primary)
     }
 
     private func pick(_ exercise: Exercise, _ variant: Variant?) {
         onPick(exercise, variant)
         dismiss()
+    }
+}
+
+/// Large muscle-group button in the exercise picker.
+struct CategoryTile: View {
+    let name: String
+    let count: Int
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(name)
+                .font(.title2.weight(.bold))
+            Text(count == 1 ? "1 exercise" : "\(count) exercises")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 110)
+        .foregroundStyle(.primary)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 }
 

@@ -147,14 +147,24 @@ def main(d):
     s.button("FINISH", h=52, y=H - 165)
     s.save(d)
 
-    s = S("03 Add exercise", "Add exercise", large=False, tab=None, left="Cancel", right="New")
-    s.rect(16, s.y, W - 32, 36, "#e3e3e3", rx=10); s.text(40, s.y + 23, "Search exercises", 16, MID); s.y += 50
-    s.header("Legs"); s.section([link_row("Barbell Front Squat"), link_row("Leg Extension", "1 variant"), link_row("Leg Press", "1 variant"), link_row("Seated Leg Curl", "1 variant")])
-    s.header("Back"); s.section([link_row("Cable Row", "1 variant"), link_row("Machine Row", "1 variant")])
-    s.rect(0, 0, W, H, "#000000", rx=0); s.out[-1] = s.out[-1].replace('fill="#000000"', 'fill="#000000" fill-opacity="0.35"')
+    s = S("03a Add exercise - Muscle group", "Muscle group", large=False, tab=None, left="Cancel", right="New")
+    s.rect(16, s.y, W - 32, 36, "#e3e3e3", rx=10); s.text(40, s.y + 23, "Search exercises", 16, MID); s.y += 52
+    groups = [("Legs", 22), ("Back", 18), ("Chest", 14), ("Shoulders", 21), ("Biceps", 17), ("Triceps", 15), ("Abs", 8), ("Cardio", 6)]
+    tw = (W - 32 - 12) / 2
+    for i, (g, n) in enumerate(groups):
+        x = 16 + (i % 2) * (tw + 12); y = s.y + (i // 2) * 122
+        s.rect(x, y, tw, 110, "#e6e6e6", rx=16)
+        s.text(x + tw / 2, y + 56, g, 22, INK, anchor="middle", weight=700)
+        s.text(x + tw / 2, y + 78, f"{n} exercises", 12, MID, anchor="middle")
+    s.save(d)
+
+    s = S("03b Add exercise - Pick exercise", "Legs", large=False, tab=None, back="Muscle group")
+    s.y += 8
+    s.section([link_row("Barbell Front Squat"), link_row("Dumbbell Lunge"), link_row("Leg Extension", "1 variant"), link_row("Leg Press", "1 variant"), link_row("Seated Calf Raise", "1 variant"), link_row("Seated Leg Curl", "1 variant")])
+    s.rect(0, 0, W, H, "#000000"); s.out[-1] = s.out[-1].replace('fill="#000000"', 'fill="#000000" fill-opacity="0.35"')
     s.rect(8, H - 300, W - 16, 222, "#f7f7f7", rx=14)
-    s.text(W / 2, H - 272, "Cable Row", 13, MID, anchor="middle", weight=600)
-    for i, t in enumerate(["Standard", "Single arm"]):
+    s.text(W / 2, H - 272, "Leg Extension", 13, MID, anchor="middle", weight=600)
+    for i, t in enumerate(["Standard", "Single leg"]):
         s.line(8, H - 256 + i * 58, W - 8, H - 256 + i * 58)
         s.text(W / 2, H - 220 + i * 58, t, 20, INK, anchor="middle")
     s.rect(8, H - 70, W - 16, 58, "#ffffff", rx=14); s.text(W / 2, H - 34, "Cancel", 20, INK, anchor="middle", weight=600)

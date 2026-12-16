@@ -147,6 +147,10 @@ struct ActiveWorkoutView: View {
         .sheet(isPresented: $showPicker) {
             ExercisePickerView { exercise, variant in add(exercise, variant) }
         }
+        .onAppear {
+            // Right after START, go straight to choosing a muscle group.
+            if workout.sets.isEmpty { showPicker = true }
+        }
         .confirmationDialog("Finish workout?", isPresented: $confirmFinish, titleVisibility: .visible) {
             Button("Finish and save") { onFinish() }
             Button("Discard workout", role: .destructive) {
