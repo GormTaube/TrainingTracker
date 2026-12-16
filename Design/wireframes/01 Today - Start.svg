@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="393" height="852" viewBox="0 0 393 852">
+<title>01 Today - Start</title>
+<rect x="0" y="0" width="393" height="852" rx="0" fill="#f2f2f2"/>
+<text x="24" y="34" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#111111" text-anchor="start">9:41</text>
+<rect x="330" y="24" width="40" height="12" rx="3" fill="#111111"/>
+<text x="16" y="130" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#111111" text-anchor="start">Today</text>
+<rect x="16" y="300" width="361" height="140" rx="14" fill="#111111"/>
+<text x="196.5" y="385.84" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="44" font-weight="800" fill="#ffffff" text-anchor="middle">START</text>
+<text x="196.5" y="480" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="middle">Last workout</text>
+<text x="196.5" y="502" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#111111" text-anchor="middle">22 Oct 2026 · 6 exercises · 24 sets</text>
+<rect x="66" y="530" width="261" height="44" rx="14" fill="#e6e6e6"/>
+<text x="196.5" y="557.4" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#111111" text-anchor="middle">Import history from FitNotes 2</text>
+<rect x="0" y="769" width="393" height="83" rx="0" fill="#fafafa"/>
+<line x1="0" y1="769" x2="393" y2="769" stroke="#d9d9d9" stroke-width="1"/>
+<rect x="37.125" y="778" width="24" height="24" rx="6" fill="#111111"/>
+<text x="49.125" y="814" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#111111" text-anchor="middle">Today</text>
+<rect x="135.375" y="778" width="24" height="24" rx="6" fill="#b5b5b5"/>
+<text x="147.375" y="814" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#b5b5b5" text-anchor="middle">Exercises</text>
+<rect x="233.625" y="778" width="24" height="24" rx="6" fill="#b5b5b5"/>
+<text x="245.625" y="814" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#b5b5b5" text-anchor="middle">History</text>
+<rect x="331.875" y="778" width="24" height="24" rx="6" fill="#b5b5b5"/>
+<text x="343.875" y="814" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#b5b5b5" text-anchor="middle">Settings</text>
+<rect x="129.5" y="839" width="134" height="5" rx="3" fill="#111111"/>
+</svg>

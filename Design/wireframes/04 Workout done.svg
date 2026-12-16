@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="393" height="852" viewBox="0 0 393 852">
+<title>04 Workout done</title>
+<rect x="0" y="0" width="393" height="852" rx="0" fill="#f2f2f2"/>
+<text x="24" y="34" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#111111" text-anchor="start">9:41</text>
+<rect x="330" y="24" width="40" height="12" rx="3" fill="#111111"/>
+<text x="377" y="78" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#111111" text-anchor="end">Close</text>
+<text x="196.5" y="78" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#111111" text-anchor="middle">Workout done</text>
+<rect x="16" y="104" width="361" height="220" rx="10" fill="#ffffff"/>
+<text x="32" y="131.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Duration</text>
+<text x="361" y="131.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#6b6b6b" text-anchor="end">1h 04m</text>
+<line x1="32" y1="148" x2="377" y2="148" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="175.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Exercises</text>
+<text x="361" y="175.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#6b6b6b" text-anchor="end">6</text>
+<line x1="32" y1="192" x2="377" y2="192" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="219.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Sets done</text>
+<text x="361" y="219.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#6b6b6b" text-anchor="end">24</text>
+<line x1="32" y1="236" x2="377" y2="236" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="263.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Volume</text>
+<text x="361" y="263.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#6b6b6b" text-anchor="end">9,840 kg</text>
+<line x1="32" y1="280" x2="377" y2="280" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="307.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Apple Health</text>
+<text x="361" y="307.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#6b6b6b" text-anchor="end">Saved</text>
+<text x="32" y="358" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#6b6b6b" text-anchor="start">NEW RECORDS</text>
+<rect x="16" y="366" width="361" height="44" rx="10" fill="#ffffff"/>
+<text x="32" y="393.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Barbell Front Squat: est. 1RM 45 kg</text>
+<text x="32" y="444" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#6b6b6b" text-anchor="start">EXERCISES</text>
+<rect x="16" y="452" width="361" height="168" rx="10" fill="#ffffff"/>
+<text x="32" y="474" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Barbell Front Squat</text>
+<text x="32" y="493" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">37.5 kg × 6, 37.5 kg × 6, 37.5 kg × 5</text>
+<line x1="32" y1="508" x2="377" y2="508" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="530" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Cable Row · Single arm</text>
+<text x="32" y="549" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">22.5 kg × 10, 22.5 kg × 10, 22.5 kg × 9</text>
+<line x1="32" y1="564" x2="377" y2="564" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="586" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Leg Extension</text>
+<text x="32" y="605" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start">80 kg × 8, 80 kg × 8, 80 kg × 8</text>
+</svg>

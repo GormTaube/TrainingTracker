@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="393" height="852" viewBox="0 0 393 852">
+<title>05 Exercises</title>
+<rect x="0" y="0" width="393" height="852" rx="0" fill="#f2f2f2"/>
+<text x="24" y="34" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#111111" text-anchor="start">9:41</text>
+<rect x="330" y="24" width="40" height="12" rx="3" fill="#111111"/>
+<text x="377" y="78" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#111111" text-anchor="end">+</text>
+<text x="16" y="130" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#111111" text-anchor="start">Exercises</text>
+<rect x="16" y="152" width="361" height="36" rx="10" fill="#e3e3e3"/>
+<text x="40" y="175" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#6b6b6b" text-anchor="start">Search exercises</text>
+<text x="32" y="228" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#6b6b6b" text-anchor="start">LEGS</text>
+<rect x="16" y="236" width="361" height="220" rx="10" fill="#ffffff"/>
+<text x="32" y="263.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Barbell Front Squat</text>
+<text x="361" y="263.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#b5b5b5" text-anchor="end">›</text>
+<line x1="32" y1="280" x2="377" y2="280" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="307.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Leg Extension</text>
+<text x="343" y="307.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#6b6b6b" text-anchor="end">1 variant</text>
+<text x="361" y="307.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#b5b5b5" text-anchor="end">›</text>
+<line x1="32" y1="324" x2="377" y2="324" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="351.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Leg Press</text>
+<text x="343" y="351.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#6b6b6b" text-anchor="end">1 variant</text>
+<text x="361" y="351.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#b5b5b5" text-anchor="end">›</text>
+<line x1="32" y1="368" x2="377" y2="368" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="395.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Seated Calf Raise</text>
+<text x="343" y="395.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#6b6b6b" text-anchor="end">1 variant</text>
+<text x="361" y="395.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#b5b5b5" text-anchor="end">›</text>
+<line x1="32" y1="412" x2="377" y2="412" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="439.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Seated Leg Curl</text>
+<text x="343" y="439.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#6b6b6b" text-anchor="end">1 variant</text>
+<text x="361" y="439.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#b5b5b5" text-anchor="end">›</text>
+<text x="32" y="490" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#6b6b6b" text-anchor="start">CHEST</text>
+<rect x="16" y="498" width="361" height="88" rx="10" fill="#ffffff"/>
+<text x="32" y="525.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Cable Flies</text>
+<text x="343" y="525.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#6b6b6b" text-anchor="end">1 variant</text>
+<text x="361" y="525.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#b5b5b5" text-anchor="end">›</text>
+<line x1="32" y1="542" x2="377" y2="542" stroke="#d9d9d9" stroke-width="1"/>
+<text x="32" y="569.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start">Dumbbell Bench Press</text>
+<text x="361" y="569.0" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#b5b5b5" text-anchor="end">›</text>
+<rect x="0" y="769" width="393" height="83" rx="0" fill="#fafafa"/>
+<line x1="0" y1="769" x2="393" y2="769" stroke="#d9d9d9" stroke-width="1"/>
+<rect x="37.125" y="778" width="24" height="24" rx="6" fill="#b5b5b5"/>
+<text x="49.125" y="814" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#b5b5b5" text-anchor="middle">Today</text>
+<rect x="135.375" y="778" width="24" height="24" rx="6" fill="#111111"/>
+<text x="147.375" y="814" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#111111" text-anchor="middle">Exercises</text>
+<rect x="233.625" y="778" width="24" height="24" rx="6" fill="#b5b5b5"/>
+<text x="245.625" y="814" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#b5b5b5" text-anchor="middle">History</text>
+<rect x="331.875" y="778" width="24" height="24" rx="6" fill="#b5b5b5"/>
+<text x="343.875" y="814" font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#b5b5b5" text-anchor="middle">Settings</text>
+<rect x="129.5" y="839" width="134" height="5" rx="3" fill="#111111"/>
+</svg>
