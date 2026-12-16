@@ -1,0 +1,354 @@
+import SwiftUI
+import SwiftData
+
+struct TodayView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(RestTimer.self) private var restTimer
+    @Query(filter: #Predicate<Workout> { $0.isActive }, sort: \Workout.date, order: .reverse)
+    private var active: [Workout]
+    @State private var summary: Workout?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let workout = active.first {
+                    ActiveWorkoutView(workout: workout) { finish(workout) }
+                } else {
+                    StartView(onStart: start)
+                }
+            }
+            .navigationTitle("Today")
+        }
+        .sheet(item: $summary) { WorkoutSummaryView(workout: $0) }
+    }
+
+    private func start() {
+        let now = Date()
+        context.insert(Workout(date: now, startedAt: now, isActive: true))
+        try? context.save()
+    }
+
+    private func finish(_ workout: Workout) {
+        let end = Date()
+        workout.finishedAt = end
+        workout.isActive = false
+        try? context.save()
+        restTimer.stop()
+        summary = workout
+
+        let start = workout.startedAt ?? workout.date
+        Task {
+            let saved = await HealthService.shared.saveStrengthWorkout(start: start, end: end)
+            workout.savedToHealth = saved
+            try? context.save()
+        }
+    }
+}
+
+// MARK: - Before START
+
+struct StartView: View {
+    var onStart: () -> Void
+
+    @Query(StartView.lastWorkout) private var last: [Workout]
+    @Query private var exercises: [Exercise]
+
+    static var lastWorkout: FetchDescriptor<Workout> {
+        var d = FetchDescriptor<Workout>(predicate: #Predicate { !$0.isActive },
+                                         sortBy: [SortDescriptor(\.date, order: .reverse)])
+        d.fetchLimit = 1
+        return d
+    }
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Spacer()
+            Button(action: onStart) {
+                Text("START")
+                    .font(.system(size: 44, weight: .heavy))
+                    .frame(maxWidth: .infinity, minHeight: 140)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.primary)
+
+            if let workout = last.first {
+                VStack(spacing: 4) {
+                    Text("Last workout")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text("\(workout.date.formatted(date: .abbreviated, time: .omitted)) · \(workout.groups.count) exercises · \(workout.sets.count) sets")
+                }
+            }
+
+            if exercises.isEmpty {
+                NavigationLink("Import history from FitNotes 2") { ImportView() }
+                    .buttonStyle(.bordered)
+            }
+            Spacer()
+        }
+        .padding()
+    }
+}
+
+// MARK: - Between START and FINISH
+
+struct ActiveWorkoutView: View {
+    @Bindable var workout: Workout
+    var onFinish: () -> Void
+
+    @Environment(\.modelContext) private var context
+    @Environment(RestTimer.self) private var restTimer
+    @State private var showPicker = false
+    @State private var confirmFinish = false
+
+    var body: some View {
+        List {
+            Section {
+                HStack {
+                    Text("Started \((workout.startedAt ?? workout.date).formatted(date: .omitted, time: .shortened))")
+                    Spacer()
+                    Text(workout.startedAt ?? workout.date, style: .timer)
+                        .monospacedDigit()
+                        .font(.headline)
+                }
+            }
+
+            ForEach(workout.groups) { group in
+                ExerciseSection(group: group, workout: workout) {
+                    restTimer.start(seconds: group.exercise.defaultRestSeconds)
+                }
+            }
+
+            Section {
+                Button {
+                    showPicker = true
+                } label: {
+                    Label("Add exercise", systemImage: "plus")
+                }
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 8) {
+                RestTimerBar()
+                Button {
+                    confirmFinish = true
+                } label: {
+                    Text("FINISH")
+                        .font(.title2.weight(.heavy))
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.primary)
+            }
+            .padding()
+            .background(.bar)
+        }
+        .sheet(isPresented: $showPicker) {
+            ExercisePickerView { exercise, variant in add(exercise, variant) }
+        }
+        .confirmationDialog("Finish workout?", isPresented: $confirmFinish, titleVisibility: .visible) {
+            Button("Finish and save") { onFinish() }
+            Button("Discard workout", role: .destructive) {
+                restTimer.stop()
+                context.delete(workout)
+                try? context.save()
+            }
+            Button("Keep going", role: .cancel) {}
+        }
+    }
+
+    /// Adds an exercise with its first set prefilled from last time.
+    private func add(_ exercise: Exercise, _ variant: Variant?) {
+        let previous = exercise.previousSets(variant: variant, before: workout).first
+        let set = SetEntry(workout: workout, exercise: exercise, variant: variant, order: workout.nextOrder,
+                           weightKg: previous?.weightKg ?? 0, reps: previous?.reps ?? 0,
+                           seconds: previous?.seconds ?? 0, distanceMeters: previous?.distanceMeters ?? 0)
+        context.insert(set)
+    }
+}
+
+struct ExerciseSection: View {
+    let group: ExerciseGroup
+    let workout: Workout
+    var onDone: () -> Void
+
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        let previous = group.exercise.previousSets(variant: group.variant, before: workout)
+        Section {
+            ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
+                SetRow(set: set,
+                       number: index + 1,
+                       previous: index < previous.count ? previous[index] : nil,
+                       perSide: group.variant?.isPerSide ?? false,
+                       onDone: onDone)
+            }
+            .onDelete { offsets in
+                for i in offsets { context.delete(group.sets[i]) }
+            }
+            Button("Add set") { addSet() }
+        } header: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(group.title)
+                if let first = previous.first, let date = first.workout?.date {
+                    Text("Last time \(date.formatted(.dateTime.day().month())): \(previous.map(\.summary).joined(separator: ", "))")
+                        .textCase(nil)
+                        .font(.caption)
+                        .lineLimit(2)
+                }
+            }
+        }
+    }
+
+    /// New set copies the last one, so the usual case is just tapping done.
+    private func addSet() {
+        let last = group.sets.last
+        context.insert(SetEntry(workout: workout, exercise: group.exercise, variant: group.variant,
+                                order: workout.nextOrder,
+                                weightKg: last?.weightKg ?? 0, reps: last?.reps ?? 0,
+                                seconds: last?.seconds ?? 0, distanceMeters: last?.distanceMeters ?? 0))
+    }
+}
+
+struct SetRow: View {
+    @Bindable var set: SetEntry
+    let number: Int
+    let previous: SetEntry?
+    let perSide: Bool
+    var onDone: () -> Void
+
+    var body: some View {
+        let kind = set.exercise?.kind ?? .weightReps
+        HStack(spacing: 8) {
+            Text("\(number)")
+                .frame(width: 20)
+                .foregroundStyle(.secondary)
+            Text(previous?.summary ?? "–")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(width: 70, alignment: .leading)
+                .lineLimit(1)
+
+            if kind.usesWeight {
+                TextField("0", value: $set.weightKg, format: .number)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 56)
+                Text(perSide ? "kg/side" : "kg").font(.caption)
+            }
+            if kind.usesReps {
+                TextField("0", value: $set.reps, format: .number)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 36)
+                Text("reps").font(.caption)
+            }
+            if kind.usesDistance {
+                TextField("0", value: $set.distanceMeters, format: .number)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 56)
+                Text("m").font(.caption)
+            }
+            if kind.usesTime {
+                TextField("0", value: $set.seconds, format: .number)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 44)
+                Text("s").font(.caption)
+            }
+
+            Spacer(minLength: 0)
+
+            Button {
+                set.isDone.toggle()
+                if set.isDone {
+                    set.completedAt = .now
+                    onDone()
+                }
+            } label: {
+                Image(systemName: set.isDone ? "checkmark.square.fill" : "square")
+                    .font(.title2)
+            }
+            .buttonStyle(.plain)
+        }
+        .textFieldStyle(.roundedBorder)
+    }
+}
+
+struct RestTimerBar: View {
+    @Environment(RestTimer.self) private var timer
+
+    var body: some View {
+        if let end = timer.endDate {
+            HStack {
+                Image(systemName: "timer")
+                Text(timerInterval: Date.now...max(end, .now), countsDown: true)
+                    .monospacedDigit()
+                    .font(.title3.bold())
+                Spacer()
+                Button("−15") { timer.add(-15) }
+                Button("+15") { timer.add(15) }
+                Button("Skip") { timer.stop() }
+            }
+            .buttonStyle(.bordered)
+            .tint(.primary)
+        }
+    }
+}
+
+// MARK: - After FINISH
+
+struct WorkoutSummaryView: View {
+    let workout: Workout
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    LabeledContent("Duration", value: Duration.seconds(workout.duration ?? 0)
+                        .formatted(.time(pattern: .hourMinute)))
+                    LabeledContent("Exercises", value: "\(workout.groups.count)")
+                    LabeledContent("Sets done", value: "\(workout.sets.filter(\.isDone).count)")
+                    LabeledContent("Volume", value: "\(workout.volume.clean) kg")
+                    LabeledContent("Apple Health", value: workout.savedToHealth ? "Saved" : "Saving…")
+                }
+
+                let records = personalRecords
+                if !records.isEmpty {
+                    Section("New records") {
+                        ForEach(records, id: \.self) { Text($0) }
+                    }
+                }
+
+                Section("Exercises") {
+                    ForEach(workout.groups) { group in
+                        VStack(alignment: .leading) {
+                            Text(group.title)
+                            Text(group.sets.map(\.summary).joined(separator: ", "))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Workout done")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } }
+            }
+        }
+    }
+
+    /// Exercises where today's best estimated 1RM beats every earlier day.
+    private var personalRecords: [String] {
+        workout.groups.compactMap { group in
+            let best = group.sets.filter(\.isDone).map(\.estimatedOneRepMax).max() ?? 0
+            let before = group.exercise.bestOneRepMax(variant: group.variant, before: workout.date)
+            guard best > 0, before > 0, best > before else { return nil }
+            return "\(group.title): est. 1RM \(best.clean) kg (was \(before.clean))"
+        }
+    }
+}

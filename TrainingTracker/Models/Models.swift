@@ -1,0 +1,285 @@
+import Foundation
+import SwiftData
+
+/// What an exercise records for each set.
+enum TrackingKind: String, Codable, CaseIterable, Identifiable {
+    case weightReps
+    case reps
+    case weightTime
+    case time
+    case distanceTime
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .weightReps: "Weight and reps"
+        case .reps: "Reps only"
+        case .weightTime: "Weight and time"
+        case .time: "Time only"
+        case .distanceTime: "Distance and time"
+        }
+    }
+
+    var usesWeight: Bool { self == .weightReps || self == .weightTime }
+    var usesReps: Bool { self == .weightReps || self == .reps }
+    var usesTime: Bool { self == .weightTime || self == .time || self == .distanceTime }
+    var usesDistance: Bool { self == .distanceTime }
+}
+
+@Model
+final class ExerciseCategory {
+    var name: String
+    var sortOrder: Int
+    @Relationship(deleteRule: .nullify, inverse: \Exercise.category)
+    var exercises: [Exercise] = []
+
+    init(name: String, sortOrder: Int = 0) {
+        self.name = name
+        self.sortOrder = sortOrder
+    }
+}
+
+@Model
+final class Exercise {
+    var name: String
+    var category: ExerciseCategory?
+    var kindRaw: String
+    var defaultRestSeconds: Int
+    var weightIncrement: Double
+    @Relationship(deleteRule: .cascade, inverse: \Variant.exercise)
+    var variants: [Variant] = []
+    @Relationship(deleteRule: .cascade, inverse: \SetEntry.exercise)
+    var sets: [SetEntry] = []
+
+    init(name: String,
+         category: ExerciseCategory? = nil,
+         kind: TrackingKind = .weightReps,
+         defaultRestSeconds: Int = 120,
+         weightIncrement: Double = 2.5) {
+        self.name = name
+        self.category = category
+        self.kindRaw = kind.rawValue
+        self.defaultRestSeconds = defaultRestSeconds
+        self.weightIncrement = weightIncrement
+    }
+
+    var kind: TrackingKind {
+        get { TrackingKind(rawValue: kindRaw) ?? .weightReps }
+        set { kindRaw = newValue.rawValue }
+    }
+
+    var sortedVariants: [Variant] { variants.sorted { $0.name < $1.name } }
+}
+
+/// A way of doing an exercise, e.g. "Single arm". Sets logged on a per-side
+/// variant store the weight for one side.
+@Model
+final class Variant {
+    var name: String
+    var isPerSide: Bool
+    var exercise: Exercise?
+    @Relationship(deleteRule: .nullify, inverse: \SetEntry.variant)
+    var sets: [SetEntry] = []
+
+    init(name: String, isPerSide: Bool = true, exercise: Exercise? = nil) {
+        self.name = name
+        self.isPerSide = isPerSide
+        self.exercise = exercise
+    }
+}
+
+@Model
+final class Workout {
+    /// The training day (start time for live workouts, midnight for imported days).
+    var date: Date
+    /// Set by START. Empty for imported days.
+    var startedAt: Date?
+    /// Set by FINISH. Empty for imported days.
+    var finishedAt: Date?
+    /// True between START and FINISH.
+    var isActive: Bool
+    var isImported: Bool
+    var savedToHealth: Bool
+    var notes: String
+    @Relationship(deleteRule: .cascade, inverse: \SetEntry.workout)
+    var sets: [SetEntry] = []
+
+    init(date: Date,
+         startedAt: Date? = nil,
+         finishedAt: Date? = nil,
+         isActive: Bool = false,
+         isImported: Bool = false,
+         notes: String = "") {
+        self.date = date
+        self.startedAt = startedAt
+        self.finishedAt = finishedAt
+        self.isActive = isActive
+        self.isImported = isImported
+        self.savedToHealth = false
+        self.notes = notes
+    }
+
+    var duration: TimeInterval? {
+        guard let startedAt, let finishedAt else { return nil }
+        return finishedAt.timeIntervalSince(startedAt)
+    }
+
+    var nextOrder: Int { (sets.map(\.order).max() ?? -1) + 1 }
+}
+
+@Model
+final class SetEntry {
+    var workout: Workout?
+    var exercise: Exercise?
+    var variant: Variant?
+    var order: Int
+    /// Kilograms. For per-side variants this is the weight for one side.
+    var weightKg: Double
+    var reps: Int
+    var seconds: Int
+    var distanceMeters: Double
+    var isWarmup: Bool
+    var isDone: Bool
+    var notes: String
+    var completedAt: Date?
+
+    init(workout: Workout?,
+         exercise: Exercise?,
+         variant: Variant?,
+         order: Int,
+         weightKg: Double = 0,
+         reps: Int = 0,
+         seconds: Int = 0,
+         distanceMeters: Double = 0,
+         isWarmup: Bool = false,
+         isDone: Bool = false,
+         notes: String = "") {
+        self.workout = workout
+        self.exercise = exercise
+        self.variant = variant
+        self.order = order
+        self.weightKg = weightKg
+        self.reps = reps
+        self.seconds = seconds
+        self.distanceMeters = distanceMeters
+        self.isWarmup = isWarmup
+        self.isDone = isDone
+        self.notes = notes
+    }
+
+    /// Estimated one-rep max (Epley). Zero when there is no weight or reps.
+    var estimatedOneRepMax: Double {
+        guard weightKg > 0, reps > 0 else { return 0 }
+        return reps == 1 ? weightKg : weightKg * (1 + Double(reps) / 30)
+    }
+}
+
+@Model
+final class BodyMeasurement {
+    var date: Date
+    /// "Weight", "Height", ...
+    var kind: String
+    var value: Double
+    var unit: String
+    var notes: String
+
+    init(date: Date, kind: String, value: Double, unit: String, notes: String = "") {
+        self.date = date
+        self.kind = kind
+        self.value = value
+        self.unit = unit
+        self.notes = notes
+    }
+}
+
+// MARK: - Grouping helpers
+
+/// The sets of one exercise + variant inside a workout.
+struct ExerciseGroup: Identifiable {
+    struct Key: Hashable {
+        let exercise: PersistentIdentifier
+        let variant: PersistentIdentifier?
+    }
+
+    let id: Key
+    let exercise: Exercise
+    let variant: Variant?
+    let sets: [SetEntry]
+
+    var title: String {
+        if let variant { return "\(exercise.name) · \(variant.name)" }
+        return exercise.name
+    }
+}
+
+extension Workout {
+    /// Sets grouped by exercise and variant, in the order they were first added.
+    var groups: [ExerciseGroup] {
+        var order: [ExerciseGroup.Key] = []
+        var buckets: [ExerciseGroup.Key: [SetEntry]] = [:]
+        for set in sets.sorted(by: { $0.order < $1.order }) {
+            guard let exercise = set.exercise else { continue }
+            let key = ExerciseGroup.Key(exercise: exercise.persistentModelID,
+                                        variant: set.variant?.persistentModelID)
+            if buckets[key] == nil { order.append(key) }
+            buckets[key, default: []].append(set)
+        }
+        return order.compactMap { key in
+            guard let sets = buckets[key], let first = sets.first, let exercise = first.exercise else { return nil }
+            return ExerciseGroup(id: key, exercise: exercise, variant: first.variant, sets: sets)
+        }
+    }
+
+    /// Total kg lifted (weight × reps) over done sets. Per-side sets count both sides.
+    var volume: Double {
+        sets.filter(\.isDone).reduce(0) { total, set in
+            let sides: Double = (set.variant?.isPerSide ?? false) ? 2 : 1
+            return total + set.weightKg * Double(set.reps) * sides
+        }
+    }
+}
+
+extension Exercise {
+    /// Sets from the most recent earlier training day for this exercise + variant.
+    func previousSets(variant: Variant?, before workout: Workout) -> [SetEntry] {
+        let variantID = variant?.persistentModelID
+        let candidates = sets.filter { set in
+            guard let w = set.workout else { return false }
+            return w.persistentModelID != workout.persistentModelID
+                && w.date < workout.date
+                && set.variant?.persistentModelID == variantID
+        }
+        guard let latest = candidates.compactMap({ $0.workout?.date }).max() else { return [] }
+        return candidates
+            .filter { $0.workout?.date == latest }
+            .sorted { $0.order < $1.order }
+    }
+
+    /// Best estimated 1RM for this exercise + variant before the given date.
+    func bestOneRepMax(variant: Variant?, before date: Date) -> Double {
+        let variantID = variant?.persistentModelID
+        return sets
+            .filter { ($0.workout?.date ?? .distantFuture) < date && $0.variant?.persistentModelID == variantID }
+            .map(\.estimatedOneRepMax)
+            .max() ?? 0
+    }
+}
+
+extension Double {
+    /// "80", "82.5", "1.25"
+    var clean: String { formatted(.number.precision(.fractionLength(0...2))) }
+}
+
+extension SetEntry {
+    /// Short text such as "80 × 8", "12 reps" or "1:00".
+    var summary: String {
+        let kind = exercise?.kind ?? .weightReps
+        var parts: [String] = []
+        if kind.usesWeight { parts.append("\(weightKg.clean) kg") }
+        if kind.usesReps { parts.append(kind.usesWeight ? "× \(reps)" : "\(reps) reps") }
+        if kind.usesDistance { parts.append("\(distanceMeters.clean) m") }
+        if kind.usesTime { parts.append(Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond))) }
+        return parts.joined(separator: " ")
+    }
+}
