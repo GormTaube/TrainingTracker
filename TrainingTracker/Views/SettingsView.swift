@@ -28,7 +28,7 @@ struct SettingsView: View {
                     NavigationLink("Import from FitNotes 2") { ImportView() }
                 }
                 Section {
-                    LabeledContent("Version", value: "0.1 wireframe")
+                    LabeledContent("Werks", value: "Version 0.1")
                 }
             }
             .navigationTitle("Settings")

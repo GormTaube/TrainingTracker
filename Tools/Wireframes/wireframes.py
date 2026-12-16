@@ -243,7 +243,7 @@ def main(d):
     s.header("Workouts"); s.section([lambda s_, x, y, w, h: (s_.text(x + 16, y + 27, "Default rest: 120 s", 16, INK), s_.rect(x + w - 110, y + 7, 94, 30, "#e6e6e6", rx=8), s_.text(x + w - 63, y + 28, "−   |   +", 15, INK, anchor="middle"))])
     s.header("Apple Health"); s.section([button_row("Connect Apple Health")], footer="Connected. Finished workouts are saved to Health.")
     s.header("Data"); s.section([link_row("Import from FitNotes 2")])
-    s.section([("Version", "0.1 wireframe")])
+    s.section([("Werks", "Version 0.1")])
     s.save(d)
 
     s = S("10 Import FitNotes 2", "Import FitNotes 2", large=False, tab=3, back="Settings")
