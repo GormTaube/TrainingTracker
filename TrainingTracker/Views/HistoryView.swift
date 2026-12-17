@@ -39,6 +39,7 @@ struct HistoryView: View {
                 }
             }
             .navigationTitle("History")
+            .menuToolbar()
             .navigationDestination(for: Workout.self) { WorkoutDetailView(workout: $0) }
             .overlay {
                 if workouts.isEmpty {

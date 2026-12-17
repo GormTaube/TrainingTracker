@@ -11,6 +11,10 @@ A simple iOS strength-training log that replaces FitNotes 2. Milestone 1 is a pl
 - **History**: workouts by month, with start, finish, duration, volume and notes.
 - **Import from FitNotes 2** (Settings → Import, or on first launch): the workout CSV and the body tracker CSV. One-arm and one-leg copies (e.g. "Cable Single Arm Row") are offered as variants of the main exercise.
 
+## Design (from Figma, Dec 2026)
+
+The app is moving from the plain wireframe look to Gorm's Figma design, one step at a time. Colours, fonts (SF Mono and SF Rounded) and shared pieces such as the menu button, hairlines and pill buttons live in `TrainingTracker/Views/Theme.swift`. A menu replaces the tab bar (`AppShell.swift`).
+
 ## Run it on your iPhone (free Apple account)
 
 1. Open `TrainingTracker.xcodeproj` in Xcode 16 or later.

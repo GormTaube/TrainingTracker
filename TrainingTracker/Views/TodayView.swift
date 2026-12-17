@@ -10,14 +10,14 @@ struct TodayView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let workout = active.first {
-                    ActiveWorkoutView(workout: workout) { finish(workout) }
-                } else {
-                    StartView(onStart: start)
-                }
+            if let workout = active.first {
+                ActiveWorkoutView(workout: workout) { finish(workout) }
+                    .navigationTitle("Today")
+                    .menuToolbar()
+            } else {
+                StartView(onStart: start)
+                    .toolbar(.hidden, for: .navigationBar)
             }
-            .navigationTitle("Today")
         }
         .sheet(item: $summary) { WorkoutSummaryView(workout: $0) }
     }
@@ -50,43 +50,145 @@ struct TodayView: View {
 struct StartView: View {
     var onStart: () -> Void
 
-    @Query(StartView.lastWorkout) private var last: [Workout]
-    @Query private var exercises: [Exercise]
-
-    static var lastWorkout: FetchDescriptor<Workout> {
-        var d = FetchDescriptor<Workout>(predicate: #Predicate { !$0.isActive },
-                                         sortBy: [SortDescriptor(\.date, order: .reverse)])
-        d.fetchLimit = 1
-        return d
-    }
+    @Environment(\.showScreen) private var showScreen
+    @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date, order: .reverse)
+    private var workouts: [Workout]
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
-            Button(action: onStart) {
-                Text("START")
-                    .font(.system(size: 44, weight: .heavy))
-                    .frame(maxWidth: .infinity, minHeight: 140)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.primary)
+        let streak = Streak(workouts: workouts)
+        VStack(alignment: .leading, spacing: 0) {
+            ScreenHeader(title: "Today")
 
-            if let workout = last.first {
-                VStack(spacing: 4) {
-                    Text("Last workout")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text("\(workout.date.formatted(date: .abbreviated, time: .omitted)) · \(workout.groups.count) exercises · \(workout.sets.count) sets")
+            Spacer()
+
+            if workouts.isEmpty {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("No workouts yet")
+                        .font(Theme.rounded(40, weight: .light))
+                    Text("Press Start to log your first one, or bring in your FitNotes 2 history.")
+                        .font(Theme.label)
+                        .foregroundStyle(Theme.secondaryInk)
+                    NavigationLink {
+                        ImportView()
+                    } label: {
+                        HStack {
+                            Text("Import training data").font(Theme.mono(17))
+                            Spacer()
+                            Image(systemName: "arrow.right").font(.system(size: 24, weight: .ultraLight))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                Button { showScreen(.history) } label: {
+                    BigStat(value: streak.weeks == 1 ? "1 week" : "\(streak.weeks) weeks",
+                            labels: ["Your streak",
+                                     streak.workouts == 1 ? "1 workout" : "\(streak.workouts) workouts",
+                                     streak.time])
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                if let last = workouts.first {
+                    NavigationLink {
+                        WorkoutDetailView(workout: last)
+                    } label: {
+                        BigStat(value: last.date.daysAgoText,
+                                labels: ["Last workout",
+                                         last.groups.count == 1 ? "1 exercise" : "\(last.groups.count) exercises",
+                                         last.sets.count == 1 ? "1 set" : "\(last.sets.count) sets"])
+                    }
+                    .buttonStyle(.plain)
                 }
             }
 
-            if exercises.isEmpty {
-                NavigationLink("Import history from FitNotes 2") { ImportView() }
-                    .buttonStyle(.bordered)
-            }
             Spacer()
+
+            Button("Start", action: onStart)
+                .buttonStyle(PillButtonStyle())
         }
-        .padding()
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .background(Theme.background.ignoresSafeArea())
+    }
+}
+
+/// Big number with an arrow, and a row of small labels under it.
+struct BigStat: View {
+    let value: String
+    let labels: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text(value)
+                    .font(Theme.rounded(56, weight: .light))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Spacer()
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 30, weight: .ultraLight))
+            }
+            HStack {
+                ForEach(Array(labels.enumerated()), id: \.offset) { index, label in
+                    if index > 0 { Spacer() }
+                    Text(label)
+                }
+            }
+            .font(Theme.label)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+/// Weeks in a row with at least one workout, counted back from this week.
+/// A week without a workout yet doesn't break the streak until it's over.
+struct Streak {
+    var weeks = 0
+    var workouts = 0
+    var seconds: TimeInterval = 0
+
+    init(workouts all: [Workout], now: Date = .now, calendar: Calendar = .current) {
+        func weekStart(_ date: Date) -> Date {
+            calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? date
+        }
+        let trained = Set(all.map { weekStart($0.date) })
+        var week = weekStart(now)
+        if !trained.contains(week) {
+            week = calendar.date(byAdding: .weekOfYear, value: -1, to: week) ?? week
+        }
+        var first = week
+        while trained.contains(week) {
+            weeks += 1
+            first = week
+            week = calendar.date(byAdding: .weekOfYear, value: -1, to: week) ?? week
+        }
+        guard weeks > 0 else { return }
+        let inStreak = all.filter { $0.date >= first }
+        workouts = inStreak.count
+        seconds = inStreak.compactMap(\.duration).reduce(0, +)
+    }
+
+    /// "45h 32min"
+    var time: String {
+        let minutes = Int(seconds / 60)
+        return "\(minutes / 60)h \(minutes % 60)min"
+    }
+}
+
+extension Date {
+    /// "Today", "Yesterday", "2 days ago"
+    var daysAgoText: String {
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: self),
+                                           to: calendar.startOfDay(for: .now)).day ?? 0
+        switch days {
+        case ..<1: return "Today"
+        case 1: return "Yesterday"
+        default: return "\(days) days ago"
+        }
     }
 }
 
