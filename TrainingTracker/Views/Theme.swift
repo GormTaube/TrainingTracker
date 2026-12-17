@@ -34,10 +34,17 @@ enum Theme {
         .system(size: size, weight: weight, design: .rounded)
     }
 
-    /// Screen title, e.g. "Today".
-    static let title = mono(30)
-    /// Small label above a value, e.g. "Your streak".
-    static let label = rounded(14, weight: .light)
+    /// Screen title, e.g. "Today", and large values. 32 pt everywhere in the sketches.
+    static let title = mono(32)
+    /// Small label, e.g. "Your streak".
+    static let label = rounded(15, weight: .light)
+
+    // MARK: Layout (points, measured on the 393 × 852 Figma frame)
+
+    /// Side margin.
+    static let margin: CGFloat = 16
+    /// Space below a full-width pill button and the bottom of the screen.
+    static let bottomInset: CGFloat = 16
 
     // MARK: Muscle groups
 
@@ -91,17 +98,20 @@ struct GroupDot: View {
     }
 }
 
-/// Large rounded pill, e.g. "Start" and "Log set".
+/// Large rounded pill, e.g. "Start" and "Log set": 80 pt high, full width.
+/// With a corner radius it becomes a rounded rectangle (the Aim card's "Add sets").
 struct PillButtonStyle: ButtonStyle {
     var background: Color = Theme.ink
     var foreground: Color = Theme.paper
+    var height: CGFloat = 80
+    var cornerRadius: CGFloat? = nil
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.rounded(30, weight: .light))
             .foregroundStyle(foreground)
-            .frame(maxWidth: .infinity, minHeight: 80)
-            .background(background, in: Capsule())
+            .frame(maxWidth: .infinity, minHeight: height)
+            .background(background, in: RoundedRectangle(cornerRadius: cornerRadius ?? height / 2))
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
@@ -112,6 +122,8 @@ struct ScreenHeader<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
+        // Title cap at y 71, hairline at y 120 on the Figma frame.
+        // The row is 44 pt high; a taller trailing item (the timer pill) overflows it evenly.
         VStack(spacing: 14) {
             HStack {
                 Text(title)
@@ -120,9 +132,10 @@ struct ScreenHeader<Trailing: View>: View {
                 Spacer()
                 trailing
             }
+            .frame(height: 44)
             Hairline(color: Theme.ink)
         }
-        .padding(.top, 8)
+        .padding(.top, 2)
     }
 }
 
@@ -138,12 +151,13 @@ struct MenuButton: View {
 
     var body: some View {
         Button(action: openMenu) {
-            VStack(alignment: .trailing, spacing: 8) {
+            VStack(alignment: .trailing, spacing: 8.5) {
                 Rectangle().frame(width: 32, height: 1.5)
                 Rectangle().frame(width: 24, height: 1.5)
                 Rectangle().frame(width: 32, height: 1.5)
             }
             .foregroundStyle(Theme.ink)
+            .padding(.trailing, 5)
             .frame(width: 44, height: 44, alignment: .trailing)
             .contentShape(Rectangle())
         }

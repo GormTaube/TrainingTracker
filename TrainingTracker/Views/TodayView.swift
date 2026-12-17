@@ -57,7 +57,8 @@ struct StartView: View {
         VStack(alignment: .leading, spacing: 0) {
             ScreenHeader(title: "Today")
 
-            Spacer()
+            // Figma: first big number's cap at y 317, the second's at y 529.
+            Color.clear.frame(height: workouts.isEmpty ? 140 : 180)
 
             if workouts.isEmpty {
                 VStack(alignment: .leading, spacing: 16) {
@@ -86,7 +87,7 @@ struct StartView: View {
                 }
                 .buttonStyle(.plain)
 
-                Spacer()
+                Color.clear.frame(height: 101)
 
                 if let last = workouts.first {
                     NavigationLink {
@@ -107,8 +108,9 @@ struct StartView: View {
                 .buttonStyle(PillButtonStyle())
         }
         .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        .padding(.horizontal, Theme.margin)
+        .padding(.bottom, Theme.bottomInset)
+        .ignoresSafeArea(edges: .bottom)
         .background(Theme.background.ignoresSafeArea())
     }
 }
@@ -116,24 +118,27 @@ struct StartView: View {
 /// Big number with an arrow, and a row of small labels under it.
 struct BigStat: View {
     let value: String
+    /// Three labels: left, middle (starts at x 140) and right.
     let labels: [String]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text(value)
-                    .font(Theme.rounded(56, weight: .light))
+                    .font(Theme.rounded(66, weight: .light))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 Spacer()
                 Image(systemName: "arrow.right")
                     .font(.system(size: 30, weight: .ultraLight))
+                    .padding(.trailing, 7)
             }
-            HStack {
-                ForEach(Array(labels.enumerated()), id: \.offset) { index, label in
-                    if index > 0 { Spacer() }
-                    Text(label)
-                }
+            HStack(spacing: 0) {
+                Text(labels.first ?? "")
+                    .frame(width: 124, alignment: .leading)
+                if labels.count > 1 { Text(labels[1]) }
+                Spacer()
+                if labels.count > 2 { Text(labels[2]) }
             }
             .font(Theme.label)
         }

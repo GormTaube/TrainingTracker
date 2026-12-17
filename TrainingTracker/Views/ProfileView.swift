@@ -29,35 +29,41 @@ struct ProfileView: View {
                         draftName = name
                         editingName = true
                     } label: {
-                        ZStack(alignment: .bottomTrailing) {
+                        // Figma: 196 pt circle at y 144; name starts at x 140, its last line
+                        // ends just above the circle's bottom; lines 31 pt apart.
+                        ZStack(alignment: .bottomLeading) {
                             Circle()
                                 .fill(Theme.sage)
                                 .frame(width: 196, height: 196)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(name.isEmpty ? "Your\nname" : name.split(separator: " ").joined(separator: "\n"))
-                                .font(Theme.mono(30))
-                                .multilineTextAlignment(.leading)
-                                .padding(.leading, 124)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .opacity(name.isEmpty ? 0.5 : 1)
+                            VStack(alignment: .leading, spacing: -7) {
+                                ForEach(Array(nameLines.enumerated()), id: \.offset) { _, line in
+                                    Text(line)
+                                }
+                            }
+                            .font(Theme.title)
+                            .opacity(name.isEmpty ? 0.5 : 1)
+                            .padding(.leading, 124)
+                            .offset(y: 3)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .padding(.vertical, 24)
+                    .padding(.top, 23)
+                    .padding(.bottom, 32)
 
                     Hairline()
 
-                    VStack(alignment: .leading, spacing: 28) {
+                    VStack(alignment: .leading, spacing: 29) {
                         ForEach(Self.rows, id: \.kind) { row in
                             MeasurementRow(title: row.kind,
                                            unit: row.unit,
                                            values: values(of: row.kind))
                         }
                     }
-                    .padding(.top, 20)
+                    .padding(.top, 21)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.margin)
             }
             .foregroundStyle(Theme.ink)
             .background(Theme.background.ignoresSafeArea())
@@ -68,6 +74,11 @@ struct ProfileView: View {
                 Button("Cancel", role: .cancel) {}
             }
         }
+    }
+
+    /// "Gorm Taube" → ["Gorm", "Taube"].
+    private var nameLines: [String] {
+        name.isEmpty ? ["Your", "name"] : name.split(separator: " ").map(String.init)
     }
 
     /// Measurements of one kind, newest first.
@@ -83,10 +94,10 @@ struct MeasurementRow: View {
     let values: [BodyMeasurement]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack {
                 Text(title)
-                    .frame(width: 120, alignment: .leading)
+                    .frame(width: 123, alignment: .leading)
                 if let latest = values.first {
                     Text(latest.date.formatted(.dateTime.day().month(.abbreviated).year(.twoDigits)))
                 }
@@ -104,7 +115,7 @@ struct MeasurementRow: View {
                 Spacer()
                 Text(trend)
             }
-            .font(Theme.mono(30))
+            .font(Theme.title)
         }
     }
 

@@ -61,26 +61,30 @@ struct AppMenu: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Spacer()
-                Button { onClose(nil) } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 26, weight: .ultraLight))
-                        .frame(width: 44, height: 44)
+            // Same geometry as ScreenHeader: hairline at y 120, rows 124 pt apart.
+            VStack(spacing: 14) {
+                HStack {
+                    Spacer()
+                    Button { onClose(nil) } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 28, weight: .ultraLight))
+                            .padding(.trailing, 6)
+                            .frame(width: 44, height: 44, alignment: .trailing)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close menu")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close menu")
+                .frame(height: 44)
+                Hairline(color: Theme.paper)
             }
-            .padding(.top, 8)
-            Hairline(color: Theme.paper.opacity(0.5))
-                .padding(.top, 14)
+            .padding(.top, 2)
 
             ForEach(AppScreen.allCases) { screen in
                 Button { onClose(screen) } label: {
                     Text(screen.rawValue)
-                        .font(Theme.mono(30))
-                        .opacity(screen == current ? 1 : 0.85)
-                        .frame(maxWidth: .infinity, minHeight: 122, alignment: .leading)
+                        .font(Theme.title)
+                        .padding(.leading, 2)
+                        .frame(maxWidth: .infinity, minHeight: 123, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
