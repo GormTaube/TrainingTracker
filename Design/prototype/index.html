@@ -101,14 +101,26 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #ml.open .mpanel{transform:none}
 #ml.closing .mpanel{transition:transform .38s var(--close)}
 .morph{position:absolute;left:337px;top:64px;width:40px;height:40px;z-index:52;color:var(--ink);pointer-events:auto;transition:color .3s ease}
-.morph i{position:absolute;left:4px;top:19px;width:32px;height:2px;border-radius:1px;background:currentColor;transition:transform .5s var(--spring),opacity .25s}
-.morph .a1{transform:translateY(-10px)}.morph .c1{transform:translateY(10px)}
-.morph .b1{left:12px;width:24px;transform-origin:100% 50%}
+.morph .bar{position:absolute;left:0;top:19px;width:40px;height:2px;transition:transform .5s var(--spring)}
+.morph .bar i{position:absolute;top:0;height:2px;background:currentColor;border-radius:1px;transition:left .5s var(--spring),width .5s var(--spring),transform .5s var(--spring),opacity .25s}
+.morph .t1{transform:translateY(-10px)}.morph .c1{transform:translateY(10px)}
+.morph .t1 .pa{left:4px;width:16px;border-radius:1px 0 0 1px}.morph .t1 .pb{left:20px;width:16px;border-radius:0 1px 1px 0}
+.morph .m1 i{left:12px;width:24px;transform-origin:100% 50%}
+.morph .c1 i{left:4px;width:32px}
 #ml.open .morph{color:var(--bg)}
-#ml.open .morph .a1{transform:rotate(45deg) scaleX(1.15)}
-#ml.open .morph .c1{transform:rotate(-45deg) scaleX(1.15)}
-#ml.open .morph .b1{transform:scaleX(0);opacity:0}
-#ml.closing .morph i{transition:transform .38s var(--close),opacity .25s ease .1s}
+#ml.open .morph .t1{transform:rotate(45deg)}
+#ml.open .morph .c1{transform:rotate(-45deg)}
+#ml.open .morph .t1 .pa{left:1.6px;width:14.9px}
+#ml.open .morph .t1 .pb{left:19px;width:19.4px}
+#ml.open .morph .c1 i{left:1.6px;width:36.8px}
+#ml.open .morph .m1 i{transform:scaleX(0);opacity:0}
+#ml.closing .morph .bar,#ml.closing .morph .bar i{transition-duration:.38s;transition-timing-function:var(--close)}
+/* the page recedes while the menu slides over it */
+#phone>.scr{transition:transform .5s var(--spring),border-radius .5s var(--spring);transform-origin:50% 50%;overflow:hidden}
+#phone.mo{background:var(--ink)}
+#phone>.scr:not(.charcoal){background:var(--bg)}
+#phone.mo>.scr{transform:scale(.92);border-radius:40px}
+#phone.mc>.scr{transition:transform .38s var(--close),border-radius .38s var(--close)}
 #ml.closing .morph{transition:color .3s ease .05s}
 html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 @media(prefers-reduced-motion:reduce){.layer *,.layer{transition:none!important}}
@@ -167,7 +179,7 @@ function menu(){
  const it=['Today','Profile','Exercises','History','Settings'];
  return `<div id="ml" class="${S.menuState||''}"><div class="mpanel charcoal">${line(120,1)}
  ${it.map((n,k)=>`<button class="a" data-act="go:${n}" style="left:16px;top:${121+124*k}px;width:361px;height:123px">${t('m32',1,45,n)}</button>${line(244+124*k)}`).join('')}</div>
- <button class="morph" data-act="closemenu" aria-label="Close menu"><i class="a1"></i><i class="b1"></i><i class="c1"></i></button></div>`;}
+ <button class="morph" data-act="closemenu" aria-label="Close menu"><span class="bar t1"><i class="pa"></i><i class="pb"></i></span><span class="bar m1"><i></i></span><span class="bar c1"><i></i></span></button></div>`;}
 function profile(){
  const rows=[['Weight','22 Oct 26','78.2kg','−0.2'],['Height','14 Jun 29','166.0cm','0'],['Lean body mass','','No data','0']];
  return `<div class="scr">${hdr('Profile',ibtn('menu',337,64,40,'menu','Menu'))}
@@ -336,9 +348,9 @@ function openLayer(flag){S[flag]=true;S.layerState='';render();
 function closeLayer(flag,then){const el=$('.layer');S.layerState='open closing';if(el)el.classList.add('closing');
  if(el)el.classList.remove('open');setTimeout(()=>{S[flag]=false;S.layerState='';then&&then();render();},440);}
 function setStatus(dark){const st=$('.status');if(st)st.style.color=isNight()?'#fff':dark?'var(--bg)':'var(--ink)';}
-function openMenu(){S.menu=true;S.menuState='';render();const el=$('#ml');el.getBoundingClientRect();requestAnimationFrame(()=>{S.menuState='open';el.classList.add('open');setTimeout(()=>setStatus(true),120);});}
-function closeMenu(){const el=$('#ml');S.menuState='closing';if(el){el.getBoundingClientRect();el.classList.remove('open');el.classList.add('closing');}setStatus(false);
- clearTimeout(S.mt);S.mt=setTimeout(()=>{S.menu=false;S.menuState='';render();},420);}
+function openMenu(){S.menu=true;S.menuState='';render();const el=$('#ml');el.getBoundingClientRect();requestAnimationFrame(()=>{S.menuState='open';el.classList.add('open');ph.classList.add('mo');ph.classList.remove('mc');setTimeout(()=>setStatus(true),120);});}
+function closeMenu(){const el=$('#ml');S.menuState='closing';if(el){el.getBoundingClientRect();el.classList.remove('open');el.classList.add('closing');}setStatus(false);ph.classList.add('mc');const pg=ph.querySelector(':scope>.scr');if(pg)pg.getBoundingClientRect();ph.classList.remove('mo');
+ clearTimeout(S.mt);S.mt=setTimeout(()=>{S.menu=false;S.menuState='';ph.classList.remove('mc');render();},420);}
 function openOv(name){S.ov=name;S.layerState='';render();const el=$('#cl');if(!el)return;el.getBoundingClientRect();requestAnimationFrame(()=>{S.layerState='open';el.classList.add('open');});}
 const closeOv=then=>closeLayer('ov',then);
 const openTimer=()=>openLayer('timerOpen'),closeTimer=then=>closeLayer('timerOpen',then);

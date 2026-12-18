@@ -34,9 +34,18 @@ struct RootView: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .topTrailing) {
+                // Behind the page while it recedes.
+                Theme.charcoal.ignoresSafeArea()
+
+                // The page steps back (92 %, rounded corners) as the menu slides over it.
                 current
                     .environment(\.openMenu, openMenu)
                     .environment(\.showScreen, { screen = $0 })
+                    .mask {
+                        RoundedRectangle(cornerRadius: menuOpen ? 40 : 0, style: .continuous)
+                            .ignoresSafeArea()
+                    }
+                    .scaleEffect(menuOpen ? 0.92 : 1)
 
                 if menuShown {
                     AppMenu(current: screen) { picked in
@@ -129,26 +138,43 @@ struct AppMenu: View {
 }
 
 /// The Figma menu icon (three 2 pt lines, the middle one shorter) that folds into the close
-/// icon: the outer lines meet in the middle and turn 45°, the middle one shrinks away.
+/// icon: the outer lines meet in the middle and turn 45°, the middle one shrinks away. The
+/// top line is two pieces, so the close icon gets its cut where the "\\" line passes under "/".
 struct MenuMorphIcon: View {
     var open: Bool
 
     var body: some View {
-        ZStack {
-            bar(width: 32, y: open ? 0 : -10, angle: open ? 45 : 0, stretch: open ? 1.15 : 1)
-            bar(width: 24, y: 0, angle: 0, stretch: open ? 0 : 1)
-                .offset(x: 4)
+        ZStack(alignment: .topLeading) {
+            // Top line → "\\": x 4–20 + 20–36 closed; 1.6–16.5 and 19–38.4 open (the gap is the cut).
+            ZStack(alignment: .topLeading) {
+                piece(x: open ? 1.6 : 4, width: open ? 14.9 : 16, leading: true, trailing: open)
+                piece(x: open ? 19 : 20, width: open ? 19.4 : 16, leading: false, trailing: true)
+            }
+            .frame(width: 40, height: 2, alignment: .topLeading)
+            .rotationEffect(.degrees(open ? 45 : 0))
+            .offset(y: open ? 19 : 9)
+
+            // Middle line shrinks to the right.
+            piece(x: 12, width: 24, leading: true, trailing: true)
+                .scaleEffect(x: open ? 0.001 : 1, y: 1, anchor: .trailing)
                 .opacity(open ? 0 : 1)
-            bar(width: 32, y: open ? 0 : 10, angle: open ? -45 : 0, stretch: open ? 1.15 : 1)
+                .frame(width: 40, height: 2, alignment: .topLeading)
+                .offset(y: 19)
+
+            // Bottom line → "/".
+            piece(x: open ? 1.6 : 4, width: open ? 36.8 : 32, leading: true, trailing: true)
+                .frame(width: 40, height: 2, alignment: .topLeading)
+                .rotationEffect(.degrees(open ? -45 : 0))
+                .offset(y: open ? 19 : 29)
         }
-        .frame(width: 40, height: 40)
+        .frame(width: 40, height: 40, alignment: .topLeading)
     }
 
-    private func bar(width: CGFloat, y: CGFloat, angle: Double, stretch: CGFloat) -> some View {
-        Capsule()
+    /// A 2 pt line from x to x + width, with rounded ends where asked.
+    private func piece(x: CGFloat, width: CGFloat, leading: Bool, trailing: Bool) -> some View {
+        UnevenRoundedRectangle(topLeadingRadius: leading ? 1 : 0, bottomLeadingRadius: leading ? 1 : 0,
+                               bottomTrailingRadius: trailing ? 1 : 0, topTrailingRadius: trailing ? 1 : 0)
             .frame(width: width, height: 2)
-            .scaleEffect(x: stretch, y: 1, anchor: width == 24 ? .trailing : .center)
-            .rotationEffect(.degrees(angle))
-            .offset(y: y)
+            .offset(x: x)
     }
 }
