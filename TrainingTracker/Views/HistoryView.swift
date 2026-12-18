@@ -1,10 +1,27 @@
 import SwiftUI
 import SwiftData
 
+/// Figma "07 History 1": totals with a stacked muscle-group bar, a bubble chart of the last
+/// 12 months by muscle group, then every workout by month.
 struct HistoryView: View {
-    @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date, order: .reverse)
     private var workouts: [Workout]
+    @State private var period: Period = .year
+
+    enum Period: String, CaseIterable, Identifiable {
+        case month = "Last 30 days"
+        case year = "Last 12 months"
+        case all = "All time"
+        var id: String { rawValue }
+
+        var start: Date? {
+            switch self {
+            case .month: Calendar.current.date(byAdding: .day, value: -30, to: .now)
+            case .year: Calendar.current.date(byAdding: .month, value: -12, to: .now)
+            case .all: nil
+            }
+        }
+    }
 
     struct Month: Identifiable {
         let month: Date
@@ -23,99 +40,265 @@ struct HistoryView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                ForEach(months) { month in
-                    Section("\(month.month.formatted(.dateTime.month(.wide).year())) · \(month.workouts.count) workouts") {
-                        ForEach(month.workouts) { workout in
-                            NavigationLink(value: workout) { WorkoutRow(workout: workout) }
-                                .swipeActions {
-                                    Button("Delete", role: .destructive) {
-                                        context.delete(workout)
-                                        try? context.save()
-                                    }
-                                }
+            VStack(spacing: 0) {
+                ScreenHeader(title: "History")
+                    .padding(.horizontal, Theme.margin)
+                if workouts.isEmpty {
+                    Text("No workouts yet. Press Start on Today, or import your FitNotes 2 history in Settings.")
+                        .font(Theme.rounded(16))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Theme.margin)
+                        .padding(.top, 24)
+                    Spacer()
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            totals
+                            bubbles
+                            ForEach(months) { month in
+                                monthSection(month)
+                            }
                         }
+                        .padding(.horizontal, Theme.margin)
+                        .padding(.bottom, 32)
                     }
                 }
             }
-            .navigationTitle("History")
-            .menuToolbar()
-            .navigationDestination(for: Workout.self) { WorkoutDetailView(workout: $0) }
-            .overlay {
-                if workouts.isEmpty {
-                    ContentUnavailableView("No workouts yet",
-                                           systemImage: "calendar",
-                                           description: Text("Press START on the Today tab."))
+            .foregroundStyle(Theme.ink)
+            .background(Theme.background.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Workout.self) { WorkoutSummaryView(workout: $0, style: .detail) }
+            .figmaOverlay("history")
+        }
+    }
+
+    // MARK: Totals
+
+    /// "Total" (Rounded 12, y 144), "365 workouts" (Mono 16, y 172), 24 pt bar at y 204,
+    /// kg / sets / reps (Rounded 12, y 244) at x 16, 139 and ending at 377.
+    private var totals: some View {
+        let sets = workouts.flatMap(\.sets).filter(\.isDone)
+        let volume = workouts.reduce(0) { $0 + $1.volume }
+        let reps = sets.reduce(0) { $0 + $1.reps }
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("Total").type(.rounded(12))
+                .padding(.top, 23)
+            Text("\(workouts.count) workouts").type(.mono(16))
+                .padding(.top, 16)
+            GroupBar(shares: Self.shares(of: sets))
+                .frame(height: 24)
+                .padding(.top, 16)
+            ZStack(alignment: .topLeading) {
+                Text("\(volume.formatted(.number.precision(.fractionLength(0)))) kg").type(.rounded(12))
+                Text("\(sets.count.formatted()) sets").type(.rounded(12))
+                    .padding(.leading, 123)
+                Text("\(reps.formatted()) reps").type(.rounded(12))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .padding(.top, 16)
+        }
+    }
+
+    // MARK: Bubbles
+
+    /// "Last 12 months" (Rounded 12, y 300) with the period button, bubbles in y 336–668.
+    private var bubbles: some View {
+        let since = period.start
+        let sets = workouts.filter { since == nil || $0.date >= since! }.flatMap(\.sets).filter(\.isDone)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Text(period.rawValue).type(.rounded(12))
+                Spacer(minLength: 0)
+                Menu {
+                    Picker("Period", selection: $period) {
+                        ForEach(Period.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                } label: {
+                    IconView(.adjust, size: 24)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .frame(width: 24, height: 24)
+                .accessibilityLabel("Period")
+            }
+            .frame(height: 12)
+            .padding(.top, 44)
+            BubbleChart(shares: Self.shares(of: sets))
+                .frame(height: 332)
+                .padding(.top, 24)
+                .animation(.spring(response: 0.5, dampingFraction: 0.85), value: period)
+        }
+    }
+
+    // MARK: Months
+
+    /// "October 2026 · 11 WORKOUTS" (Rounded 12), then rows 56 pt apart: date in Mono 16,
+    /// muscle groups in Rounded 12 8 pt below, 24 pt arrow on the right.
+    private func monthSection(_ month: Month) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("\(month.month.formatted(.dateTime.month(.wide).year())) · \(month.workouts.count) WORKOUTS")
+                .type(.rounded(12))
+                .padding(.top, 44)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(month.workouts) { workout in
+                    NavigationLink(value: workout) {
+                        WorkoutRow(workout: workout)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
+            .padding(.top, 24)
         }
+    }
+
+    /// Share of done sets per muscle group, in the library's group order.
+    static func shares(of sets: [SetEntry]) -> [GroupShare] {
+        var counts: [String: (count: Int, order: Int)] = [:]
+        for set in sets {
+            let category = set.exercise?.category
+            let name = category?.name ?? "Other"
+            counts[name, default: (0, category?.sortOrder ?? 99)].count += 1
+        }
+        let total = Double(max(1, sets.count))
+        return counts
+            .map { GroupShare(name: $0.key, share: Double($0.value.count) / total, order: $0.value.order) }
+            .sorted { $0.order < $1.order }
     }
 }
 
+struct GroupShare: Identifiable, Equatable {
+    let name: String
+    let share: Double
+    let order: Int
+    var id: String { name }
+}
+
+/// One 24 pt bar split by muscle group, in group colours, no gaps.
+struct GroupBar: View {
+    let shares: [GroupShare]
+
+    var body: some View {
+        GeometryReader { proxy in
+            HStack(spacing: 0) {
+                ForEach(shares) { share in
+                    Theme.color(forGroup: share.name)
+                        .frame(width: proxy.size.width * share.share)
+                }
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(shares.map { "\($0.name) \(Int(($0.share * 100).rounded())) %" }.joined(separator: ", "))
+    }
+}
+
+/// Circles sized by share (area ∝ share), packed around the biggest one, with the share
+/// in Rounded 16 inside.
+struct BubbleChart: View {
+    let shares: [GroupShare]
+
+    var body: some View {
+        GeometryReader { proxy in
+            let circles = BubblePacker.pack(shares.map(\.share), in: proxy.size)
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(shares.enumerated()), id: \.element.id) { index, share in
+                    if index < circles.count {
+                        let c = circles[index]
+                        Circle()
+                            .fill(Theme.color(forGroup: share.name))
+                            .frame(width: c.r * 2, height: c.r * 2)
+                            .overlay {
+                                Text("\(Int((share.share * 100).rounded()))%")
+                                    .type(.rounded(16))
+                                    .foregroundStyle(Theme.ink)
+                            }
+                            .position(x: c.x, y: c.y)
+                    }
+                }
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(shares.map { "\($0.name) \(Int(($0.share * 100).rounded())) %" }.joined(separator: ", "))
+    }
+}
+
+/// Greedy circle packing: biggest first in the middle, each next circle touching two placed
+/// ones as close to the centre as it can go, then the whole cluster scaled to fit.
+enum BubblePacker {
+    struct Circle { var x: CGFloat; var y: CGFloat; var r: CGFloat }
+
+    static func pack(_ values: [Double], in size: CGSize) -> [Circle] {
+        guard !values.isEmpty, size.width > 0, size.height > 0 else { return [] }
+        let order = values.indices.sorted { values[$0] > values[$1] }
+        var placed: [Int: Circle] = [:]
+        let gap: CGFloat = 0.02
+        for (n, index) in order.enumerated() {
+            let r = CGFloat(sqrt(max(values[index], 0.0001)))
+            if n == 0 { placed[index] = Circle(x: 0, y: 0, r: r); continue }
+            if n == 1 {
+                let a = placed[order[0]]!
+                placed[index] = Circle(x: a.r + r + gap, y: 0, r: r)
+                continue
+            }
+            var best: Circle?
+            let others = Array(placed.values)
+            for i in others.indices {
+                for j in others.indices where j > i {
+                    for candidate in tangent(others[i], others[j], r: r + gap) {
+                        let c = Circle(x: candidate.x, y: candidate.y, r: r)
+                        let clear = others.allSatisfy { hypot($0.x - c.x, $0.y - c.y) >= $0.r + c.r + gap * 0.99 }
+                        if clear, best == nil || hypot(c.x, c.y) < hypot(best!.x, best!.y) { best = c }
+                    }
+                }
+            }
+            placed[index] = best ?? Circle(x: 0, y: CGFloat(n) * 2, r: r)
+        }
+        let all = values.indices.compactMap { placed[$0] }
+        let minX = all.map { $0.x - $0.r }.min()!, maxX = all.map { $0.x + $0.r }.max()!
+        let minY = all.map { $0.y - $0.r }.min()!, maxY = all.map { $0.y + $0.r }.max()!
+        let scale = min(size.width / (maxX - minX), size.height / (maxY - minY))
+        let dx = (size.width - (maxX - minX) * scale) / 2, dy = (size.height - (maxY - minY) * scale) / 2
+        return all.map { Circle(x: ($0.x - minX) * scale + dx, y: ($0.y - minY) * scale + dy, r: $0.r * scale) }
+    }
+
+    /// Centres of a circle of radius r touching both a and b.
+    private static func tangent(_ a: Circle, _ b: Circle, r: CGFloat) -> [CGPoint] {
+        let ra = a.r + r, rb = b.r + r
+        let dx = b.x - a.x, dy = b.y - a.y
+        let d = hypot(dx, dy)
+        guard d > 0, d <= ra + rb, d >= abs(ra - rb) else { return [] }
+        let along = (ra * ra - rb * rb + d * d) / (2 * d)
+        let h = sqrt(max(0, ra * ra - along * along))
+        let mx = a.x + along * dx / d, my = a.y + along * dy / d
+        return [CGPoint(x: mx - h * dy / d, y: my + h * dx / d),
+                CGPoint(x: mx + h * dy / d, y: my - h * dx / d)]
+    }
+}
+
+/// "Thu 22 Oct" in Mono 16, its muscle groups in Rounded 12 8 pt below, arrow on the right.
 struct WorkoutRow: View {
     let workout: Workout
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(workout.date.formatted(.dateTime.weekday(.abbreviated).day().month()))
-                    .font(.headline)
-                Spacer()
-                if let duration = workout.duration {
-                    Text(Duration.seconds(duration).formatted(.time(pattern: .hourMinute)))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Text(workout.groups.map(\.exercise.name).joined(separator: ", "))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
+    private var groupNames: String {
+        var names: [String] = []
+        for group in workout.groups {
+            if let name = group.exercise.category?.name, !names.contains(name) { names.append(name) }
         }
+        guard names.count > 1 else { return names.first ?? "" }
+        return names.dropLast().joined(separator: ", ") + " and " + names.last!
     }
-}
-
-struct WorkoutDetailView: View {
-    @Bindable var workout: Workout
 
     var body: some View {
-        List {
-            Section {
-                if let start = workout.startedAt {
-                    LabeledContent("Started", value: start.formatted(date: .omitted, time: .shortened))
-                }
-                if let end = workout.finishedAt {
-                    LabeledContent("Finished", value: end.formatted(date: .omitted, time: .shortened))
-                }
-                if let duration = workout.duration {
-                    LabeledContent("Duration", value: Duration.seconds(duration).formatted(.time(pattern: .hourMinute)))
-                }
-                LabeledContent("Sets", value: "\(workout.sets.count)")
-                LabeledContent("Volume", value: "\(workout.volume.clean) kg")
-                if workout.isImported {
-                    Text("Imported from FitNotes 2").foregroundStyle(.secondary)
-                }
-            }
-
-            ForEach(workout.groups) { group in
-                Section(group.title) {
-                    ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
-                        HStack {
-                            Text("\(index + 1)").foregroundStyle(.secondary).frame(width: 20)
-                            Text(set.summary)
-                            if !set.notes.isEmpty {
-                                Spacer()
-                                Text(set.notes).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            }
-
-            Section("Notes") {
-                TextField("Notes", text: $workout.notes, axis: .vertical)
-            }
+        ZStack(alignment: .topLeading) {
+            Text(workout.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                .type(.mono(16))
+            Text(groupNames)
+                .type(.rounded(12))
+                .padding(.top, 24)
+            IconView(.arrowRight, size: 24)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.top, -4)
         }
-        .navigationTitle(workout.date.formatted(date: .abbreviated, time: .omitted))
+        .frame(height: 56, alignment: .topLeading)
+        .contentShape(Rectangle())
     }
 }

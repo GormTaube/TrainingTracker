@@ -15,73 +15,116 @@ struct ImportView: View {
     @State private var isImporting = false
     @State private var errorText: String?
     @State private var resultText: String?
+    @State private var workoutFile = ""
+    @State private var bodyFile = ""
 
+    /// Figma "09 Settings 2/3": back arrow, Mono 32 title, the files, what's in them, the
+    /// variant merges as toggles, and the Import pill at the bottom.
     var body: some View {
-        Form {
-            Section {
-                Text("In FitNotes 2, export your workouts and your body tracker as CSV, save them to Files, then pick them here.")
-                    .font(.callout)
-            }
+        VStack(spacing: 0) {
+            ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+                .padding(.horizontal, Theme.margin)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Import training data")
+                        .font(Theme.mono(32))
+                        .tracking(-0.64)
+                        .lineSpacing(0)
+                        .padding(.top, 23)
+                    Text("In FitNotes 2, export your workouts and your body tracker as CSV, save them to Files, then pick them here.")
+                        .font(Theme.rounded(12))
+                        .frame(maxWidth: 240, alignment: .leading)
+                        .padding(.top, 12)
 
-            Section("Files") {
-                Button {
-                    picking = .workouts
-                    showPicker = true
-                } label: {
-                    LabeledContent("Workout log", value: setRows.isEmpty ? "Choose…" : "\(setRows.count) sets, \(Set(setRows.map(\.day)).count) days")
-                }
-                Button {
-                    picking = .body
-                    showPicker = true
-                } label: {
-                    LabeledContent("Body tracker", value: bodyRows.isEmpty ? "Choose…" : "\(bodyRows.count) entries")
-                }
-            }
-            .tint(.primary)
-
-            if !suggestions.isEmpty {
-                Section {
-                    ForEach($suggestions) { $suggestion in
-                        Toggle(isOn: $suggestion.accepted) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(suggestion.source)
-                                Text("→ \(suggestion.target)\(suggestion.targetExists ? "" : " (new)") · \(suggestion.variantName)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
+                    section("Workouts", top: 32) {
+                        fileButton(setRows.isEmpty ? "Click to add a file" : workoutFile, kind: .workouts)
+                    }
+                    section("Body tracker", top: 32) {
+                        fileButton(bodyRows.isEmpty ? "Click to add a file" : bodyFile, kind: .body)
+                    }
+                    if !setRows.isEmpty || !bodyRows.isEmpty {
+                        section("Data", top: 32) {
+                            Text(dataSummary).type(.mono(16))
                         }
                     }
-                } header: {
-                    Text("Merge into variants (\(suggestions.filter(\.accepted).count) of \(suggestions.count))")
-                } footer: {
-                    Text("One-arm and one-leg copies become a variant of the main exercise, with weight logged per side. Turn off any you want to keep separate.")
-                }
-            }
-
-            Section {
-                Button {
-                    runImport()
-                } label: {
-                    if isImporting {
-                        HStack { ProgressView(); Text("Importing…") }
-                    } else {
-                        Text("Import")
+                    if !suggestions.isEmpty {
+                        section("Merge into variants (\(suggestions.filter(\.accepted).count) OF \(suggestions.count))", top: 32) {
+                            VStack(alignment: .leading, spacing: 20) {
+                                ForEach($suggestions) { $suggestion in
+                                    Toggle(isOn: $suggestion.accepted) {
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            Text(suggestion.source).type(.mono(16))
+                                            Text("→ \(suggestion.target)\(suggestion.targetExists ? "" : " (new)") · \(suggestion.variantName)")
+                                                .type(.rounded(12))
+                                        }
+                                    }
+                                    .toggleStyle(WerksToggleStyle())
+                                }
+                            }
+                        }
+                        Text("One-arm and one-leg copies become a variant of the main exercise, with weight logged per side.")
+                            .font(Theme.rounded(12))
+                            .frame(maxWidth: 240, alignment: .leading)
+                            .padding(.top, 32)
+                    }
+                    if let resultText {
+                        Text(resultText).font(Theme.rounded(16)).padding(.top, 32)
+                    }
+                    if let errorText {
+                        Text(errorText).font(Theme.rounded(16)).foregroundStyle(Theme.accent).padding(.top, 32)
                     }
                 }
-                .disabled((setRows.isEmpty && bodyRows.isEmpty) || isImporting)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Theme.margin)
+                .padding(.bottom, 120)
             }
 
-            if let resultText {
-                Section { Text(resultText) }
-            }
-            if let errorText {
-                Section { Text(errorText).foregroundStyle(.red) }
-            }
+            Button(isImporting ? "Importing…" : "Import") { runImport() }
+                .buttonStyle(PillButtonStyle())
+                .opacity(canImport ? 1 : 0.35)
+                .disabled(!canImport)
+                .padding(.horizontal, Theme.margin)
+                .padding(.bottom, Theme.bottomInset)
         }
-        .navigationTitle("Import FitNotes 2")
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .ignoresSafeArea(edges: .bottom)
+        .toolbar(.hidden, for: .navigationBar)
+        .figmaOverlay(setRows.isEmpty ? "import" : "import-file")
         .fileImporter(isPresented: $showPicker, allowedContentTypes: [.commaSeparatedText, .plainText, .data]) { result in
             load(result)
         }
+    }
+
+    private var canImport: Bool { (!setRows.isEmpty || !bodyRows.isEmpty) && !isImporting }
+
+    private var dataSummary: String {
+        var parts: [String] = []
+        if !setRows.isEmpty {
+            parts.append("\(setRows.count.formatted()) sets, \(Set(setRows.map(\.day)).count.formatted()) days")
+        }
+        if !bodyRows.isEmpty { parts.append("\(bodyRows.count.formatted()) body entries") }
+        return parts.joined(separator: ", ")
+    }
+
+    private func section<Content: View>(_ title: String, top: CGFloat, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(title).type(.rounded(12))
+            content()
+        }
+        .padding(.top, top)
+    }
+
+    private func fileButton(_ title: String, kind: FileKind) -> some View {
+        Button {
+            picking = kind
+            showPicker = true
+        } label: {
+            Text(title).type(.mono(16))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func load(_ result: Result<URL, Error>) {
@@ -92,11 +135,13 @@ struct ImportView: View {
             let text = try String(contentsOf: url, encoding: .utf8)
             switch picking {
             case .workouts:
+                workoutFile = url.lastPathComponent
                 setRows = try FitNotesParser.parseSets(text)
                 var categories: [String: String] = [:]
                 for row in setRows { categories[row.exercise] = row.category }
                 suggestions = VariantMerger.suggestions(names: Array(Set(setRows.map(\.exercise))), categories: categories)
             case .body:
+                bodyFile = url.lastPathComponent
                 bodyRows = try FitNotesParser.parseBody(text)
             }
             errorText = nil

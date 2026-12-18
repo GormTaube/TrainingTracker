@@ -169,10 +169,10 @@ struct ExercisePickerView: View {
                 }
             }
             .padding(.horizontal, Theme.margin)
-            .opacity(choosing == nil ? 1 : 0.3)
 
             if let exercise = choosing {
                 VariantCard(exercise: exercise,
+                            dim: Theme.charcoal,
                             onPick: { pick(exercise, $0) },
                             onCancel: { choosing = nil })
             }
@@ -262,55 +262,90 @@ struct ChoiceCard: View {
 
     let title: String
     let options: [Option]
+    /// The colour laid over the page under the card (Base A on light pages, charcoal on dark).
+    var dim: Color = Theme.background
     var onCancel: () -> Void
 
-    var body: some View {
-        VStack(spacing: 16) {
-            Spacer(minLength: 0)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title.uppercased())
-                    .type(.mono(16))
-                    .padding(.top, 32)
-                VStack(alignment: .leading, spacing: 48) {
-                    ForEach(options) { option in
-                        Button(action: option.action) {
-                            HStack(spacing: 0) {
-                                Text(option.title).type(.mono(32))
-                                Spacer(minLength: 8)
-                                IconView(.arrowRight, size: 48)
-                            }
-                            .frame(height: 32)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.top, 48)
-                .padding(.bottom, 32)
-            }
-            .padding(.horizontal, 32)
-            .foregroundStyle(Theme.ink)
-            .background(Theme.sage, in: RoundedRectangle(cornerRadius: 40))
-            .cardShadow()
+    /// Drives the motion: the card and Cancel pill rise in on the card spring, the options
+    /// build in with the same stagger as the timer and aim cards, and on close it all
+    /// leaves quickly before the chosen action runs.
+    @State private var shown = false
+    @State private var closing = false
 
-            Button("Cancel", action: onCancel)
-                .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
-        }
-        .padding(.horizontal, Theme.margin)
-        .padding(.bottom, Theme.bottomInset)
-        .ignoresSafeArea(edges: .bottom)
-        .background(
-            Color.clear
-                .contentShape(Rectangle())
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            dim.opacity(shown ? 0.7 : 0)
                 .ignoresSafeArea()
-                .onTapGesture(perform: onCancel)
-        )
+                .onTapGesture { close(then: onCancel) }
+
+            VStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title.uppercased())
+                        .type(.mono(16))
+                        .padding(.top, 32)
+                        .buildIn(0, shown: shown)
+                    VStack(alignment: .leading, spacing: 48) {
+                        ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+                            Button { close(then: option.action) } label: {
+                                HStack(spacing: 0) {
+                                    Text(option.title).type(.mono(32))
+                                    Spacer(minLength: 8)
+                                    IconView(.arrowRight, size: 48)
+                                }
+                                .frame(height: 32)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .buildIn(index + 1, shown: shown)
+                        }
+                    }
+                    .padding(.top, 48)
+                    .padding(.bottom, 32)
+                }
+                .padding(.horizontal, 32)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(Theme.ink)
+                .background(Theme.sage, in: RoundedRectangle(cornerRadius: 40))
+                .cardOutline(cornerRadius: 40)
+                .cardShadow(shown)
+                .rise(shown, distance: 72)
+
+                Button("Cancel") { close(then: onCancel) }
+                    .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
+                    .rise(shown, distance: 40)
+            }
+            .padding(.horizontal, Theme.margin)
+            .padding(.bottom, Theme.bottomInset)
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .allowsHitTesting(!closing)
+        .onAppear { withAnimation(CardMotion.open) { shown = true } }
+    }
+
+    private func close(then next: @escaping () -> Void) {
+        guard !closing else { return }
+        closing = true
+        withAnimation(.timingCurve(0.45, 0, 0.25, 1, duration: 0.3)) {
+            shown = false
+        } completion: {
+            next()
+        }
+    }
+}
+
+extension View {
+    /// A bottom card coming up: slides up from `distance` below, from 96 % size and clear.
+    func rise(_ shown: Bool, distance: CGFloat) -> some View {
+        opacity(shown ? 1 : 0)
+            .scaleEffect(shown ? 1 : 0.96, anchor: .bottom)
+            .offset(y: shown ? 0 : distance)
     }
 }
 
 /// Which variant to log: Standard, then the exercise's variants.
 struct VariantCard: View {
     let exercise: Exercise
+    var dim: Color = Theme.background
     var onPick: (Variant?) -> Void
     var onCancel: () -> Void
 
@@ -320,6 +355,7 @@ struct VariantCard: View {
                        + exercise.sortedVariants.map { variant in
                            ChoiceCard.Option(title: variant.name) { onPick(variant) }
                        },
+                   dim: dim,
                    onCancel: onCancel)
     }
 }

@@ -455,11 +455,8 @@ struct ExerciseLogView: View {
                 TimerOverlay(isPresented: $showTimer, onEndWorkout: onEndWorkout)
             }
             if showImport {
-                ZStack {
-                    OverlayDim { showImport = false }
-                    ChoiceCard(title: "Import sets", options: importOptions(aim: aim, previous: previous)) {
-                        showImport = false
-                    }
+                ChoiceCard(title: "Import sets", options: importOptions(aim: aim, previous: previous)) {
+                    showImport = false
                 }
             }
         }
@@ -736,6 +733,7 @@ struct AimOverlay: View {
             .foregroundStyle(Theme.ink)
             .background(Theme.sage)
             .clipShape(RoundedRectangle(cornerRadius: expanded ? 40 : 20))
+            .cardOutline(cornerRadius: expanded ? 40 : 20, shown: expanded)
             .cardShadow(expanded)
             .opacity(expanded ? 1 : 0)
             .animation(.linear(duration: 0.14).delay(expanded ? 0 : 0.3), value: expanded)
@@ -792,10 +790,21 @@ extension View {
                        value: shown)
     }
 
-    /// Soft two-part shadow under a floating card: a long faint one below and a tight contact one.
+    /// Floating card shadow, measured from the Figma renders: a tight dark contact shadow
+    /// right under the edge, a medium one that carries most of the depth, and a faint wide one.
     func cardShadow(_ lifted: Bool = true) -> some View {
-        shadow(color: .black.opacity(lifted ? 0.06 : 0), radius: 3, x: 0, y: 2)
-            .shadow(color: .black.opacity(lifted ? 0.2 : 0), radius: 40, x: 0, y: 40)
+        shadow(color: .black.opacity(lifted ? 0.3 : 0), radius: 1.5, x: 0, y: 2.5)
+            .shadow(color: .black.opacity(lifted ? 0.18 : 0), radius: 14, x: 0, y: 18)
+            .shadow(color: .black.opacity(lifted ? 0.04 : 0), radius: 40, x: 0, y: 40)
+    }
+
+    /// The 1 pt Base A outline the Figma cards have, inside the card's edge.
+    func cardOutline(cornerRadius: CGFloat, shown: Bool = true) -> some View {
+        overlay(
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(Theme.paper.opacity(shown ? 1 : 0), lineWidth: 1)
+                .allowsHitTesting(false)
+        )
     }
 }
 
@@ -936,6 +945,7 @@ struct TimerOverlay: View {
                        alignment: .topTrailing)
                 .background(Theme.charcoal)
                 .clipShape(RoundedRectangle(cornerRadius: expanded ? 40 : Self.pill.height / 2))
+                .cardOutline(cornerRadius: expanded ? 40 : Self.pill.height / 2, shown: expanded)
                 .cardShadow(expanded)
                 .padding(.top, Self.top)
                 .padding(.trailing, Theme.margin)

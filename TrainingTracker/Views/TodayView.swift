@@ -88,7 +88,7 @@ struct StartView: View {
 
                 if let last = workouts.first {
                     NavigationLink {
-                        WorkoutDetailView(workout: last)
+                        WorkoutSummaryView(workout: last, style: .detail)
                     } label: {
                         BigStat(value: last.date.daysAgoText,
                                 labels: ["Last workout",
@@ -196,29 +196,63 @@ extension Date {
 
 /// Figma "04 Workout done 2": totals, new records, exercises and a note,
 /// in a column from x 48 to 345 with 0.5 pt lines between the sections.
+/// Figma "04 Workout done 1" (style .summary, after Finish) and "08 Workout detail 1"
+/// (style .detail, from History: back arrow, the date as title, start and end times).
 struct WorkoutSummaryView: View {
+    enum Style { case summary, detail }
+
     @Bindable var workout: Workout
+    var style: Style = .summary
     @Environment(\.dismiss) private var dismiss
     @State private var editingNote = false
     @State private var draftNote = ""
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenHeader(title: "Summary") {
-                IconButton(.close, label: "Close") { dismiss() }
+            Group {
+                if style == .summary {
+                    ScreenHeader(title: "Summary") {
+                        IconButton(.close, label: "Close") { dismiss() }
+                    }
+                } else {
+                    ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+                }
             }
             .padding(.horizontal, Theme.margin)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    if style == .detail {
+                        // Mono 32 date 24 pt under the line, the year in Rounded 16 on the right.
+                        HStack(alignment: .top, spacing: 0) {
+                            Text(workout.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                                .type(.mono(32))
+                            Spacer(minLength: 8)
+                            Text(workout.date.formatted(.dateTime.year())).type(.rounded(16))
+                                .padding(.top, 5)
+                        }
+                        .padding(.top, 24)
+                    }
                     VStack(spacing: 8) {
-                        totalRow("Duration", Duration.seconds(workout.duration ?? 0).hoursMinutes)
+                        if style == .detail {
+                            if let start = workout.startedAt {
+                                totalRow("Started", start.formatted(date: .omitted, time: .shortened))
+                            }
+                            if let end = workout.finishedAt {
+                                totalRow("Ended", end.formatted(date: .omitted, time: .shortened))
+                            }
+                        }
+                        if workout.duration != nil || style == .summary {
+                            totalRow("Duration", Duration.seconds(workout.duration ?? 0).hoursMinutes)
+                        }
                         totalRow("Exercises", "\(workout.groups.count)")
                         totalRow("Sets done", "\(workout.sets.filter(\.isDone).count)")
                         totalRow("Volume", "\(workout.volume.formatted(.number.precision(.fractionLength(0...1))))kg")
-                        totalRow("Apple Health", workout.savedToHealth ? "Saved" : "Saving…")
+                        if style == .summary {
+                            totalRow("Apple Health", workout.savedToHealth ? "Saved" : "Saving…")
+                        }
                     }
-                    .padding(.top, 15)
+                    .padding(.top, style == .summary ? 15 : 23)
                     .padding(.bottom, 24)
 
                     let records = personalRecords
@@ -298,7 +332,8 @@ struct WorkoutSummaryView: View {
         }
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
-        .figmaOverlay("summary")
+        .toolbar(.hidden, for: .navigationBar)
+        .figmaOverlay(style == .summary ? "summary" : "workout-detail")
         .alert("Notes", isPresented: $editingNote) {
             TextField("How was the session?", text: $draftNote)
             Button("Save") { workout.notes = draftNote }
