@@ -124,8 +124,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #ml.closing .morph{transition:color .3s ease .05s}
 :root{--c-legs:#DEC956;--c-back:#F8BCC7;--c-chest:#B57AC7;--c-shoulders:#6D7EE7;--c-biceps:#80594A;--c-triceps:#877C60;--c-abs:#636E5E;--c-cardio:#7DC8A3}
 html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
-/* night categories: same hues, darker and a little muted so they sit on black; the dark browns lifted */
-html.night{--c-legs:#5E5420;--c-back:#6B4A51;--c-chest:#4E3359;--c-shoulders:#2E3668;--c-biceps:#553B31;--c-triceps:#4F4936;--c-abs:#3E4838;--c-cardio:#2D5745}
+/* night categories: one hue (the accent red), eight lightness steps; text on the light ones is Base A */
+html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;--c-chest:#A02800;--t-chest:#000000;--c-shoulders:#852100;--t-shoulders:#E03700;--c-biceps:#6B1A00;--t-biceps:#E03700;--c-triceps:#561500;--t-triceps:#E03700;--c-abs:#451100;--t-abs:#E03700;--c-cardio:#380D00;--t-cardio:#E03700}
 #ver{position:absolute;left:0;right:0;top:3px;text-align:center;font:500 9px/12px var(--mono);letter-spacing:.2px;color:var(--ink);opacity:.45;z-index:80;pointer-events:none}
 .video #ver{display:none}
 /* history: bar grows in segment by segment, bubbles pop in largest first */
@@ -170,7 +170,7 @@ html.night{--c-legs:#5E5420;--c-back:#6B4A51;--c-chest:#4E3359;--c-shoulders:#2E
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v22 · 18 Dec 22:00).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v23 · 18 Dec 22:03).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -309,7 +309,7 @@ const DETAIL={title:'Thu 22 Oct',start:1792690920,end:1792694880,note:'Felt stro
  {name:'Cable Row · Single arm',cat:'Shoulders',sets:[{w:22.5,r:10,done:true},{w:22.5,r:10,done:true},{w:22.5,r:9,done:true}]},
  {name:'Leg Extension',cat:'Legs',sets:[{w:80,r:8,done:true},{w:80,r:8,done:true},{w:80,r:8,done:true}]}]};
 function bubbles(shares){const order=shares.map((s,i)=>i).sort((a,b)=>shares[b][1]-shares[a][1]);
- return pack(shares.map(s=>s[1]),361,332).map((c,i)=>({k:shares[i][0],i:order.indexOf(i),p:shares[i][1],st:`left:${16+c.x-c.r}px;top:${336+c.y-c.r}px;width:${2*c.r}px;height:${2*c.r}px;background:${CAT[shares[i][0]]}`}));}
+ return pack(shares.map(s=>s[1]),361,332).map((c,i)=>({k:shares[i][0],i:order.indexOf(i),p:shares[i][1],st:`left:${16+c.x-c.r}px;top:${336+c.y-c.r}px;width:${2*c.r}px;height:${2*c.r}px;background:${CAT[shares[i][0]]};color:var(--t-${shares[i][0].toLowerCase()},var(--ink))`}));}
 function historyShares(){const p=S.period||0;return p==1?[['Legs',40],['Back',30],['Chest',15],['Shoulders',15]]:p==2?[['Legs',22],['Back',18],['Chest',20],['Shoulders',14],['Biceps',8],['Triceps',10],['Abs',5],['Cardio',3]]:SHARE;}
 function history(){
  const per=S.period||0,periods=['Last 12 months','Last 30 days','All time'],shares=historyShares();
@@ -377,7 +377,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}</div>`;
- h+=status(dark)+`<div id="ver">v22 · 18 Dec 22:00</div>`;
+ h+=status(dark)+`<div id="ver">v23 · 18 Dec 22:03</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }

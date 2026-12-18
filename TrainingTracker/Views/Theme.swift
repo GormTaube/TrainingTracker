@@ -49,18 +49,25 @@ enum Theme {
     // MARK: Muscle groups
 
     /// Colour dot for a muscle group, by name. Unknown groups get a neutral grey.
-    /// Night versions: same hues, about 40 % of day brightness and muted, so they sit quietly on black.
+    /// Night versions: the app goes monochrome at night, so one hue (the accent red) in eight lightness steps.
     static func color(forGroup name: String?) -> Color {
         switch (name ?? "").lowercased() {
-        case "legs": Color(day: 0xDEC956, night: 0x5E5420)
-        case "back": Color(day: 0xF8BCC7, night: 0x6B4A51)
-        case "chest": Color(day: 0xB57AC7, night: 0x4E3359)
-        case "shoulders": Color(day: 0x6D7EE7, night: 0x2E3668)
-        case "biceps": Color(day: 0x80594A, night: 0x553B31)
-        case "triceps": Color(day: 0x877C60, night: 0x4F4936)
-        case "abs": Color(day: 0x636E5E, night: 0x3E4838)
-        case "cardio": Color(day: 0x7DC8A3, night: 0x2D5745)
+        case "legs": Color(day: 0xDEC956, night: 0xE03700)
+        case "back": Color(day: 0xF8BCC7, night: 0xBF2F00)
+        case "chest": Color(day: 0xB57AC7, night: 0xA02800)
+        case "shoulders": Color(day: 0x6D7EE7, night: 0x852100)
+        case "biceps": Color(day: 0x80594A, night: 0x6B1A00)
+        case "triceps": Color(day: 0x877C60, night: 0x561500)
+        case "abs": Color(day: 0x636E5E, night: 0x451100)
+        case "cardio": Color(day: 0x7DC8A3, night: 0x380D00)
         default: Color(hex: 0xA6A6A0)
+        }
+    }
+    /// Text on a muscle-group fill: Primary by day; at night Base A on the three light reds, Accent on the dark ones.
+    static func ink(onGroup name: String?) -> Color {
+        switch (name ?? "").lowercased() {
+        case "legs", "back", "chest": Color(day: 0x2B2D2C, night: 0x000000)
+        default: Color(day: 0x2B2D2C, night: 0xE03700)
         }
     }
 }

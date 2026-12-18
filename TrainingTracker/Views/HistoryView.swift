@@ -245,7 +245,7 @@ struct BubbleChart: View {
                             .overlay {
                                 Text("\(Int((share.share * 100).rounded()))%")
                                     .type(.rounded(16))
-                                    .foregroundStyle(Theme.ink)
+                                    .foregroundStyle(Theme.ink(onGroup: share.name))
                                     .opacity(shown ? 1 : 0)
                                     .animation(.easeOut(duration: 0.3).delay(0.52 + 0.06 * order), value: shown)
                                     // The share moves out beside the blob while it's focused.
