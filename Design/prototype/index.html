@@ -97,7 +97,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* menu: slides in from the right over everything; the menu icon morphs into the close icon */
 #ml{position:absolute;inset:0;z-index:40;pointer-events:none}
 #ml.open{pointer-events:auto}
-#ml .mpanel{position:absolute;inset:0;transform:translateX(100%);transition:transform .5s var(--spring)}
+#ml .mpanel{position:absolute;inset:0;transform:translateX(100%);transition:transform .5s var(--spring);box-shadow:-18px 0 30px -6px rgba(0,0,0,.2),-40px 0 80px rgba(0,0,0,.08)}
 #ml.open .mpanel{transform:none}
 #ml.closing .mpanel{transition:transform .38s var(--close)}
 .morph{position:absolute;left:337px;top:64px;width:40px;height:40px;z-index:52;color:var(--ink);pointer-events:auto;transition:color .3s ease}
@@ -116,11 +116,10 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #ml.open .morph .m1 i{transform:scaleX(0);opacity:0}
 #ml.closing .morph .bar,#ml.closing .morph .bar i{transition-duration:.38s;transition-timing-function:var(--close)}
 /* the page recedes while the menu slides over it */
-#phone>.scr{transition:transform .5s var(--spring),border-radius .5s var(--spring);transform-origin:50% 50%;overflow:hidden}
-#phone.mo{background:var(--ink)}
+#phone>.scr{transition:transform .5s var(--spring),opacity .5s ease-out;transform-origin:50% 50%}
 #phone>.scr:not(.charcoal){background:var(--bg)}
-#phone.mo>.scr{transform:scale(.92);border-radius:40px}
-#phone.mc>.scr{transition:transform .38s var(--close),border-radius .38s var(--close)}
+#phone.mo>.scr{transform:scale(.92);opacity:.6}
+#phone.mc>.scr{transition:transform .38s var(--close),opacity .38s ease-in}
 #ml.closing .morph{transition:color .3s ease .05s}
 html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 @media(prefers-reduced-motion:reduce){.layer *,.layer{transition:none!important}}

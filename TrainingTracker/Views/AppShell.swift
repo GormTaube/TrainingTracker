@@ -34,25 +34,25 @@ struct RootView: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .topTrailing) {
-                // Behind the page while it recedes.
-                Theme.charcoal.ignoresSafeArea()
+                // Base A shows around the page while it recedes.
+                Theme.background.ignoresSafeArea()
 
-                // The page steps back (92 %, rounded corners) as the menu slides over it.
+                // The page steps back to 92 % and fades a little as the menu slides over it.
                 current
                     .environment(\.openMenu, openMenu)
                     .environment(\.showScreen, { screen = $0 })
-                    .mask {
-                        RoundedRectangle(cornerRadius: menuOpen ? 40 : 0, style: .continuous)
-                            .ignoresSafeArea()
-                    }
                     .scaleEffect(menuOpen ? 0.92 : 1)
+                    .opacity(menuOpen ? 0.6 : 1)
 
                 if menuShown {
                     AppMenu(current: screen) { picked in
                         if let picked { screen = picked }
                         closeMenu()
                     }
-                    .offset(x: menuOpen ? 0 : proxy.size.width + proxy.safeAreaInsets.trailing)
+                    // The cards' large soft shadow, cast to the left from the menu's edge.
+                    .shadow(color: .black.opacity(0.18), radius: 14, x: -18, y: 0)
+                    .shadow(color: .black.opacity(0.08), radius: 40, x: -40, y: 0)
+                    .offset(x: menuOpen ? 0 : proxy.size.width + proxy.safeAreaInsets.trailing + 80)
                     .zIndex(1)
 
                     // One icon on top of both: menu (ink) → close (paper), in step with the slide.
