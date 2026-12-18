@@ -293,3 +293,56 @@ extension SetEntry {
         return parts.joined(separator: " ")
     }
 }
+
+// MARK: - Records and trends
+
+/// Today's top weight compared with last session's.
+enum Trend {
+    case up, same, down
+}
+
+extension Exercise {
+    /// Heaviest weight logged for this exercise + variant before the given date.
+    func bestWeight(variant: Variant?, before date: Date) -> Double {
+        let variantID = variant?.persistentModelID
+        return sets
+            .filter { ($0.workout?.date ?? .distantFuture) < date && $0.variant?.persistentModelID == variantID }
+            .map(\.weightKg)
+            .max() ?? 0
+    }
+}
+
+extension Workout {
+    /// The sets of one exercise + variant in this workout, in order.
+    func group(_ exercise: Exercise, _ variant: Variant?) -> ExerciseGroup {
+        let variantID = variant?.persistentModelID
+        let matching = sets
+            .filter { $0.exercise?.persistentModelID == exercise.persistentModelID
+                && $0.variant?.persistentModelID == variantID }
+            .sorted { $0.order < $1.order }
+        return ExerciseGroup(id: .init(exercise: exercise.persistentModelID, variant: variantID),
+                             exercise: exercise, variant: variant, sets: matching)
+    }
+}
+
+extension ExerciseGroup {
+    /// The record set: the first done set at today's top weight, when that beats every earlier day.
+    /// Exercises with no earlier history get no record.
+    func recordSet(in workout: Workout) -> SetEntry? {
+        let done = sets.filter { $0.isDone && $0.weightKg > 0 }
+        guard let top = done.map(\.weightKg).max() else { return nil }
+        let before = exercise.bestWeight(variant: variant, before: workout.date)
+        guard before > 0, top > before else { return nil }
+        return done.first { $0.weightKg == top }
+    }
+
+    /// Up when today's top weight beats last session's, same when equal.
+    func trend(in workout: Workout) -> Trend? {
+        let previous = exercise.previousSets(variant: variant, before: workout)
+        guard let before = previous.map(\.weightKg).max(),
+              let today = sets.filter(\.isDone).map(\.weightKg).max() else { return nil }
+        if today > before { return .up }
+        if today < before { return .down }
+        return .same
+    }
+}

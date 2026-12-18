@@ -41,6 +41,7 @@ struct ExercisesView: View {
                 }
             }
             .navigationTitle("Exercises")
+            .menuToolbar()
             .navigationDestination(for: ExerciseCategory.self) { category in
                 CategoryExercisesView(title: category.name,
                                       exercises: category.exercises.sorted { $0.name < $1.name })

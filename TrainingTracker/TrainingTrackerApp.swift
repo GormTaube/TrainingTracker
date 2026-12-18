@@ -20,18 +20,3 @@ struct TrainingTrackerApp: App {
         ])
     }
 }
-
-struct RootView: View {
-    var body: some View {
-        TabView {
-            TodayView()
-                .tabItem { Label("Today", systemImage: "dumbbell") }
-            ExercisesView()
-                .tabItem { Label("Exercises", systemImage: "list.bullet") }
-            HistoryView()
-                .tabItem { Label("History", systemImage: "calendar") }
-            SettingsView()
-                .tabItem { Label("Settings", systemImage: "gearshape") }
-        }
-    }
-}

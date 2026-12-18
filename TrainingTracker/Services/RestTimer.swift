@@ -7,19 +7,65 @@ import UserNotifications
 /// when rest is over, so it also works with the phone locked.
 @Observable
 final class RestTimer {
+    /// When rest ends, while running.
     private(set) var endDate: Date?
+    /// Seconds left, while paused.
+    private(set) var pausedSeconds: Int?
+    /// Length of the rest last started, used by reset.
     private(set) var totalSeconds = 0
 
     @ObservationIgnored private var task: Task<Void, Never>?
     private static let notificationID = "rest-timer"
 
     var isRunning: Bool { endDate != nil }
+    var isPaused: Bool { pausedSeconds != nil }
+    /// Running or paused.
+    var isActive: Bool { isRunning || isPaused }
 
+    /// Starts a new rest of the given length.
     func start(seconds: Int) {
+        totalSeconds = seconds
+        run(seconds: seconds)
+    }
+
+    /// Adds (or with a negative value removes) time from a running or paused timer.
+    func add(_ seconds: Int) {
+        if let paused = pausedSeconds {
+            pausedSeconds = max(0, paused + seconds)
+            return
+        }
+        guard let endDate else { return }
+        let remaining = Int(endDate.timeIntervalSinceNow.rounded()) + seconds
+        if remaining <= 0 { stop() } else { run(seconds: remaining) }
+    }
+
+    func pause() {
+        guard let endDate else { return }
+        let remaining = max(0, Int(endDate.timeIntervalSinceNow.rounded()))
+        cancel()
+        pausedSeconds = remaining
+    }
+
+    func resume() {
+        guard let paused = pausedSeconds else { return }
+        if paused > 0 { run(seconds: paused) } else { stop() }
+    }
+
+    /// Starts the last rest again from the beginning.
+    func reset() {
+        guard totalSeconds > 0 else { return }
+        run(seconds: totalSeconds)
+    }
+
+    func stop() {
+        cancel()
+    }
+
+    private func run(seconds: Int) {
         guard seconds > 0 else { stop(); return }
         let end = Date().addingTimeInterval(TimeInterval(seconds))
         endDate = end
-        totalSeconds = seconds
+        pausedSeconds = nil
         scheduleNotification(at: end)
 
         task?.cancel()
@@ -31,17 +77,11 @@ final class RestTimer {
         }
     }
 
-    /// Adds (or with a negative value removes) time from a running timer.
-    func add(_ seconds: Int) {
-        guard let endDate else { return }
-        let remaining = Int(endDate.timeIntervalSinceNow.rounded()) + seconds
-        if remaining <= 0 { stop() } else { start(seconds: remaining) }
-    }
-
-    func stop() {
+    private func cancel() {
         task?.cancel()
         task = nil
         endDate = nil
+        pausedSeconds = nil
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.notificationID])
     }
 
