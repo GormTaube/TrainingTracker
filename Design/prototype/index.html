@@ -74,6 +74,20 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #tl.closing #clock{transition:transform .36s var(--close) .05s}
 #tend{background:var(--acc);z-index:31}
 /* aim */
+/* add-exercise list grows out of the + like the aim card: a charcoal circle opens from the 80 pt button,
+   the + rises to the close spot and turns into the x, the list builds in */
+#pkW{position:absolute;inset:0;z-index:30}
+#pkL{position:absolute;inset:0;clip-path:circle(40px at 337px 796px);transition:clip-path .6s var(--spring)}
+#pkW.open #pkL{clip-path:circle(960px at 337px 796px)}
+#pkW.closing #pkL{transition:clip-path .42s var(--close) .04s}
+#pkL [data-act=closepicker]{visibility:hidden}
+#pkL .scr>*{opacity:0;transform:translateY(14px);filter:blur(3px);transition:opacity .25s ease-out,transform .5s var(--spring),filter .25s ease-out}
+#pkW.open #pkL .scr>*{opacity:1;transform:none;filter:none;transition-delay:.14s}
+#pkW.closing #pkL .scr>*{transition:opacity .14s ease-in,transform .2s ease-in,filter .14s;transition-delay:0s}
+.pkx{position:absolute;left:317px;top:776px;width:40px;height:40px;color:var(--bg);z-index:31;transition:left .6s var(--spring),top .6s var(--spring),transform .6s var(--spring)}
+.pkx .ic{left:0;top:0}
+#pkW.open .pkx{left:337px;top:64px;transform:rotate(135deg)}
+#pkW.closing .pkx{transition:left .42s var(--close),top .42s var(--close),transform .42s var(--close)}
 #al .dimL{top:121px}
 #al .plate{top:132px;width:40px;height:40px;border-radius:20px;background:var(--sage);color:var(--ink);opacity:0;box-shadow:var(--flat)}
 #al.open .plate{top:128px;width:361px;height:390px;border-radius:40px;opacity:1;box-shadow:var(--lift)}
@@ -170,7 +184,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v23 · 18 Dec 22:03).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v24 · 18 Dec 22:06).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -364,7 +378,7 @@ function render(){
  else if(S.scr==='profile')h=profile();
  else if(S.scr==='workout')h=workout();
  else if(S.scr==='logger')h=logger();
- else if(S.scr==='picker'){h=picker();dark=true;}
+ else if(S.scr==='picker'){if(S.pk)h=workout()+`<div id="pkW" class="${S.pk==='closing'?'open':''}"><div id="pkL">${picker()}</div><div class="pkx">${icon('plus',0,0)}</div></div>`;else{h=picker();dark=true;}}
  else if(S.scr==='summary')h=summary();
  else if(S.scr==='history')h=history();
  else if(S.scr==='wdetail')h=summary(S.detail,true);
@@ -377,7 +391,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}</div>`;
- h+=status(dark)+`<div id="ver">v23 · 18 Dec 22:03</div>`;
+ h+=status(dark)+`<div id="ver">v24 · 18 Dec 22:06</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -395,6 +409,25 @@ function openLayer(flag){S[flag]=true;S.layerState='';render();
 function closeLayer(flag,then){const el=$('.layer');S.layerState='open closing';if(el)el.classList.add('closing');
  if(el)el.classList.remove('open');setTimeout(()=>{S[flag]=false;S.layerState='';then&&then();render();},440);}
 function setStatus(dark){const st=$('.status');if(st)st.style.color=isNight()?'#fff':dark?'var(--bg)':'var(--ink)';}
+/* category open/close: rows below glide on the spring (FLIP), the dot slides, the exercises build in one by one;
+   on close the exercises fade out first, then everything glides back up */
+function grpToggle(v){
+ const rel=()=>ph.querySelector('.scroll .rel');const sc=ph.getBoundingClientRect().width/393;const EASE='cubic-bezier(.22,.95,.3,1)';
+ const snap=()=>{const m={};const r=rel();if(!r)return m;r.querySelectorAll(':scope>[data-act^="grp:"]').forEach(b=>{const d=b.querySelector('.dot');m[b.dataset.act]={y:b.getBoundingClientRect().top,dx:d.getBoundingClientRect().left,dy:d.getBoundingClientRect().top};});
+  r.querySelectorAll(':scope>.line').forEach((l,i)=>{m['line'+i]={y:l.getBoundingClientRect().top};});return m;};
+ const go=()=>{const box=ph.querySelector('.scroll');const st=box?box.scrollTop:0;const before=snap();S.open=S.open===v?null:v;render();
+  const b2=ph.querySelector('.scroll');if(b2)b2.scrollTop=st;const r=rel();if(!r)return;
+  r.querySelectorAll(':scope>[data-act^="grp:"]').forEach(b=>{const o=before[b.dataset.act];if(!o)return;const d=b.querySelector('.dot');const dy=(o.y-b.getBoundingClientRect().top)/sc;const rd=d.getBoundingClientRect();
+   if(Math.abs(dy)>.5)b.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:620,easing:EASE});const ddx=(o.dx-rd.left)/sc,ddy=(o.dy-rd.top)/sc-dy;
+   if(Math.abs(ddx)+Math.abs(ddy)>.5)d.animate([{transform:`translate(${ddx}px,${ddy}px)`},{transform:'none'}],{duration:620,easing:EASE});});
+  r.querySelectorAll(':scope>.line').forEach((l,i)=>{const o=before['line'+i];if(!o)return;const dy=(o.y-l.getBoundingClientRect().top)/sc;if(Math.abs(dy)>.5)l.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:620,easing:EASE});});
+  r.querySelectorAll(':scope>[data-act^="ex:"]').forEach((e,i)=>e.animate([{opacity:0,transform:'translateY(-10px)',filter:'blur(3px)'},{opacity:1,transform:'none',filter:'none'}],{duration:420,delay:90+i*35,easing:EASE,fill:'backwards'}));};
+ const old=rel()?[...rel().querySelectorAll(':scope>[data-act^="ex:"]')]:[];
+ if(!old.length){go();return;}
+ old.forEach((e,i)=>e.animate([{opacity:1},{opacity:0,transform:'translateY(-6px)'}],{duration:140,delay:i*12,easing:'ease-in',fill:'forwards'}));
+ clearTimeout(S.gt);S.gt=setTimeout(go,140+old.length*12);}
+function openPicker(){S.scr='picker';S.pk='opening';render();const w=$('#pkW');w.getBoundingClientRect();requestAnimationFrame(()=>w.classList.add('open'));clearTimeout(S.pt);S.pt=setTimeout(()=>{S.pk='';render();},680);}
+function closePicker(){S.pk='closing';render();const w=$('#pkW');w.getBoundingClientRect();w.classList.add('closing');w.classList.remove('open');clearTimeout(S.pt);S.pt=setTimeout(()=>{S.pk='';S.scr='workout';render();},500);}
 function openMenu(){S.menu=true;S.menuState='';render();const el=$('#ml');el.getBoundingClientRect();requestAnimationFrame(()=>{S.menuState='open';el.classList.add('open');ph.classList.add('mo');ph.classList.remove('mc');setTimeout(()=>setStatus(true),120);});}
 function closeMenu(){const el=$('#ml');S.menuState='closing';if(el){el.getBoundingClientRect();el.classList.remove('open');el.classList.add('closing');}setStatus(false);ph.classList.add('mc');const pg=ph.querySelector(':scope>.scr');if(pg)pg.getBoundingClientRect();ph.classList.remove('mo');
  clearTimeout(S.mt);S.mt=setTimeout(()=>{S.menu=false;S.menuState='';ph.classList.remove('mc');render();},420);}
@@ -425,9 +458,9 @@ function act(a){
  case 'doimport':S.imp.done=true;break;
  case 'start':S.w={start:now(),groups:[]};S.scr='picker';break;
  case 'history':case 'last':break;
- case 'add':S.scr='picker';break;
- case 'closepicker':S.scr=S.w&&S.w.groups.length?'workout':'workout';break;
- case 'grp':S.open=S.open===v?null:v;break;
+ case 'add':openPicker();return;
+ case 'closepicker':closePicker();return;
+ case 'grp':grpToggle(v);return;
  case 'ex':{const n=LIB[v][+w][0];if(VARIANT[n]&&LIB[v][+w][1]){S.choose=[v,+w];openOv('variant');return;}else newGroup(v,n);break;}
  case 'pick':{const [c,i]=S.choose;closeOv(()=>newGroup(c,LIB[c][i][0],v||null));return;}
  case 'closeov':if(S.ov){closeOv();return;}break;

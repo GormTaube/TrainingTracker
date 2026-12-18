@@ -95,13 +95,15 @@ struct ActiveWorkoutView: View {
                 confirmFinish = true
             }
         }
-        .fullScreenCover(isPresented: $showPicker, onDismiss: {
-            // Open the logger once the picker has gone.
-            if let picked { logging = picked }
-            picked = nil
-        }) {
-            ExercisePickerView { exercise, variant in
-                picked = LogTarget(exercise: exercise, variant: variant)
+        .overlay {
+            if showPicker {
+                PickerReveal(isPresented: $showPicker) { exercise, variant in
+                    picked = LogTarget(exercise: exercise, variant: variant)
+                } onClosed: {
+                    // Open the logger once the picker has gone.
+                    if let picked { logging = picked }
+                    picked = nil
+                }
             }
         }
         .overlay {
@@ -770,6 +772,72 @@ struct AimOverlay: View {
 /// The motion shared by the cards that grow out of something on the page (timer, aim):
 /// one spring for the plate, content that builds in with a short stagger, and a quicker,
 /// calmer close where the content goes first.
+/// The add-exercise list, grown out of the 80 pt + button like the aim card grows out of its icon:
+/// a charcoal circle opens from the button to the full screen on the aim card's spring, the plus
+/// rises to the close button's spot and turns into the x (135°), and the list builds in.
+/// Closing runs it all back into the button.
+struct PickerReveal: View {
+    @Binding var isPresented: Bool
+    var onPick: (Exercise, Variant?) -> Void
+    var onClosed: () -> Void
+
+    @State private var expanded = false
+    @State private var settled = false
+
+    /// Figma: the + button is an 80 pt circle at x 297, y 756; the close icon sits at x 337, y 64.
+    private static let fab = CGPoint(x: 337, y: 796)
+    private static let closeSpot = CGPoint(x: 357, y: 84)
+
+    var body: some View {
+        GeometryReader { proxy in
+            // Screen coordinates with the safe area included, like the Figma frame.
+            let top = proxy.safeAreaInsets.top
+            let size = CGSize(width: proxy.size.width,
+                              height: proxy.size.height + top + proxy.safeAreaInsets.bottom)
+            let fab = CGPoint(x: size.width - (393 - Self.fab.x), y: size.height - (852 - Self.fab.y))
+            let spot = CGPoint(x: size.width - (393 - Self.closeSpot.x), y: top + Self.closeSpot.y - Theme.safeTop)
+            let full = 2 * hypot(max(fab.x, size.width - fab.x), max(fab.y, size.height - fab.y))
+            ZStack(alignment: .topLeading) {
+                ExercisePickerView(onPick: onPick, onClose: close, hideClose: !settled)
+                    .opacity(expanded ? 1 : 0)
+                    .offset(y: expanded ? 0 : 14)
+                    .blur(radius: expanded ? 0 : 3)
+                    .animation(expanded ? .easeOut(duration: 0.3).delay(0.14) : .easeIn(duration: 0.14),
+                               value: expanded)
+                    .frame(width: size.width, height: size.height)
+                    .background(Theme.charcoal)
+                    .mask(alignment: .topLeading) {
+                        Circle()
+                            .frame(width: expanded ? full : 80, height: expanded ? full : 80)
+                            .position(fab)
+                    }
+                // The + that becomes the x.
+                IconView(.plus)
+                    .foregroundStyle(Theme.paper)
+                    .rotationEffect(.degrees(expanded ? 135 : 0))
+                    .position(expanded ? spot : fab)
+                    .opacity(settled ? 0 : 1)
+                    .allowsHitTesting(false)
+            }
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .offset(y: -top)
+        }
+        .onAppear {
+            withAnimation(CardMotion.open) { expanded = true } completion: { settled = true }
+        }
+    }
+
+    private func close() {
+        settled = false
+        withAnimation(CardMotion.close) {
+            expanded = false
+        } completion: {
+            isPresented = false
+            onClosed()
+        }
+    }
+}
+
 enum CardMotion {
     /// Plate, clock and page fade: critically-ish damped, a hint of overshoot.
     static let open = Animation.spring(response: 0.5, dampingFraction: 0.8)

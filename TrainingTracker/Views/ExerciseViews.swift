@@ -93,6 +93,10 @@ struct ExerciseRowLabel: View {
 /// ask which one on a sage card. Search filters every exercise by name.
 struct ExercisePickerView: View {
     var onPick: (Exercise, Variant?) -> Void
+    /// Set when shown as an overlay (PickerReveal), which closes it with its own animation.
+    var onClose: (() -> Void)? = nil
+    /// Hides the close button while PickerReveal's travelling plus stands in for it.
+    var hideClose = false
 
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \ExerciseCategory.sortOrder) private var categories: [ExerciseCategory]
@@ -141,9 +145,10 @@ struct ExercisePickerView: View {
                             searching = false
                             search = ""
                         } else {
-                            dismiss()
+                            close()
                         }
                     }
+                    .opacity(hideClose && !searching ? 0 : 1)
                 })
 
                 ScrollView {
@@ -189,7 +194,8 @@ struct ExercisePickerView: View {
         let isOpen = openGroup == group.name
         return VStack(alignment: .leading, spacing: 0) {
             Button {
-                openGroup = isOpen ? nil : group.name
+                // The aim card's spring: rows below glide, the dot slides, the exercises fade in.
+                withAnimation(CardMotion.open) { openGroup = isOpen ? nil : group.name }
             } label: {
                 ZStack(alignment: .topLeading) {
                     Text(group.name)
@@ -212,6 +218,10 @@ struct ExercisePickerView: View {
                 exerciseRows(group.exercises)
                     .padding(.top, 36)
                     .padding(.bottom, 52)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .offset(y: -10))
+                            .animation(.easeOut(duration: 0.32).delay(0.09)),
+                        removal: .opacity.animation(.easeIn(duration: 0.14))))
             }
         }
     }
@@ -246,7 +256,11 @@ struct ExercisePickerView: View {
 
     private func pick(_ exercise: Exercise, _ variant: Variant?) {
         onPick(exercise, variant)
-        dismiss()
+        close()
+    }
+
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
     }
 }
 
