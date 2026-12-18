@@ -94,6 +94,22 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .tg{position:absolute;width:64px;height:32px;border-radius:16px;background:color-mix(in srgb,var(--ink) 40%,transparent);transition:background .25s}
 .tg i{position:absolute;left:0;top:0;width:32px;height:32px;border-radius:16px;background:var(--ink);transition:transform .3s var(--spring),background .25s}
 .tg.on{background:color-mix(in srgb,var(--acc) 55%,transparent)}.tg.on i{transform:translateX(32px);background:var(--acc)}
+/* menu: slides in from the right over everything; the menu icon morphs into the close icon */
+#ml{position:absolute;inset:0;z-index:40;pointer-events:none}
+#ml.open{pointer-events:auto}
+#ml .mpanel{position:absolute;inset:0;transform:translateX(100%);transition:transform .5s var(--spring)}
+#ml.open .mpanel{transform:none}
+#ml.closing .mpanel{transition:transform .38s var(--close)}
+.morph{position:absolute;left:337px;top:64px;width:40px;height:40px;z-index:52;color:var(--ink);pointer-events:auto;transition:color .3s ease}
+.morph i{position:absolute;left:4px;top:19px;width:32px;height:2px;border-radius:1px;background:currentColor;transition:transform .5s var(--spring),opacity .25s}
+.morph .a1{transform:translateY(-10px)}.morph .c1{transform:translateY(10px)}
+.morph .b1{left:12px;width:24px;transform-origin:100% 50%}
+#ml.open .morph{color:var(--bg)}
+#ml.open .morph .a1{transform:rotate(45deg) scaleX(1.15)}
+#ml.open .morph .c1{transform:rotate(-45deg) scaleX(1.15)}
+#ml.open .morph .b1{transform:scaleX(0);opacity:0}
+#ml.closing .morph i{transition:transform .38s var(--close),opacity .25s ease .1s}
+#ml.closing .morph{transition:color .3s ease .05s}
 html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 @media(prefers-reduced-motion:reduce){.layer *,.layer{transition:none!important}}
 #splash{position:absolute;inset:0;background:var(--bg);z-index:60;transition:opacity .4s}
@@ -149,8 +165,9 @@ function today(){
  <button class="pill r32" data-act="start">Start</button></div>`;}
 function menu(){
  const it=['Today','Profile','Exercises','History','Settings'];
- return `<div class="scr charcoal">${ibtn('close',337,64,40,'closemenu','Close menu')}${line(120,1)}
- ${it.map((n,k)=>`<button class="a" data-act="go:${n}" style="left:16px;top:${121+124*k}px;width:361px;height:123px">${t('m32',1,45,n)}</button>${line(244+124*k)}`).join('')}</div>`;}
+ return `<div id="ml" class="${S.menuState||''}"><div class="mpanel charcoal">${line(120,1)}
+ ${it.map((n,k)=>`<button class="a" data-act="go:${n}" style="left:16px;top:${121+124*k}px;width:361px;height:123px">${t('m32',1,45,n)}</button>${line(244+124*k)}`).join('')}</div>
+ <button class="morph" data-act="closemenu" aria-label="Close menu"><i class="a1"></i><i class="b1"></i><i class="c1"></i></button></div>`;}
 function profile(){
  const rows=[['Weight','22 Oct 26','78.2kg','−0.2'],['Height','14 Jun 29','166.0cm','0'],['Lean body mass','','No data','0']];
  return `<div class="scr">${hdr('Profile',ibtn('menu',337,64,40,'menu','Menu'))}
@@ -298,7 +315,7 @@ function render(){
  if(S.aimOpen)h+=aimLayer();
  if(S.ov==='import')h+=choiceCard('Import sets',[['Aim sets','aimsets'],['Last sets','lastsets']]);
  if(S.ov==='variant'){const [c,k]=S.choose,n=LIB[c][k][0];h+=choiceCard(n,[['Standard','pick:'],[VARIANT[n],'pick:'+VARIANT[n]]],true);}
- if(S.menu){h=menu();dark=true;}
+ if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}</div>`;
  h+=status(dark);
@@ -318,15 +335,19 @@ function openLayer(flag){S[flag]=true;S.layerState='';render();
  const el=$('.layer');el.getBoundingClientRect();requestAnimationFrame(()=>{S.layerState='open';el.classList.add('open');});}
 function closeLayer(flag,then){const el=$('.layer');S.layerState='open closing';if(el)el.classList.add('closing');
  if(el)el.classList.remove('open');setTimeout(()=>{S[flag]=false;S.layerState='';then&&then();render();},440);}
+function setStatus(dark){const st=$('.status');if(st)st.style.color=isNight()?'#fff':dark?'var(--bg)':'var(--ink)';}
+function openMenu(){S.menu=true;S.menuState='';render();const el=$('#ml');el.getBoundingClientRect();requestAnimationFrame(()=>{S.menuState='open';el.classList.add('open');setTimeout(()=>setStatus(true),120);});}
+function closeMenu(){const el=$('#ml');S.menuState='closing';if(el){el.getBoundingClientRect();el.classList.remove('open');el.classList.add('closing');}setStatus(false);
+ clearTimeout(S.mt);S.mt=setTimeout(()=>{S.menu=false;S.menuState='';render();},420);}
 function openOv(name){S.ov=name;S.layerState='';render();const el=$('#cl');if(!el)return;el.getBoundingClientRect();requestAnimationFrame(()=>{S.layerState='open';el.classList.add('open');});}
 const closeOv=then=>closeLayer('ov',then);
 const openTimer=()=>openLayer('timerOpen'),closeTimer=then=>closeLayer('timerOpen',then);
 function act(a){
  const [k,v,w]=a.split(':');
  switch(k){
- case 'menu':S.menu=true;break;
- case 'closemenu':S.menu=false;break;
- case 'go':S.menu=false;S.scr=v==='Today'?(S.w?'workout':'today'):v==='Profile'?'profile':v==='History'?'history':v==='Settings'?'settings':v==='Import'?'import':(S.w?'workout':'today');break;
+ case 'menu':openMenu();return;
+ case 'closemenu':closeMenu();return;
+ case 'go':S.scr=v==='Today'?(S.w?'workout':'today'):v==='Profile'?'profile':v==='History'?'history':v==='Settings'?'settings':v==='Import'?'import':(S.w?'workout':'today');render();if(S.menu)closeMenu();return;
  case 'wd':S.detail=v!=null?S.log[+v]:DETAIL;S.scr='wdetail';break;
  case 'period':S.period=(S.period+1)%3;{const old=[...ph.querySelectorAll('.bub')].map(b=>b.getBoundingClientRect());render();}break;
  case 'export':S.exported=true;break;
