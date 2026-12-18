@@ -434,11 +434,11 @@ struct ExerciseLogView: View {
         }
         .overlay {
             if showAim, let aim {
-                AimCard(title: group.title, aim: aim,
-                        previous: exercise.previousSets(variant: variant, before: workout),
-                        perSide: perSide,
-                        onClose: { showAim = false },
-                        onAddSets: { addAimSets(aim) })
+                AimOverlay(isPresented: $showAim,
+                           title: group.title, aim: aim,
+                           previous: exercise.previousSets(variant: variant, before: workout),
+                           perSide: perSide,
+                           onAddSets: { addAimSets(aim) })
             }
             if showTimer {
                 TimerOverlay(isPresented: $showTimer, onEndWorkout: onEndWorkout)
@@ -633,37 +633,59 @@ struct StepperField: View {
 
 /// Today's suggested weight and reps, with a button that adds them as planned sets.
 /// Figma "02 Today - Workout 1 - Overlay - Aim": sage card 361 × 390 at y 128, radius 40.
-struct AimCard: View {
+///
+/// It grows out of the target icon (40 pt at x 337, y 132; the card shares its right edge),
+/// with the same motion as the timer card: see `CardMotion`.
+struct AimOverlay: View {
+    @Binding var isPresented: Bool
     let title: String
     let aim: Suggestion
     let previous: [SetEntry]
     let perSide: Bool
-    var onClose: () -> Void
     var onAddSets: () -> Void
 
+    @State private var expanded = false
+
     var body: some View {
-        ZStack(alignment: .top) {
-            // Figma: the header stays sharp; only the page under its line (y 121) fades.
-            Theme.background.opacity(0.7)
+        GeometryReader { proxy in
+            card(width: proxy.size.width - 2 * Theme.margin)
+        }
+        .figmaOverlay("aim")
+        .onAppear {
+            withAnimation(CardMotion.open) { expanded = true }
+        }
+    }
+
+    private func card(width cardWidth: CGFloat) -> some View {
+        ZStack(alignment: .topTrailing) {
+            // The header stays sharp; only the page under its line (y 121) fades.
+            Theme.background.opacity(expanded ? 0.7 : 0)
                 .padding(.top, 121 - Theme.safeTop)
                 .ignoresSafeArea(edges: .bottom)
                 .contentShape(Rectangle())
-                .onTapGesture(perform: onClose)
+                .onTapGesture { close() }
 
             ZStack(alignment: .topLeading) {
-                IconButton(.close, label: "Close", action: onClose)
+                IconButton(.close, label: "Close") { close() }
                     .trailing(20, 20)
-                Text("Aim for")
-                    .type(.mono(16))
-                    .at(32, 32)
-                Text(title.uppercased())
-                    .type(.mono(16))
-                    .at(32, 52)
-
-                if aim.weightKg > 0 {
-                    aimValue(aim.weightKg.oneDecimal, unit: perSide ? "kg/side" : "kg", top: 110)
+                    .buildIn(0, shown: expanded)
+                Group {
+                    Text("Aim for")
+                        .type(.mono(16))
+                        .at(32, 32)
+                    Text(title.uppercased())
+                        .type(.mono(16))
+                        .at(32, 52)
                 }
-                aimValue("\(aim.reps)", unit: "reps", top: 174)
+                .buildIn(1, shown: expanded)
+
+                ZStack(alignment: .topLeading) {
+                    if aim.weightKg > 0 {
+                        aimValue(aim.weightKg.oneDecimal, unit: perSide ? "kg/side" : "kg", top: 110)
+                    }
+                    aimValue("\(aim.reps)", unit: "reps", top: 174)
+                }
+                .buildIn(2, shown: expanded)
 
                 VStack(alignment: .leading, spacing: 0) {
                     Text(aim.reason)
@@ -677,20 +699,37 @@ struct AimCard: View {
                 .frame(height: 24, alignment: .top)
                 .padding(.trailing, 32)
                 .at(32, 246)
+                .buildIn(3, shown: expanded)
 
-                Button("Add sets", action: onAddSets)
+                Button("Add sets") { close(then: onAddSets) }
                     .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
                     .padding(.horizontal, 32)
                     .padding(.top, 294)
+                    .buildIn(4, shown: expanded)
             }
-            .frame(height: 390, alignment: .topLeading)
+            .frame(width: cardWidth, height: 390, alignment: .topLeading)
+            // The plate: the icon's 40 pt circle → the card, anchored at its top-right corner.
+            .frame(width: expanded ? cardWidth : 40,
+                   height: expanded ? 390 : 40,
+                   alignment: .topTrailing)
             .foregroundStyle(Theme.ink)
-            .background(Theme.sage, in: RoundedRectangle(cornerRadius: 40))
-            .cardShadow()
-            .padding(.horizontal, Theme.margin)
-            .padding(.top, 128 - Theme.safeTop)
+            .background(Theme.sage)
+            .clipShape(RoundedRectangle(cornerRadius: expanded ? 40 : 20))
+            .cardShadow(expanded)
+            .opacity(expanded ? 1 : 0)
+            .animation(.linear(duration: 0.14).delay(expanded ? 0 : 0.3), value: expanded)
+            .padding(.top, (expanded ? 128 : 132) - Theme.safeTop)
+            .padding(.trailing, Theme.margin)
         }
-        .figmaOverlay("aim")
+    }
+
+    private func close(then next: @escaping () -> Void = {}) {
+        withAnimation(CardMotion.close) {
+            expanded = false
+        } completion: {
+            isPresented = false
+            next()
+        }
     }
 
     /// Mono 64 number ending at card x 184, unit (Rounded 16) 6 pt down to its right.
@@ -708,6 +747,37 @@ struct AimCard: View {
     }
 }
 
+/// The motion shared by the cards that grow out of something on the page (timer, aim):
+/// one spring for the plate, content that builds in with a short stagger, and a quicker,
+/// calmer close where the content goes first.
+enum CardMotion {
+    /// Plate, clock and page fade: critically-ish damped, a hint of overshoot.
+    static let open = Animation.spring(response: 0.5, dampingFraction: 0.8)
+    /// Closing: ease-in-out, 0.36 s, after the content has faded (0.05 s).
+    static let close = Animation.timingCurve(0.45, 0, 0.25, 1, duration: 0.36).delay(0.05)
+}
+
+extension View {
+    /// Content on a growing card: fades, unblurs and settles 10 pt upwards, 110 ms after the
+    /// plate starts plus 38 ms per row. On close it all goes at once in 120 ms.
+    func buildIn(_ index: Int, shown: Bool) -> some View {
+        opacity(shown ? 1 : 0)
+            .blur(radius: shown ? 0 : 5)
+            .scaleEffect(shown ? 1 : 0.985)
+            .offset(y: shown ? 0 : 8)
+            .animation(shown
+                       ? .easeOut(duration: 0.32).delay(0.11 + 0.038 * Double(index))
+                       : .easeIn(duration: 0.12),
+                       value: shown)
+    }
+
+    /// Soft two-part shadow under a floating card: a long faint one below and a tight contact one.
+    func cardShadow(_ lifted: Bool = true) -> some View {
+        shadow(color: .black.opacity(lifted ? 0.06 : 0), radius: 3, x: 0, y: 2)
+            .shadow(color: .black.opacity(lifted ? 0.2 : 0), radius: 40, x: 0, y: 40)
+    }
+}
+
 /// The page under a floating card, faded to 30 % (Base A at 70 % on top). Tap to close.
 struct OverlayDim: View {
     var onTap: () -> Void
@@ -719,12 +789,6 @@ struct OverlayDim: View {
     }
 }
 
-extension View {
-    /// Soft shadow under the floating cards: none above, long and faint below.
-    func cardShadow() -> some View {
-        shadow(color: .black.opacity(0.2), radius: 40, x: 0, y: 40)
-    }
-}
 
 // MARK: - Rest timer
 
@@ -775,7 +839,6 @@ struct TimerOverlay: View {
     @AppStorage("defaultRestSeconds") private var defaultRest = 120
     @State private var expanded = false
 
-    private static let motion = Animation.spring(duration: 0.5, bounce: 0.12)
     private static let pill = CGSize(width: 176, height: 56)
     private static let cardHeight: CGFloat = 560
     /// Figma y 56 against a safe-area top of 59.
@@ -793,14 +856,13 @@ struct TimerOverlay: View {
                 ZStack(alignment: .topLeading) {
                     controls
                         .frame(width: cardWidth, height: Self.cardHeight, alignment: .topLeading)
-                        .opacity(expanded ? 1 : 0)
                 }
                 .frame(width: expanded ? cardWidth : Self.pill.width,
                        height: expanded ? Self.cardHeight : Self.pill.height,
                        alignment: .topTrailing)
                 .background(Theme.charcoal)
                 .clipShape(RoundedRectangle(cornerRadius: expanded ? 40 : Self.pill.height / 2))
-                .shadow(color: .black.opacity(expanded ? 0.2 : 0), radius: 40, x: 0, y: 40)
+                .cardShadow(expanded)
                 .padding(.top, Self.top)
                 .padding(.trailing, Theme.margin)
 
@@ -824,14 +886,13 @@ struct TimerOverlay: View {
                 .padding(.horizontal, Theme.margin)
                 .padding(.bottom, Theme.bottomInset)
                 .ignoresSafeArea(edges: .bottom)
-                .opacity(expanded ? 1 : 0)
-                .offset(y: expanded ? 0 : 24)
+                .buildIn(3, shown: expanded)
             }
             .foregroundStyle(Theme.paper)
         }
         .figmaOverlay("timer")
         .onAppear {
-            withAnimation(Self.motion) { expanded = true }
+            withAnimation(CardMotion.open) { expanded = true }
         }
     }
 
@@ -841,7 +902,7 @@ struct TimerOverlay: View {
 
     /// Runs the motion backwards, then removes the overlay so the real pill shows again.
     private func close(then next: @escaping () -> Void) {
-        withAnimation(Self.motion) {
+        withAnimation(CardMotion.close) {
             expanded = false
         } completion: {
             isPresented = false
@@ -852,14 +913,18 @@ struct TimerOverlay: View {
     /// Everything on the card except the clock, in card coordinates.
     private var controls: some View {
         ZStack(alignment: .topLeading) {
-            Text("TIMER")
-                .type(.mono(16))
-                .at(32, 32)
-            IconButton(.close, label: "Close", action: close)
-                .trailing(20, 20)
+            Group {
+                Text("TIMER")
+                    .type(.mono(16))
+                    .at(32, 32)
+                IconButton(.close, label: "Close", action: close)
+                    .trailing(20, 20)
+            }
+            .buildIn(0, shown: expanded)
 
             IconButton(.stop, size: 56, label: "Stop") { timer.stop() }
                 .at(32, 232)
+                .buildIn(1, shown: expanded)
             Group {
                 if timer.isPaused {
                     Button { timer.resume() } label: {
@@ -874,18 +939,23 @@ struct TimerOverlay: View {
                 }
             }
             .centered(232)
+            .buildIn(1, shown: expanded)
             IconButton(.reset, size: 56, label: "Restart") {
                 if timer.totalSeconds > 0 { timer.reset() } else { timer.start(seconds: defaultRest) }
             }
             .trailing(32, 232)
+            .buildIn(1, shown: expanded)
 
             Text("Change")
                 .type(.rounded(16))
                 .at(32, 312)
+                .buildIn(2, shown: expanded)
             changeRow(sign: 1)
                 .padding(.top, 352)
+                .buildIn(3, shown: expanded)
             changeRow(sign: -1)
                 .padding(.top, 456)
+                .buildIn(4, shown: expanded)
         }
     }
 
