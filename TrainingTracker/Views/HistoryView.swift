@@ -136,7 +136,7 @@ struct HistoryView: View {
     /// muscle groups in Rounded 12 8 pt below, 24 pt arrow on the right.
     private func monthSection(_ month: Month) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("\(month.month.formatted(.dateTime.month(.wide).year())) · \(month.workouts.count) WORKOUTS")
+            Text("\(month.month.formatted(.dateTime.month(.wide).year())) · \(month.workouts.count) \(month.workouts.count == 1 ? "WORKOUT" : "WORKOUTS")")
                 .type(.rounded(12))
                 .padding(.top, 44)
             VStack(alignment: .leading, spacing: 0) {
