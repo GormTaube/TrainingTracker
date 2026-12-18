@@ -35,8 +35,14 @@ struct TodayView: View {
         for set in workout.sets where !set.isDone {
             context.delete(set)
         }
-        try? context.save()
         restTimer.stop()
+        // Nothing logged: no summary, and the empty workout isn't kept (or sent to Health).
+        if !workout.sets.contains(where: \.isDone) {
+            context.delete(workout)
+            try? context.save()
+            return
+        }
+        try? context.save()
         summary = workout
 
         let start = workout.startedAt ?? workout.date
