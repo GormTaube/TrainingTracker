@@ -4,11 +4,23 @@ import SwiftData
 @main
 struct TrainingTrackerApp: App {
     @State private var restTimer = RestTimer()
+    @State private var showSplash = true
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(restTimer)
+            ZStack {
+                RootView()
+                if showSplash {
+                    SplashView()
+                        .transition(.opacity)
+                        .zIndex(1)
+                }
+            }
+            .environment(restTimer)
+            .task {
+                try? await Task.sleep(for: .seconds(1.2))
+                withAnimation(.easeOut(duration: 0.4)) { showSplash = false }
+            }
         }
         .modelContainer(for: [
             ExerciseCategory.self,
