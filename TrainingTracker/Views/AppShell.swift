@@ -28,7 +28,8 @@ struct RootView: View {
     /// Drives the slide and the icon morph.
     @State private var menuOpen = false
 
-    private static let slideIn = Animation.spring(response: 0.5, dampingFraction: 0.86)
+    /// Critically damped: no overshoot, so the menu never pulls away from the right edge.
+    private static let slideIn = Animation.spring(response: 0.5, dampingFraction: 1)
     private static let slideOut = Animation.timingCurve(0.45, 0, 0.25, 1, duration: 0.38)
 
     var body: some View {
@@ -132,7 +133,7 @@ struct AppMenu: View {
         .foregroundStyle(Theme.paper)
         .padding(.horizontal, Theme.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.charcoal.ignoresSafeArea())
+        .background(Theme.charcoal.padding(.trailing, -60).ignoresSafeArea())  // spare width past the right edge
         .figmaOverlay("menu")
     }
 }

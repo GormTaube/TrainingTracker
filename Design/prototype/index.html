@@ -97,7 +97,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* menu: slides in from the right over everything; the menu icon morphs into the close icon */
 #ml{position:absolute;inset:0;z-index:40;pointer-events:none}
 #ml.open{pointer-events:auto}
-#ml .mpanel{position:absolute;inset:0;transform:translateX(100%);transition:transform .5s var(--spring);box-shadow:-18px 0 30px -6px rgba(0,0,0,.2),-40px 0 80px rgba(0,0,0,.08)}
+#ml .mpanel{position:absolute;left:0;top:0;bottom:0;right:-60px;transform:translateX(calc(100% + 60px));transition:transform .5s cubic-bezier(.22,1,.36,1);box-shadow:-18px 0 30px -6px rgba(0,0,0,.2),-40px 0 80px rgba(0,0,0,.08)}
 #ml.open .mpanel{transform:none}
 #ml.closing .mpanel{transition:transform .38s var(--close)}
 .morph{position:absolute;left:337px;top:64px;width:40px;height:40px;z-index:52;color:var(--ink);pointer-events:auto;transition:color .3s ease}
