@@ -30,6 +30,11 @@ struct TodayView: View {
         let end = Date()
         workout.finishedAt = end
         workout.isActive = false
+        // Sets that were planned but never logged don't belong to the finished workout, so an
+        // exercise with nothing logged drops out of the summary and History.
+        for set in workout.sets where !set.isDone {
+            context.delete(set)
+        }
         try? context.save()
         restTimer.stop()
         summary = workout

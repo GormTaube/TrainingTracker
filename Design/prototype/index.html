@@ -353,7 +353,7 @@ function act(a){
   S.rest={end:now()+120,paused:null};const n=g.sets.find(s=>!s.done);if(n){S.weight=n.w;S.reps=n.r;}break;}
  case 'timer':openTimer();return;
  case 'closetimer':closeTimer();return;
- case 'endworkout':closeTimer(()=>{S.scr='summary';S.ov=null;});return;
+ case 'endworkout':closeTimer(()=>{S.w.groups=S.w.groups.map(g=>({...g,sets:g.sets.filter(x=>x.done)})).filter(g=>g.sets.length);S.scr='summary';S.ov=null;});return;
  case 'tstop':S.rest={end:0,paused:null};break;
  case 'tpause':S.rest=S.rest.paused!=null?{end:now()+S.rest.paused,paused:null}:{end:0,paused:restLeft()};break;
  case 'treset':S.rest={end:now()+120,paused:null};break;
