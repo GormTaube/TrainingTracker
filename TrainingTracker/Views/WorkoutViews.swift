@@ -31,6 +31,7 @@ struct ActiveWorkoutView: View {
             VStack(alignment: .leading, spacing: 0) {
                 ScreenHeader(title: "Today") {
                     TimerPill { showTimer = true }
+                        .opacity(showTimer ? 0 : 1)
                 }
                 .padding(.horizontal, Theme.margin)
 
@@ -105,11 +106,7 @@ struct ActiveWorkoutView: View {
         }
         .overlay {
             if showTimer {
-                TimerCard(onClose: { showTimer = false },
-                          onEndWorkout: {
-                              showTimer = false
-                              confirmFinish = true
-                          })
+                TimerOverlay(isPresented: $showTimer) { confirmFinish = true }
             }
         }
         .onAppear {
@@ -342,7 +339,10 @@ struct ExerciseLogView: View {
 
         // Figma "02 Today - Workout 1 - Exercis".
         VStack(alignment: .leading, spacing: 0) {
-            ScreenHeader(leading: { BackButton() }, trailing: { TimerPill { showTimer = true } })
+            ScreenHeader(leading: { BackButton() }, trailing: {
+                TimerPill { showTimer = true }
+                    .opacity(showTimer ? 0 : 1)
+            })
 
             ExerciseTitleRow(title: group.title, category: exercise.category?.name) {
                 if aim != nil {
@@ -441,11 +441,7 @@ struct ExerciseLogView: View {
                         onAddSets: { addAimSets(aim) })
             }
             if showTimer {
-                TimerCard(onClose: { showTimer = false },
-                          onEndWorkout: {
-                              showTimer = false
-                              onEndWorkout()
-                          })
+                TimerOverlay(isPresented: $showTimer, onEndWorkout: onEndWorkout)
             }
             if showImport {
                 ZStack {
@@ -759,77 +755,133 @@ struct TimerText: View {
     }
 }
 
-/// Timer controls and the End workout button.
+/// Timer controls and the End workout button, grown out of the timer pill.
 /// Figma "02 Today - Workout 1 - Overlay - Timer Settings": charcoal card 361 × 560 at y 56, radius 40.
-struct TimerCard: View {
-    var onClose: () -> Void
+///
+/// Opening is one motion: the plate starts exactly where the pill is (176 × 56 at x 201, y 56;
+/// both share the top edge and the right edge at x 377) and grows to the card, the clock moves
+/// to the middle and scales from 32 to 96 pt, the page fades and the shadow builds up, and the
+/// controls fade in as the plate grows over them. Closing runs the same motion backwards.
+struct TimerOverlay: View {
+    @Binding var isPresented: Bool
     var onEndWorkout: () -> Void
 
     @Environment(RestTimer.self) private var timer
     @AppStorage("defaultRestSeconds") private var defaultRest = 120
+    @State private var expanded = false
+
+    private static let motion = Animation.spring(duration: 0.5, bounce: 0.12)
+    private static let pill = CGSize(width: 176, height: 56)
+    private static let cardHeight: CGFloat = 560
+    /// Figma y 56 against a safe-area top of 59.
+    private static let top = 56 - Theme.safeTop
 
     var body: some View {
-        ZStack {
-            OverlayDim(onTap: onClose)
+        GeometryReader { proxy in
+            let cardWidth = proxy.size.width - 2 * Theme.margin
+            ZStack(alignment: .topTrailing) {
+                Theme.background.opacity(expanded ? 0.7 : 0)
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: close)
 
-            VStack(spacing: 0) {
+                // The plate: pill → card, anchored at its top-right corner.
                 ZStack(alignment: .topLeading) {
-                    Text("TIMER")
-                        .type(.mono(16))
-                        .at(32, 32)
-                    IconButton(.close, label: "Close", action: onClose)
-                        .trailing(20, 20)
-
-                    TimerText(timer: timer)
-                        .type(.mono(96))
-                        .monospacedDigit()
-                        .centered(104)
-
-                    IconButton(.stop, size: 56, label: "Stop") { timer.stop() }
-                        .at(32, 232)
-                    Group {
-                        if timer.isPaused {
-                            Button { timer.resume() } label: {
-                                Image(systemName: "play")
-                                    .font(.system(size: 30, weight: .ultraLight))
-                                    .frame(width: 56, height: 56)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Resume")
-                        } else {
-                            IconButton(.pause, size: 56, label: "Pause") { timer.pause() }
-                        }
-                    }
-                    .centered(232)
-                    IconButton(.reset, size: 56, label: "Restart") {
-                        if timer.totalSeconds > 0 { timer.reset() } else { timer.start(seconds: defaultRest) }
-                    }
-                    .trailing(32, 232)
-
-                    Text("Change")
-                        .type(.rounded(16))
-                        .at(32, 312)
-                    changeRow(sign: 1)
-                        .padding(.top, 352)
-                    changeRow(sign: -1)
-                        .padding(.top, 456)
+                    controls
+                        .frame(width: cardWidth, height: Self.cardHeight, alignment: .topLeading)
+                        .opacity(expanded ? 1 : 0)
                 }
-                .frame(height: 560, alignment: .topLeading)
-                .foregroundStyle(Theme.paper)
-                .background(Theme.charcoal, in: RoundedRectangle(cornerRadius: 40))
-                .cardShadow()
-                .padding(.top, 56 - Theme.safeTop)
+                .frame(width: expanded ? cardWidth : Self.pill.width,
+                       height: expanded ? Self.cardHeight : Self.pill.height,
+                       alignment: .topTrailing)
+                .background(Theme.charcoal)
+                .clipShape(RoundedRectangle(cornerRadius: expanded ? 40 : Self.pill.height / 2))
+                .shadow(color: .black.opacity(expanded ? 0.2 : 0), radius: 40, x: 0, y: 40)
+                .padding(.top, Self.top)
+                .padding(.trailing, Theme.margin)
 
-                Spacer(minLength: 0)
+                // The clock: one 96 pt text, a third of the size in the pill.
+                TimerText(timer: timer)
+                    .type(.mono(96))
+                    .monospacedDigit()
+                    .fixedSize()
+                    .scaleEffect(expanded ? 1 : 1 / 3)
+                    .position(expanded
+                              ? CGPoint(x: proxy.size.width / 2, y: Self.top + 104 + 48)
+                              : CGPoint(x: proxy.size.width - Theme.margin - Self.pill.width / 2,
+                                        y: Self.top + Self.pill.height / 2))
+                    .allowsHitTesting(false)
 
-                Button("End workout", action: onEndWorkout)
-                    .buttonStyle(PillButtonStyle(background: Theme.accent))
+                VStack {
+                    Spacer()
+                    Button("End workout") { close(then: onEndWorkout) }
+                        .buttonStyle(PillButtonStyle(background: Theme.accent))
+                }
+                .padding(.horizontal, Theme.margin)
+                .padding(.bottom, Theme.bottomInset)
+                .ignoresSafeArea(edges: .bottom)
+                .opacity(expanded ? 1 : 0)
+                .offset(y: expanded ? 0 : 24)
             }
-            .padding(.horizontal, Theme.margin)
-            .padding(.bottom, Theme.bottomInset)
-            .ignoresSafeArea(edges: .bottom)
+            .foregroundStyle(Theme.paper)
         }
         .figmaOverlay("timer")
+        .onAppear {
+            withAnimation(Self.motion) { expanded = true }
+        }
+    }
+
+    private func close() {
+        close(then: {})
+    }
+
+    /// Runs the motion backwards, then removes the overlay so the real pill shows again.
+    private func close(then next: @escaping () -> Void) {
+        withAnimation(Self.motion) {
+            expanded = false
+        } completion: {
+            isPresented = false
+            next()
+        }
+    }
+
+    /// Everything on the card except the clock, in card coordinates.
+    private var controls: some View {
+        ZStack(alignment: .topLeading) {
+            Text("TIMER")
+                .type(.mono(16))
+                .at(32, 32)
+            IconButton(.close, label: "Close", action: close)
+                .trailing(20, 20)
+
+            IconButton(.stop, size: 56, label: "Stop") { timer.stop() }
+                .at(32, 232)
+            Group {
+                if timer.isPaused {
+                    Button { timer.resume() } label: {
+                        Image(systemName: "play")
+                            .font(.system(size: 30, weight: .ultraLight))
+                            .frame(width: 56, height: 56)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Resume")
+                } else {
+                    IconButton(.pause, size: 56, label: "Pause") { timer.pause() }
+                }
+            }
+            .centered(232)
+            IconButton(.reset, size: 56, label: "Restart") {
+                if timer.totalSeconds > 0 { timer.reset() } else { timer.start(seconds: defaultRest) }
+            }
+            .trailing(32, 232)
+
+            Text("Change")
+                .type(.rounded(16))
+                .at(32, 312)
+            changeRow(sign: 1)
+                .padding(.top, 352)
+            changeRow(sign: -1)
+                .padding(.top, 456)
+        }
     }
 
     /// 24 pt + or − at card x 32, then "15" ending at x 219 and "60" ending at x 329 (Mono 64).
