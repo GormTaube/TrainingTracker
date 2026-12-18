@@ -66,7 +66,7 @@ struct StartView: View {
     var body: some View {
         let streak = Streak(workouts: workouts)
         VStack(alignment: .leading, spacing: 0) {
-            ScreenHeader(title: "Today")
+            ScreenHeader(title: "Workout")
 
             if workouts.isEmpty {
                 VStack(alignment: .leading, spacing: 24) {
@@ -113,7 +113,7 @@ struct StartView: View {
 
             Spacer(minLength: 0)
 
-            Button("Start", action: onStart)
+            Button("Start new", action: onStart)
                 .buttonStyle(PillButtonStyle())
         }
         .foregroundStyle(Theme.ink)

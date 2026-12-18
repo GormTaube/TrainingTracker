@@ -68,6 +68,10 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #tl .plate{transition:height .7s var(--goo),width .62s var(--spring) .05s,border-radius .7s var(--goo),box-shadow .5s ease-out}
 #tl.closing .plate{transition:width .26s cubic-bezier(.5,0,.3,1) .04s,height .36s cubic-bezier(.45,0,.2,1.15) .08s,border-radius .3s var(--close) .06s,box-shadow .25s ease-in}
 #tl .ctl{position:absolute;right:0;top:0;width:361px;height:560px}
+#tl.fromw .plate{top:132px}#tl.fromw.open .plate{top:56px}
+#tl.fromw .plate{transition:top .6s var(--spring),height .7s var(--goo),width .62s var(--spring) .05s,border-radius .7s var(--goo),box-shadow .5s ease-out}
+#tl.fromw.closing .plate{transition:top .36s var(--close) .05s,width .26s cubic-bezier(.5,0,.3,1) .04s,height .36s cubic-bezier(.45,0,.2,1.15) .08s,border-radius .3s var(--close) .06s,box-shadow .25s ease-in}
+#tl.fromw #clock{transform:translate(289px,160px) scale(.3333)}#tl.fromw.open #clock{transform:translate(196.5px,208px) scale(1)}
 #clock{position:absolute;z-index:31;left:0;top:0;width:240px;height:96px;margin:-48px 0 0 -120px;text-align:center;color:var(--bg);pointer-events:none;
  transform:translate(289px,84px) scale(.3333);transition:transform .66s var(--goo)}
 #tl.open #clock{transform:translate(196.5px,208px) scale(1)}
@@ -162,7 +166,8 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 #bubbles .bub{transition-property:left,top,width,height,transform,opacity;}
 /* the others fade behind an opaque Base A veil (no see-through); the picked one lifts: bigger, on top, overlay shadow */
 #bubbles .bub::after{content:'';position:absolute;inset:-1px;border-radius:50%;background:var(--bg);opacity:0;transition:opacity .3s ease;pointer-events:none}
-#bubbles.focus .bub:not(.sel)::after{opacity:.88}
+#bubbles.focus .bub:not(.sel)::after{opacity:.9}
+#bubbles.focus .bub:not(.sel) span{opacity:0}
 #bubbles.focus .bub.sel{transform:scale(1.14);z-index:2;box-shadow:0 3px 3px -1px rgba(0,0,0,.32),0 20px 30px -6px rgba(0,0,0,.2),0 40px 80px rgba(0,0,0,.04)}
 /* tap feedback: one spring up to 114 % (same spring as the aim card) */
 #bubbles.focus .bub.sel{transition:left .8s var(--spring),top .8s var(--spring),width .8s var(--spring),height .8s var(--spring),transform .6s var(--spring),opacity .3s ease,box-shadow .5s ease-out}
@@ -171,20 +176,20 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 #bubbles.focus .bub.sel span{opacity:0}
 #bubbles .bub{transition:left .8s var(--spring),top .8s var(--spring),width .8s var(--spring),height .8s var(--spring),transform .45s var(--spring),opacity .3s ease,box-shadow .4s ease-out}
 #blabel{position:absolute;z-index:3;pointer-events:none;opacity:0;transform:translateX(-6px);filter:blur(3px);transition:opacity .25s ease-out,transform .45s var(--spring),filter .25s ease-out}
-#blabel div{white-space:nowrap}
+#blabel div{white-space:nowrap;line-height:1}
 #blabel.on{opacity:1;transform:none;filter:none}
 #blabel>div{opacity:0;transform:translateY(6px);filter:blur(3px);transition:opacity .28s ease-out,transform .45s var(--spring),filter .28s ease-out;transition-delay:calc(60ms + var(--i)*40ms)}
 #blabel.on>div{opacity:1;transform:none;filter:none}
 @media(prefers-reduced-motion:reduce){.seg,.bub,.bub span{animation:none!important}}
 @media(prefers-reduced-motion:reduce){.layer *,.layer{transition:none!important}}
 #splash{position:absolute;inset:0;background:var(--bg);z-index:60;transition:opacity .4s}
-#splash svg{position:absolute;left:35px;top:224px}
+#splash svg{position:absolute;left:35px;top:202px}
 .ref{position:absolute;inset:0;z-index:70;pointer-events:none;opacity:.5;background-size:393px 852px}
 .video .note,.video .tools{display:none}.video{background:var(--bg)}.video .phone{border-radius:0;box-shadow:none;transform:scale(2)}.video .wrap{width:786px;height:1704px}.video{display:block}
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v25 · 18 Dec 22:34).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v26 · 18 Dec 22:55).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -224,12 +229,12 @@ const hdr=(title,right,left='')=>`${left}${title?t('m32',16,68,title):''}${right
 // ---------- screens
 function today(){
  const h=S.history;
- return `<div class="scr">${hdr('Today',ibtn('menu',337,64,40,'menu','Menu'))}
+ return `<div class="scr">${hdr('Workout',ibtn('menu',337,64,40,'menu','Menu'))}
  <button class="a" data-act="history" style="left:0;top:300px;width:393px;height:120px">${t('r64',16,8,'7 weeks')}${icon('arrow-right',337,23)}${t('r16',16,96,'Your streak')}${t('r16',139,96,'54 workouts')}${tr('r16',377,96,'45h 32min')}</button>
  <button class="a" data-act="last" style="left:0;top:512px;width:393px;height:120px">${t('r64',16,8,h.days==0?'Today':h.days==1?'Yesterday':h.days+' days ago')}${icon('arrow-right',337,32)}${t('r16',16,96,'Last workout')}${t('r16',139,96,h.ex+' exercises')}${tr('r16',377,96,h.sets+' sets')}</button>
- <button class="pill r32" data-act="start">Start</button></div>`;}
+ <button class="pill r32" data-act="start">Start new</button></div>`;}
 function menu(){
- const it=['Today','Profile','Exercises','History','Settings'];
+ const it=['Workout','Profile','Exercises','History','Settings'];
  return `<div id="ml" class="${S.menuState||''}"><div class="mpanel charcoal">${line(120,1)}
  ${it.map((n,k)=>`<button class="a" data-act="go:${n}" style="left:16px;top:${121+124*k}px;width:361px;height:123px">${t('m32',1,45,n)}</button>${line(244+124*k)}`).join('')}</div>
  <button class="morph" data-act="closemenu" aria-label="Close menu"><span class="bar t1"><i class="pa"></i><i class="pb"></i></span><span class="bar m1"><i></i></span><span class="bar c1"><i></i></span></button></div>`;}
@@ -244,17 +249,17 @@ function setLine(s,i,T,cols,trail=''){
 const WCOLS=[24,42,4,187,260],LCOLS=[21,42,0,186,259];
 function workout(){
  const st=new Date(S.w.start*1000),el=Math.max(0,Math.round(now()-S.w.start));
- let y=184,body='';
+ let y=200,body='';
  S.w.groups.forEach((g,gi)=>{
   const D=y;let h=`${dot(g.cat,18,18)}${t('m16',42,16,g.name.toUpperCase())}${g.sets.some(s=>s.done)?icon(g.up?'arrow-up-right':'arrow-right',353,12,24):''}`;
   const done=g.sets.filter(x=>x.done);
   done.forEach((s,i)=>h+=setLine(s,i,48+56*i,WCOLS));
   const end=D+48+56*Math.max(0,done.length-1)+(done.length?32:0)+16;
   body+=`<button class="a" data-act="log:${gi}" style="left:0;top:${D}px;width:393px;height:${end-D}px">${h}</button>${line(end)}`;y=end;});
- return `<div class="scr">${hdr('Today',pillHTML())}${t('r16',16,136,'Started '+st.toTimeString().slice(0,5))}${tr('m16',375,136,Math.floor(el/3600)+':'+String(Math.floor(el/60)%60).padStart(2,'0')+':'+String(el%60).padStart(2,'0'),'',)}${line(184)}
- ${S.w.groups.length?'':t('r16',16,209,'Tap + to add an exercise.','opacity:.6')}<div class="scroll" style="left:0;top:185px;width:393px;height:667px"><div class="rel" style="top:-185px;height:${y+140}px">${body}</div></div>
+ return `<div class="scr">${hdr('Workout',ibtn('menu',337,64,40,'menu','Menu'))}${pillHTML(132)}${t('r16',16,136,'Started '+st.toTimeString().slice(0,5))}${t('m16',16,156,Math.floor(el/3600)+':'+String(Math.floor(el/60)%60).padStart(2,'0')+':'+String(el%60).padStart(2,'0'))}${line(200)}
+ ${S.w.groups.length?'':t('r16',16,225,'Tap + to add an exercise.','opacity:.6')}<div class="scroll" style="left:0;top:201px;width:393px;height:651px"><div class="rel" style="top:-201px;height:${y+140}px">${body}</div></div>
  <button class="a" data-act="add" aria-label="Add exercise" style="left:297px;top:756px;width:80px;height:80px;border-radius:40px;background:var(--ink);color:var(--bg)">${icon('plus',20,20)}</button></div>`;}
-function pillHTML(){return `<button class="a m32" data-act="timer" aria-label="Rest timer" style="left:201px;top:56px;width:176px;height:56px;border-radius:28px;background:var(--ink);color:var(--bg);${S.timerOpen?'visibility:hidden':''}"><span id="pillclock">${clockText()}</span></button>`;}
+function pillHTML(top=56){return `<button class="a m32" data-act="timer" aria-label="Rest timer" style="left:201px;top:${top}px;width:176px;height:56px;border-radius:28px;background:var(--ink);color:var(--bg);${S.timerOpen?'visibility:hidden':''}"><span id="pillclock">${clockText()}</span></button>`;}
 function logger(){
  const g=S.w.groups[S.cur];
  const sets=g.sets.map((s,i)=>{const T=8+56*i;return `<button class="a delbtn" data-act="delset:${i}" aria-label="Delete set" style="left:305px;top:${T-4}px;width:72px;height:40px;border-radius:20px;background:var(--acc);color:var(--bg);opacity:0">${icon('delete',24,8,24)}</button><div class="sw" data-i="${i}" style="position:absolute;left:0;top:${T}px;width:393px;height:32px;background:var(--bg)"><div style="position:absolute;left:0;top:${-T}px;width:393px">${setLine(s,i,T,LCOLS,ibtn('comment-add',353,T,24,'note:'+i,'Note'))}</div></div>`;}).join('');
@@ -353,7 +358,7 @@ function importScr(){
  return `<div class="scr">${hdr('','',ibtn('arrow-left',16,64,40,'back:settings','Back'))}${h}<button class="pill r32" data-act="${f?'doimport':'noop'}" style="${f?'':'opacity:.35'}">${S.imp.done?'Imported':'Import'}</button></div>`;}
 const st=(i,html)=>`<div class="st" style="--i:${i}">${html}</div>`;
 function timerLayer(){
- return `<div id="tl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closetimer"></div>
+ return `<div id="tl" class="layer ${S.layerState||''}${S.scr==='workout'?' fromw':''}"><div class="dimL" data-act="closetimer"></div>
  <div class="plate"><div class="ctl">${st(0,t('m16',32,32,'TIMER')+ibtn('close',301,20,40,'closetimer','Close'))}
  ${st(1,ibtn('stop',32,232,56,'tstop','Stop')+(S.rest.paused!=null?`<button class="a" data-act="tpause" aria-label="Resume" style="left:151px;top:232px;width:56px;height:56px"><svg viewBox="0 0 40 40" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 6 L33 20 L12 34 Z"/></svg></button>`:ibtn('pause',151,232,56,'tpause','Pause'))+ibtn('reset',273,232,56,'treset','Restart'))}
  ${st(2,t('r16',32,312,'Change'))}
@@ -390,8 +395,8 @@ function render(){
  if(S.ov==='variant'){const [c,k]=S.choose,n=LIB[c][k][0];h+=choiceCard(n,[['Standard','pick:'],[VARIANT[n],'pick:'+VARIANT[n]]],true);}
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
- if(S.scr==='splash')h=today()+`<div id="splash">${HARES}</div>`;
- h+=status(dark)+`<div id="ver">v25 · 18 Dec 22:34</div>`;
+ if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
+ h+=status(dark)+`<div id="ver">v26 · 18 Dec 22:55</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -426,6 +431,35 @@ function grpToggle(v){
  if(!old.length){go();return;}
  old.forEach((e,i)=>e.animate([{opacity:1},{opacity:0,transform:'translateY(-6px)'}],{duration:140,delay:i*12,easing:'ease-in',fill:'forwards'}));
  clearTimeout(S.gt);S.gt=setTimeout(go,140+old.length*12);}
+/* going "deeper": workout list -> exercise logger and back. The page you leave sinks back (scale .92, fades),
+   the new one settles in from 1.06; the exercise's dot + name and the timer pill glide to their new places. */
+function depth(dir,gi,change){
+ S.animUntil=Date.now()+700;
+ const sc=ph.getBoundingClientRect().width/393,P=ph.getBoundingClientRect();
+ const old=ph.querySelector(':scope>.scr');if(!old){change();render();return;}
+ const shared=()=>{const scr=ph.querySelector(':scope>.scr');if(!scr)return {};
+  if(S.scr==='workout'){const b=scr.querySelector(`[data-act="log:${gi}"]`);return {pill:scr.querySelector('[data-act=timer]'),dot:b&&b.querySelector('.dot'),name:b&&b.querySelector('.m16')};}
+  return {pill:scr.querySelector('[data-act=timer]'),dot:scr.querySelector(':scope>.dot'),name:scr.querySelector(':scope>.m16')};};
+ const box=e=>e&&e.getBoundingClientRect();
+ const a=shared(),ra={pill:box(a.pill),dot:box(a.dot),name:box(a.name)};
+ const ghost=old.cloneNode(true);ghost.querySelectorAll('[data-act]').forEach(e=>e.removeAttribute('data-act'));
+ ['pill','dot','name'].forEach(k=>{const id=a[k]&&[...old.querySelectorAll('*')].indexOf(a[k]);if(id>=0){const g=ghost.querySelectorAll('*')[id];if(g)g.style.visibility='hidden';}});
+ change();render();
+ const now=ph.querySelector(':scope>.scr');const b=shared(),rb={pill:box(b.pill),dot:box(b.dot),name:box(b.name)};
+ ph.insertBefore(ghost,now);ghost.style.pointerEvents='none';ghost.style.zIndex=dir>0?0:2;now.style.zIndex=1;
+ const E='cubic-bezier(.22,.95,.3,1)',C='cubic-bezier(.45,0,.25,1)';
+ if(dir>0){
+  ghost.animate([{transform:'scale(1)',opacity:1},{transform:'scale(.92)',opacity:0}],{duration:420,easing:C,fill:'forwards'});
+  now.animate([{transform:'scale(1.06)',opacity:0,filter:'blur(4px)'},{transform:'none',opacity:1,filter:'none'}],{duration:560,delay:60,easing:E,fill:'backwards'});
+ }else{
+  ghost.animate([{transform:'none',opacity:1,filter:'none'},{transform:'scale(1.06)',opacity:0,filter:'blur(4px)'}],{duration:360,easing:C,fill:'forwards'});
+  now.animate([{transform:'scale(.92)',opacity:0},{transform:'none',opacity:1}],{duration:560,delay:40,easing:E,fill:'backwards'});}
+ setTimeout(()=>ghost.remove(),640);
+ // shared elements: a copy flies on top from the old spot to the new one, then hands over to the real element
+ ['pill','dot','name'].forEach(k=>{const el=b[k],r0=ra[k],r1=rb[k];if(!el||!r0||!r1)return;
+  const f=el.cloneNode(true);f.removeAttribute('data-act');f.style.left=(r1.left-P.left)/sc+'px';f.style.top=(r1.top-P.top)/sc+'px';f.style.zIndex=60;f.style.pointerEvents='none';f.style.margin='0';
+  ph.appendChild(f);el.style.visibility='hidden';
+  f.animate([{transform:`translate(${(r0.left-r1.left)/sc}px,${(r0.top-r1.top)/sc}px)`},{transform:'none'}],{duration:600,easing:E}).onfinish=()=>{f.remove();el.style.visibility='';};});}
 function openPicker(){S.scr='picker';S.pk='opening';render();const w=$('#pkW');w.getBoundingClientRect();requestAnimationFrame(()=>w.classList.add('open'));clearTimeout(S.pt);S.pt=setTimeout(()=>{S.pk='';render();},680);}
 function closePicker(){S.pk='closing';render();const w=$('#pkW');w.getBoundingClientRect();w.classList.add('closing');w.classList.remove('open');clearTimeout(S.pt);S.pt=setTimeout(()=>{S.pk='';S.scr='workout';render();},500);}
 function openMenu(){S.menu=true;S.menuState='';render();const el=$('#ml');el.getBoundingClientRect();requestAnimationFrame(()=>{S.menuState='open';el.classList.add('open');ph.classList.add('mo');ph.classList.remove('mc');setTimeout(()=>setStatus(true),120);});}
@@ -439,7 +473,7 @@ function act(a){
  switch(k){
  case 'menu':openMenu();return;
  case 'closemenu':closeMenu();return;
- case 'go':S.scr=v==='Today'?(S.w?'workout':'today'):v==='Profile'?'profile':v==='History'?'history':v==='Settings'?'settings':v==='Import'?'import':(S.w?'workout':'today');render();if(S.menu)closeMenu();return;
+ case 'go':S.scr=v==='Workout'?(S.w?'workout':'today'):v==='Profile'?'profile':v==='History'?'history':v==='Settings'?'settings':v==='Import'?'import':(S.w?'workout':'today');render();if(S.menu)closeMenu();return;
  case 'wd':S.detail=v!=null?S.log[+v]:DETAIL;S.scr='wdetail';break;
  case 'period':{blobClear();S.period=(S.period+1)%3;const box=$('#bubbles');if(!box){break;}
   const lbl=ph.querySelector('[data-act="period"]').previousElementSibling;if(lbl)lbl.textContent=['Last 12 months','Last 30 days','All time'][S.period];
@@ -464,8 +498,8 @@ function act(a){
  case 'ex':{const n=LIB[v][+w][0];if(VARIANT[n]&&LIB[v][+w][1]){S.choose=[v,+w];openOv('variant');return;}else newGroup(v,n);break;}
  case 'pick':{const [c,i]=S.choose;closeOv(()=>newGroup(c,LIB[c][i][0],v||null));return;}
  case 'closeov':if(S.ov){closeOv();return;}break;
- case 'back':S.scr=v||'workout';break;
- case 'log':S.cur=+v;S.scr='logger';{const g=S.w.groups[S.cur],f=g.sets.find(s=>!s.done)||g.sets[g.sets.length-1];if(f){S.weight=f.w;S.reps=f.r;}}break;
+ case 'back':if(!v&&S.scr==='logger'){const gi=S.cur;depth(-1,gi,()=>{S.scr='workout';});return;}S.scr=v||'workout';break;
+ case 'log':depth(1,+v,()=>{S.cur=+v;S.scr='logger';const g=S.w.groups[S.cur],f=g.sets.find(s=>!s.done)||g.sets[g.sets.length-1];if(f){S.weight=f.w;S.reps=f.r;}});return;
  case 'w-':S.weight=Math.max(0,S.weight-2.5);break;
  case 'w+':S.weight+=2.5;break;
  case 'r-':S.reps=Math.max(0,S.reps-1);break;
@@ -508,12 +542,13 @@ function blobStats(k,pct){const per=S.period||0,sets=[6746,610,9800][per]*pct/10
 function blobSelect(el){const box=$('#bubbles');if(BL.el===el){blobClear();return;}
  box.querySelectorAll('.bub.sel').forEach(b=>b.classList.remove('sel'));el.classList.add('sel');box.classList.add('focus');BL.el=el;
  let l=$('#blabel');if(!l){l=document.createElement('div');l.id='blabel';box.appendChild(l);}
- const x=el.offsetLeft,y=el.offsetTop,w=el.offsetWidth,h=el.offsetHeight,right=x+w+12+116<=377;
+ // Figma 07 History 3/4: block vertically centred on the blob, 16 pt from its lifted (114 %) edge
+ const x=el.offsetLeft,y=el.offsetTop,w=el.offsetWidth,h=el.offsetHeight,cx=x+w/2,cy=y+h/2,r=w/2*1.14,right=cx+r+16+96<=377;
  const st=blobStats(el.dataset.k,parseInt(el.textContent));
  const line=(i,cls,mt,txt)=>`<div class="${cls}" style="--i:${i};margin-top:${mt}px">${txt}</div>`;
- l.innerHTML=line(0,'m16',0,el.dataset.k.toUpperCase())+line(1,'r16',8,el.textContent.trim())+line(2,'r12',14,st.ex+' exercises')+line(3,'r12',6,st.sets+' sets')+line(4,'r12',6,st.reps+' reps')+line(5,'r12',6,st.kg+' kg');
- l.style.top=Math.max(336-8,Math.min(336+332-110,y+h/2-56))+'px';l.style.textAlign=right?'left':'right';
- if(right){l.style.left=(x+w+12)+'px';l.style.right='auto';}else{l.style.left='auto';l.style.right=(393-x+12)+'px';}
+ l.innerHTML=line(0,'m16',0,el.dataset.k)+line(1,'m16',4,el.textContent.trim())+line(2,'r12',16,st.ex+' exercises')+line(3,'r12',4,st.sets+' sets')+line(4,'r12',4,st.reps+' reps')+line(5,'r12',4,st.kg+' kg');
+ l.style.top=(cy-56)+'px';l.style.textAlign=right?'left':'right';
+ if(right){l.style.left=(cx+r+16)+'px';l.style.right='auto';}else{l.style.left='auto';l.style.right=(393-(cx-r-16))+'px';}
  
  l.classList.remove('on');l.getBoundingClientRect();l.classList.add('on');
  clearTimeout(BL.t);BL.t=setTimeout(blobClear,4500);}
@@ -521,7 +556,7 @@ ph.addEventListener('click',e=>{const bub=e.target.closest('#bubbles .bub');if(B
  const sw=e.target.closest('.sw');if(sw&&performance.now()-(+sw.dataset.swiped||0)<300){e.stopPropagation();return;}
  const b=e.target.closest('[data-act]');if(swOpen&&!(b&&b.dataset.act.startsWith('delset'))){swClose();if(sw||!b)return;}swOpen=null;if(b)act(b.dataset.act);},true);
 setInterval(()=>{const c=$('#clock'),p=$('#pillclock');if(c)c.textContent=clockText();if(p)p.textContent=clockText();
- if(S.scr==='workout'&&!S.timerOpen&&!S.menu&&!S.ov){const st=ph.querySelector('.scroll');const sc=st?st.scrollTop:0;render();const s2=ph.querySelector('.scroll');if(s2)s2.scrollTop=sc;}},1000);
+ if(S.scr==='workout'&&!S.timerOpen&&!S.menu&&!S.ov&&!(S.animUntil>Date.now())){const st=ph.querySelector('.scroll');const sc=st?st.scrollTop:0;render();const s2=ph.querySelector('.scroll');if(s2)s2.scrollTop=sc;}},1000);
 function boot(){render();setTimeout(()=>{const s=$('#splash');if(s)s.style.opacity=0;setTimeout(()=>{S.scr='today';render();},400);},1200);}
 $('#restart').onclick=()=>{reset();boot();};
 $('#figma').onclick=e=>{S.ref=!S.ref;e.target.textContent=S.ref?'Hide Figma frame':'Show Figma frame';render();};

@@ -248,8 +248,8 @@ struct BubbleChart: View {
                                     .foregroundStyle(Theme.ink(onGroup: share.name))
                                     .opacity(shown ? 1 : 0)
                                     .animation(.easeOut(duration: 0.3).delay(0.52 + 0.06 * order), value: shown)
-                                    // The share moves out beside the blob while it's focused.
-                                    .opacity(selected == share.name ? 0 : 1)
+                                    // Hidden on every blob while one is lifted: the share sits in the label.
+                                    .opacity(selected == nil ? 1 : 0)
                                     .animation(.easeOut(duration: 0.2), value: selected)
                             }
                             // The others fade behind an opaque Base A veil, so nothing shows through
@@ -257,7 +257,7 @@ struct BubbleChart: View {
                             .overlay {
                                 Circle()
                                     .fill(Theme.background)
-                                    .opacity(selected == nil || selected == share.name ? 0 : 0.88)
+                                    .opacity(selected == nil || selected == share.name ? 0 : 0.9)
                                     .allowsHitTesting(false)
                             }
                             .scaleEffect(selected == share.name ? 1.14 : 1)
@@ -282,15 +282,17 @@ struct BubbleChart: View {
                 if let name = selected, let index = shares.firstIndex(where: { $0.name == name }), index < circles.count {
                     let c = circles[index]
                     let share = shares[index]
-                    let onRight = c.x + c.r + 12 + 116 <= proxy.size.width
-                    // Name and share, then what's behind it: exercises, sets, reps, kg.
+                    // Figma 07 History 3/4: the block is centred on the blob, 16 pt from its lifted edge.
+                    let edge = c.r * 1.14 + 16
+                    let onRight = c.x + edge + 96 <= proxy.size.width
+                    // Name and share (Mono 16, 4 apart), then 16 down: exercises, sets, reps, kg (Rounded 12, 4 apart).
                     let lines: [(String, FigmaType, CGFloat)] = [
-                        (name.uppercased(), .mono(16), 0),
-                        ("\(Int((share.share * 100).rounded()))%", .rounded(16), 8),
-                        ("\(share.exercises) exercises", .rounded(12), 14),
-                        ("\(share.sets.formatted()) sets", .rounded(12), 6),
-                        ("\(share.reps.formatted()) reps", .rounded(12), 6),
-                        ("\(share.volume.formatted(.number.precision(.fractionLength(0)))) kg", .rounded(12), 6),
+                        (name, .mono(16), 0),
+                        ("\(Int((share.share * 100).rounded()))%", .mono(16), 4),
+                        ("\(share.exercises) exercises", .rounded(12), 16),
+                        ("\(share.sets.formatted()) sets", .rounded(12), 4),
+                        ("\(share.reps.formatted()) reps", .rounded(12), 4),
+                        ("\(share.volume.formatted(.number.precision(.fractionLength(0)))) kg", .rounded(12), 4),
                     ]
                     VStack(alignment: onRight ? .leading : .trailing, spacing: 0) {
                         ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
@@ -300,8 +302,7 @@ struct BubbleChart: View {
                     }
                     .fixedSize()
                     .frame(width: 200, alignment: onRight ? .leading : .trailing)
-                    .position(x: onRight ? c.x + c.r + 12 + 100 : c.x - c.r - 12 - 100,
-                              y: min(max(c.y, 56), proxy.size.height - 56))
+                    .position(x: onRight ? c.x + edge + 100 : c.x - edge - 100, y: c.y)
 
                     .allowsHitTesting(false)
                     .transition(.opacity.combined(with: .offset(x: onRight ? -6 : 6)))

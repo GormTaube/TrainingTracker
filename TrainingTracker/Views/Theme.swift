@@ -243,7 +243,7 @@ struct GroupDot: View {
     }
 }
 
-/// Full-width pill, e.g. "Start" and "Log set": 361 × 80, fully rounded, Rounded 32 label.
+/// Full-width pill, e.g. "Start new" and "Log set": 361 × 80, fully rounded, Rounded 32 label.
 /// With a corner radius it becomes the Aim card's "Add sets" (64 high, radius 16).
 struct PillButtonStyle: ButtonStyle {
     var background: Color = Theme.ink

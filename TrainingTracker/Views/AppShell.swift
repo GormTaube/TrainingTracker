@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The screens reachable from the menu.
 enum AppScreen: String, CaseIterable, Identifiable {
-    case today = "Today"
+    case today = "Workout"
     case profile = "Profile"
     case exercises = "Exercises"
     case history = "History"

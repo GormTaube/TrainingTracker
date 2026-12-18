@@ -23,33 +23,38 @@ struct ActiveWorkoutView: View {
     @State private var showTimer = false
     @State private var confirmFinish = false
     @State private var didOpenPicker = false
+    /// Ties the exercise title and the timer pill to their places in the logger, for the "deeper" step.
+    @Namespace private var depth
 
     var body: some View {
         let start = workout.startedAt ?? workout.date
-        // Figma "02 Today - Workout 2".
+        // Figma "02 Today - Workout 3": the menu stays in the header during a workout; the timer
+        // pill sits under it (x 201, y 132), next to Started (y 136) and the elapsed time (y 156).
+        ZStack {
         ZStack(alignment: .bottomTrailing) {
             VStack(alignment: .leading, spacing: 0) {
-                ScreenHeader(title: "Today") {
+                ScreenHeader(title: "Workout")
+
+                HStack(alignment: .top, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Started \(start.formatted(date: .omitted, time: .shortened))")
+                            .type(.rounded(16))
+                        Text(start, style: .timer)
+                            .type(.mono(16))
+                            .monospacedDigit()
+                    }
+                    .padding(.top, 4)
+                    Spacer(minLength: 0)
                     TimerPill { showTimer = true }
                         .opacity(showTimer ? 0 : 1)
+                        .matchedGeometryEffect(id: "pill", in: depth, isSource: logging == nil)
                 }
-                .padding(.horizontal, Theme.margin)
+                .padding(.top, 12)
+                .padding(.bottom, 12)
+                Hairline()
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        HStack(spacing: 0) {
-                            Text("Started \(start.formatted(date: .omitted, time: .shortened))")
-                                .type(.rounded(16))
-                            Spacer(minLength: 0)
-                            Text(start, style: .timer)
-                                .type(.mono(16))
-                                .monospacedDigit()
-                                .padding(.trailing, 2)
-                        }
-                        .padding(.top, 15)
-                        .padding(.bottom, 32)
-                        Hairline()
-
                         let groups = workout.groups
                         if groups.isEmpty {
                             Text("Tap + to add an exercise.")
@@ -59,18 +64,21 @@ struct ActiveWorkoutView: View {
                         }
                         ForEach(groups) { group in
                             Button {
-                                logging = LogTarget(exercise: group.exercise, variant: group.variant)
+                                withAnimation(CardMotion.open) {
+                                    logging = LogTarget(exercise: group.exercise, variant: group.variant)
+                                }
                             } label: {
-                                WorkoutGroupBlock(group: group, workout: workout)
+                                WorkoutGroupBlock(group: group, workout: workout,
+                                                  depth: depth, isSource: logging == nil)
                             }
                             .buttonStyle(.plain)
                             Hairline()
                         }
                     }
-                    .padding(.horizontal, Theme.margin)
                     .padding(.bottom, 120)
                 }
             }
+            .padding(.horizontal, Theme.margin)
 
             // Figma: 80 pt circle at x 297, y 756 with a 40 pt plus.
             Button { showPicker = true } label: {
@@ -88,27 +96,40 @@ struct ActiveWorkoutView: View {
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
         .figmaOverlay("workout")
-        .toolbar(.hidden, for: .navigationBar)
-        .navigationDestination(item: $logging) { target in
-            ExerciseLogView(workout: workout, exercise: target.exercise, variant: target.variant) {
-                logging = nil
-                confirmFinish = true
-            }
+        // Going "deeper": the list sinks back as the logger settles in from 106 %; the exercise
+        // title and the timer pill glide between their places (matchedGeometryEffect).
+        .scaleEffect(logging == nil ? 1 : 0.92)
+        .opacity(logging == nil ? 1 : 0)
+
+        if let target = logging {
+            ExerciseLogView(workout: workout, exercise: target.exercise, variant: target.variant,
+                            onEndWorkout: {
+                                logging = nil
+                                confirmFinish = true
+                            },
+                            onBack: { withAnimation(CardMotion.open) { logging = nil } },
+                            depth: depth)
+                .transition(.asymmetric(
+                    insertion: .scale(scale: 1.06).combined(with: .opacity),
+                    removal: .scale(scale: 1.06).combined(with: .opacity)))
+                .zIndex(1)
         }
+        }
+        .toolbar(.hidden, for: .navigationBar)
         .overlay {
             if showPicker {
                 PickerReveal(isPresented: $showPicker) { exercise, variant in
                     picked = LogTarget(exercise: exercise, variant: variant)
                 } onClosed: {
                     // Open the logger once the picker has gone.
-                    if let picked { logging = picked }
+                    if let picked { withAnimation(CardMotion.open) { logging = picked } }
                     picked = nil
                 }
             }
         }
         .overlay {
             if showTimer {
-                TimerOverlay(isPresented: $showTimer) { confirmFinish = true }
+                TimerOverlay(isPresented: $showTimer, pillTop: 132) { confirmFinish = true }
             }
         }
         .onAppear {
@@ -136,6 +157,8 @@ struct ActiveWorkoutView: View {
 struct WorkoutGroupBlock: View {
     let group: ExerciseGroup
     let workout: Workout
+    var depth: Namespace.ID? = nil
+    var isSource = true
 
     var body: some View {
         let record = group.recordSet(in: workout)
@@ -145,6 +168,7 @@ struct WorkoutGroupBlock: View {
                     TrendArrow(trend: trend)
                 }
             }
+            .matched("title-\(group.title)", in: depth, isSource: isSource)
             VStack(alignment: .leading, spacing: 24) {
                 // Planned sets (aim or last time) stay in the logger until they're logged.
                 ForEach(Array(group.sets.filter(\.isDone).enumerated()), id: \.element.persistentModelID) { index, set in
@@ -306,6 +330,9 @@ struct ExerciseLogView: View {
     let exercise: Exercise
     let variant: Variant?
     var onEndWorkout: () -> Void
+    /// Set when shown over the workout list (the "deeper" step); otherwise Back pops navigation.
+    var onBack: (() -> Void)? = nil
+    var depth: Namespace.ID? = nil
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -344,9 +371,12 @@ struct ExerciseLogView: View {
 
         // Figma "02 Today - Workout 1 - Exercis".
         VStack(alignment: .leading, spacing: 0) {
-            ScreenHeader(leading: { BackButton() }, trailing: {
+            ScreenHeader(leading: {
+                IconButton(.arrowLeft, label: "Back") { if let onBack { onBack() } else { dismiss() } }
+            }, trailing: {
                 TimerPill { showTimer = true }
                     .opacity(showTimer ? 0 : 1)
+                    .matched("pill", in: depth, isSource: true)
             })
 
             ExerciseTitleRow(title: group.title, category: exercise.category?.name) {
@@ -354,6 +384,7 @@ struct ExerciseLogView: View {
                     IconButton(.target, label: "Aim") { showAim = true }
                 }
             }
+            .matched("title-\(group.title)", in: depth, isSource: true)
             .padding(.top, 23)
 
             // Labels at y 212 and 324, line at 436.
@@ -838,6 +869,18 @@ struct PickerReveal: View {
     }
 }
 
+extension View {
+    /// matchedGeometryEffect when a namespace is given; nothing otherwise.
+    @ViewBuilder
+    func matched(_ id: String, in namespace: Namespace.ID?, isSource: Bool) -> some View {
+        if let namespace {
+            matchedGeometryEffect(id: id, in: namespace, isSource: isSource)
+        } else {
+            self
+        }
+    }
+}
+
 enum CardMotion {
     /// Plate, clock and page fade: critically-ish damped, a hint of overshoot.
     static let open = Animation.spring(response: 0.5, dampingFraction: 0.8)
@@ -997,6 +1040,8 @@ struct TimerText: View {
 /// controls fade in as the plate grows over them. Closing runs the same motion backwards.
 struct TimerOverlay: View {
     @Binding var isPresented: Bool
+    /// Figma y of the pill it grows from: 56 in the logger header, 132 on the workout list.
+    var pillTop: CGFloat = 56
     var onEndWorkout: () -> Void
 
     @Environment(RestTimer.self) private var timer
@@ -1030,7 +1075,7 @@ struct TimerOverlay: View {
                 .clipShape(RoundedRectangle(cornerRadius: expanded ? 40 : Self.pill.height / 2))
                 .cardOutline(cornerRadius: expanded ? 40 : Self.pill.height / 2, shown: expanded)
                 .cardShadow(expanded)
-                .padding(.top, Self.top)
+                .padding(.top, expanded ? Self.top : pillTop - Theme.safeTop)
                 .padding(.trailing, Theme.margin)
 
                 // The clock: one 96 pt text, a third of the size in the pill.
@@ -1042,7 +1087,7 @@ struct TimerOverlay: View {
                     .position(expanded
                               ? CGPoint(x: proxy.size.width / 2, y: Self.top + 104 + 48)
                               : CGPoint(x: proxy.size.width - Theme.margin - Self.pill.width / 2,
-                                        y: Self.top + Self.pill.height / 2))
+                                        y: pillTop - Theme.safeTop + Self.pill.height / 2))
                     .allowsHitTesting(false)
 
                 VStack {
