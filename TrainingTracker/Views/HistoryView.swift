@@ -173,36 +173,45 @@ struct GroupShare: Identifiable, Equatable {
     var id: String { name }
 }
 
-/// One 24 pt bar split by muscle group, in group colours, no gaps.
+/// One 24 pt bar split by muscle group, in group colours, no gaps. Grows in from the left,
+/// segment by segment, when it appears.
 struct GroupBar: View {
     let shares: [GroupShare]
+    @State private var shown = false
 
     var body: some View {
         GeometryReader { proxy in
             HStack(spacing: 0) {
-                ForEach(shares) { share in
+                ForEach(Array(shares.enumerated()), id: \.element.id) { index, share in
                     Theme.color(forGroup: share.name)
                         .frame(width: proxy.size.width * share.share)
+                        .scaleEffect(x: shown ? 1 : 0.001, y: 1, anchor: .leading)
+                        .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.5).delay(0.12 + 0.055 * Double(index)),
+                                   value: shown)
                 }
             }
         }
+        .onAppear { shown = true }
         .accessibilityElement()
         .accessibilityLabel(shares.map { "\($0.name) \(Int(($0.share * 100).rounded())) %" }.joined(separator: ", "))
     }
 }
 
-/// Circles sized by share (area ∝ share), packed around the biggest one, with the share
-/// in Rounded 16 inside.
+/// Circles sized by share (area ∝ share), packed inside an invisible circle, with the share in
+/// Rounded 16 inside. They pop in largest first; on a period change they glide and resize.
 struct BubbleChart: View {
     let shares: [GroupShare]
+    @State private var shown = false
 
     var body: some View {
         GeometryReader { proxy in
             let circles = BubblePacker.pack(shares.map(\.share), in: proxy.size)
+            let rank = shares.indices.sorted { shares[$0].share > shares[$1].share }
             ZStack(alignment: .topLeading) {
                 ForEach(Array(shares.enumerated()), id: \.element.id) { index, share in
                     if index < circles.count {
                         let c = circles[index]
+                        let order = Double(rank.firstIndex(of: index) ?? index)
                         Circle()
                             .fill(Theme.color(forGroup: share.name))
                             .frame(width: c.r * 2, height: c.r * 2)
@@ -210,19 +219,26 @@ struct BubbleChart: View {
                                 Text("\(Int((share.share * 100).rounded()))%")
                                     .type(.rounded(16))
                                     .foregroundStyle(Theme.ink)
+                                    .opacity(shown ? 1 : 0)
+                                    .animation(.easeOut(duration: 0.3).delay(0.52 + 0.06 * order), value: shown)
                             }
+                            .scaleEffect(shown ? 1 : 0.001)
+                            .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(0.26 + 0.06 * order), value: shown)
                             .position(x: c.x, y: c.y)
+                            .transition(.scale.combined(with: .opacity))
                     }
                 }
             }
         }
+        .onAppear { shown = true }
         .accessibilityElement()
         .accessibilityLabel(shares.map { "\($0.name) \(Int(($0.share * 100).rounded())) %" }.joined(separator: ", "))
     }
 }
 
 /// Greedy circle packing: biggest first in the middle, each next circle touching two placed
-/// ones as close to the centre as it can go, then the whole cluster scaled to fit.
+/// ones as close to the centre as it can go, then the cluster fitted into an invisible circle
+/// as wide as the chart is tall: together the bubbles make up the whole (100 %).
 enum BubblePacker {
     struct Circle { var x: CGFloat; var y: CGFloat; var r: CGFloat }
 
@@ -253,11 +269,23 @@ enum BubblePacker {
             placed[index] = best ?? Circle(x: 0, y: CGFloat(n) * 2, r: r)
         }
         let all = values.indices.compactMap { placed[$0] }
-        let minX = all.map { $0.x - $0.r }.min()!, maxX = all.map { $0.x + $0.r }.max()!
-        let minY = all.map { $0.y - $0.r }.min()!, maxY = all.map { $0.y + $0.r }.max()!
-        let scale = min(size.width / (maxX - minX), size.height / (maxY - minY))
-        let dx = (size.width - (maxX - minX) * scale) / 2, dy = (size.height - (maxY - minY) * scale) / 2
-        return all.map { Circle(x: ($0.x - minX) * scale + dx, y: ($0.y - minY) * scale + dy, r: $0.r * scale) }
+        // The invisible circle around them all: start at the area-weighted centre and nudge it
+        // towards the farthest edge until the enclosing radius stops shrinking.
+        let area = all.reduce(0) { $0 + $1.r * $1.r }
+        var cx = all.reduce(0) { $0 + $1.x * $1.r * $1.r } / area
+        var cy = all.reduce(0) { $0 + $1.y * $1.r * $1.r } / area
+        func reach(_ c: Circle) -> CGFloat { hypot(c.x - cx, c.y - cy) + c.r }
+        for _ in 0..<40 {
+            guard let far = all.max(by: { reach($0) < reach($1) }) else { break }
+            let d = max(hypot(far.x - cx, far.y - cy), 0.0001), step = reach(far) * 0.02
+            cx += (far.x - cx) / d * step
+            cy += (far.y - cy) / d * step
+        }
+        let radius = all.map(reach).max() ?? 1
+        let scale = min(size.width, size.height) / 2 / radius
+        return all.map { Circle(x: size.width / 2 + ($0.x - cx) * scale,
+                                y: size.height / 2 + ($0.y - cy) * scale,
+                                r: $0.r * scale) }
     }
 
     /// Centres of a circle of radius r touching both a and b.

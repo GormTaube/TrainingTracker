@@ -124,6 +124,15 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 #ver{position:absolute;left:0;right:0;top:3px;text-align:center;font:500 9px/12px var(--mono);letter-spacing:.2px;color:var(--ink);opacity:.45;z-index:80;pointer-events:none}
 .video #ver{display:none}
+/* history: bar grows in segment by segment, bubbles pop in largest first */
+.seg{position:absolute;top:204px;height:24px;transform-origin:0 50%;animation:segIn .5s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(120ms + var(--i)*55ms)}
+@keyframes segIn{from{transform:scaleX(0)}}
+.bub{animation:bubIn .7s var(--spring) backwards;animation-delay:calc(260ms + var(--i)*60ms)}
+.bub span{animation:fadeIn .3s ease-out backwards;animation-delay:calc(520ms + var(--i)*60ms)}
+.bub.settled,.bub.settled span{animation:none}
+@keyframes bubIn{from{transform:scale(0)}}
+@keyframes fadeIn{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.seg,.bub,.bub span{animation:none!important}}
 @media(prefers-reduced-motion:reduce){.layer *,.layer{transition:none!important}}
 #splash{position:absolute;inset:0;background:var(--bg);z-index:60;transition:opacity .4s}
 #splash svg{position:absolute;left:35px;top:224px}
@@ -132,7 +141,7 @@ html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v14 · 18 Dec 19:46).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v15 · 18 Dec 19:51).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -253,22 +262,29 @@ function summary(w=S.w,detail=false){
  return `<div class="scr">${detail?hdr('','',ibtn('arrow-left',16,64,40,'back:history','Back')):hdr('Summary',ibtn('close',337,64,40,'closesummary','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60}px">${h}</div></div></div>`;}
 
 // ---------- history / settings / import
-const SHARE=[['Legs',34],['Back',25],['Chest',13],['Shoulders',12],['Biceps',9],['Triceps',8],['Abs',2],['Cardio',2]];
+const SHARE=[['Legs',32],['Back',24],['Chest',12],['Shoulders',12],['Biceps',9],['Triceps',7],['Abs',2],['Cardio',2]];
 function pack(vals,W,H){const ord=vals.map((v,i)=>i).sort((a,b)=>vals[b]-vals[a]),P={},g=.02;
  const tan=(a,b,r)=>{const ra=a.r+r,rb=b.r+r,dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(!d||d>ra+rb||d<Math.abs(ra-rb))return[];const al=(ra*ra-rb*rb+d*d)/(2*d),h=Math.sqrt(Math.max(0,ra*ra-al*al)),mx=a.x+al*dx/d,my=a.y+al*dy/d;return[[mx-h*dy/d,my+h*dx/d],[mx+h*dy/d,my-h*dx/d]];};
  ord.forEach((ix,n)=>{const r=Math.sqrt(vals[ix]);if(n==0){P[ix]={x:0,y:0,r};return;}if(n==1){const a=P[ord[0]];P[ix]={x:a.r+r+g,y:0,r};return;}
   const os=Object.values(P);let best=null;for(let i=0;i<os.length;i++)for(let j=i+1;j<os.length;j++)for(const [x,y] of tan(os[i],os[j],r+g)){const c={x,y,r};if(os.every(o=>Math.hypot(o.x-x,o.y-y)>=o.r+r+g*.99)&&(!best||Math.hypot(x,y)<Math.hypot(best.x,best.y)))best=c;}P[ix]=best||{x:0,y:n*2,r};});
  const all=vals.map((v,i)=>P[i]),x0=Math.min(...all.map(c=>c.x-c.r)),x1=Math.max(...all.map(c=>c.x+c.r)),y0=Math.min(...all.map(c=>c.y-c.r)),y1=Math.max(...all.map(c=>c.y+c.r));
- const k=Math.min(W/(x1-x0),H/(y1-y0)),dx=(W-(x1-x0)*k)/2,dy=(H-(y1-y0)*k)/2;return all.map(c=>({x:(c.x-x0)*k+dx,y:(c.y-y0)*k+dy,r:c.r*k}));}
+ // the invisible circle: area-weighted centre, radius to the farthest edge
+ const A=all.reduce((a,c)=>a+c.r*c.r,0);let cx=all.reduce((a,c)=>a+c.x*c.r*c.r,0)/A,cy=all.reduce((a,c)=>a+c.y*c.r*c.r,0)/A;
+ for(let it=0;it<40;it++){let far=all[0],fd=0;all.forEach(c=>{const d=Math.hypot(c.x-cx,c.y-cy)+c.r;if(d>fd){fd=d;far=c;}});const d=Math.hypot(far.x-cx,far.y-cy)||1;cx+=(far.x-cx)/d*fd*.02;cy+=(far.y-cy)/d*fd*.02;}
+ const R=Math.max(...all.map(c=>Math.hypot(c.x-cx,c.y-cy)+c.r)),k=Math.min(W,H)/2/R;
+ return all.map(c=>({x:W/2+(c.x-cx)*k,y:H/2+(c.y-cy)*k,r:c.r*k}));}
 const PAST=[['Thu 22 Oct','Legs, Biceps and Triceps'],['Tue 20 Oct','Chest, Back, Shoulders and Triceps'],['Sun 18 Oct','Legs and Abs'],['Thu 15 Oct','Back, Biceps and Triceps'],['Tue 13 Oct','Chest and Shoulders'],['Sat 10 Oct','Legs and Cardio']];
 const DETAIL={title:'Thu 22 Oct',start:1792690920,end:1792694880,note:'Felt strong today',groups:[
  {name:'Barbell Front Squat',cat:'Legs',up:true,sets:[{w:37.5,r:6,done:true,rec:true},{w:37.5,r:6,done:true},{w:37.5,r:5,done:true}]},
  {name:'Cable Row · Single arm',cat:'Shoulders',sets:[{w:22.5,r:10,done:true},{w:22.5,r:10,done:true},{w:22.5,r:9,done:true}]},
  {name:'Leg Extension',cat:'Legs',sets:[{w:80,r:8,done:true},{w:80,r:8,done:true},{w:80,r:8,done:true}]}]};
+function bubbles(shares){const order=shares.map((s,i)=>i).sort((a,b)=>shares[b][1]-shares[a][1]);
+ return pack(shares.map(s=>s[1]),361,332).map((c,i)=>({k:shares[i][0],i:order.indexOf(i),p:shares[i][1],st:`left:${16+c.x-c.r}px;top:${336+c.y-c.r}px;width:${2*c.r}px;height:${2*c.r}px;background:${CAT[shares[i][0]]}`}));}
+function historyShares(){return (S.period||0)==1?[['Legs',40],['Back',30],['Chest',15],['Shoulders',15]]:SHARE;}
 function history(){
- const per=S.period||0,periods=['Last 12 months','Last 30 days','All time'],shares=per==1?[['Legs',40],['Back',30],['Chest',15],['Shoulders',15]]:SHARE;
- let x=16,bar='';const tot=SHARE.reduce((a,b)=>a+b[1],0);SHARE.forEach(([c,v])=>{const w=361*v/tot;bar+=`<div style="position:absolute;left:${x}px;top:204px;width:${w+.5}px;height:24px;background:${CAT[c]}"></div>`;x+=w;});
- const circ=pack(shares.map(s=>s[1]),361,332).map((c,i)=>`<div class="bub" style="left:${16+c.x-c.r}px;top:${336+c.y-c.r}px;width:${2*c.r}px;height:${2*c.r}px;background:${CAT[shares[i][0]]}"><span class="r16">${shares[i][1]}%</span></div>`).join('');
+ const per=S.period||0,periods=['Last 12 months','Last 30 days','All time'],shares=historyShares();
+ let x=16,bar='';const tot=SHARE.reduce((a,b)=>a+b[1],0);SHARE.forEach(([c,v],i)=>{const w=361*v/tot;bar+=`<div class="seg" style="--i:${i};left:${x}px;width:${w+.5}px;background:${CAT[c]}"></div>`;x+=w;});
+ const circ=bubbles(shares).map(b=>`<div class="bub" data-k="${b.k}" style="--i:${b.i};${b.st}"><span class="r16">${b.p}%</span></div>`).join('');
  let y=712,rows='';
  const months=[];if(S.log.length)months.push(['December 2026',S.log.map(l=>[l.title,l.groupsText,'wd:'+l.i])]);months.push(['October 2026',PAST.map(p=>[p[0],p[1],'wd'])]);
  months.forEach(([m,list])=>{{const n=m.startsWith('Oct')?11:list.length;rows+=t('r12',16,y,m+' · '+n+(n==1?' WORKOUT':' WORKOUTS'));}y+=36;list.forEach(([d,g,a])=>{rows+=`<button class="a" data-act="${a}" style="left:0;top:${y-8}px;width:393px;height:56px">${t('m16',16,8,d)}${t('r12',16,32,g)}${icon('arrow-right',353,4,24)}</button>`;y+=56;});y+=32;});
@@ -331,7 +347,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}</div>`;
- h+=status(dark)+`<div id="ver">v14 · 18 Dec 19:46</div>`;
+ h+=status(dark)+`<div id="ver">v15 · 18 Dec 19:51</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -362,7 +378,14 @@ function act(a){
  case 'closemenu':closeMenu();return;
  case 'go':S.scr=v==='Today'?(S.w?'workout':'today'):v==='Profile'?'profile':v==='History'?'history':v==='Settings'?'settings':v==='Import'?'import':(S.w?'workout':'today');render();if(S.menu)closeMenu();return;
  case 'wd':S.detail=v!=null?S.log[+v]:DETAIL;S.scr='wdetail';break;
- case 'period':S.period=(S.period+1)%3;{const old=[...ph.querySelectorAll('.bub')].map(b=>b.getBoundingClientRect());render();}break;
+ case 'period':{S.period=(S.period+1)%3;const box=$('#bubbles');if(!box){break;}
+  const lbl=ph.querySelector('[data-act="period"]').previousElementSibling;if(lbl)lbl.textContent=['Last 12 months','Last 30 days','All time'][S.period];
+  const next=bubbles(historyShares()),seen={};
+  next.forEach(b=>{let el=box.querySelector(`[data-k="${b.k}"]`);seen[b.k]=1;
+   if(!el){el=document.createElement('div');el.className='bub settled';el.dataset.k=b.k;el.innerHTML=`<span class="r16"></span>`;el.setAttribute('style',b.st+';transform:scale(0)');box.appendChild(el);el.getBoundingClientRect();}
+   el.classList.add('settled');el.setAttribute('style',b.st);el.querySelector('span').textContent=b.p+'%';});
+  box.querySelectorAll('.bub').forEach(el=>{if(!seen[el.dataset.k]){el.classList.add('settled');el.style.transform='scale(0)';el.style.opacity=0;setTimeout(()=>el.remove(),500);}});
+  return;}
  case 'export':S.exported=true;break;
  case 'appear':{const a=['System','Day','Night'];S.appear=a[(a.indexOf(S.appear)+1)%3];try{localStorage.setItem('appear',S.appear)}catch(e){}break;}
  case 'impfile':S.imp.file=true;break;
