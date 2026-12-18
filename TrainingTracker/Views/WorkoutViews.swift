@@ -306,6 +306,8 @@ struct ExerciseLogView: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    /// The set row swiped open to show its Delete button.
+    @State private var swipedSet: PersistentIdentifier?
     @Environment(RestTimer.self) private var restTimer
 
     @State private var weight: Double = 0
@@ -408,7 +410,16 @@ struct ExerciseLogView: View {
                         }
                         .background(editing?.persistentModelID == set.persistentModelID ? Theme.sage.opacity(0.6) : .clear)
                         .contentShape(Rectangle())
-                        .onTapGesture { edit(set) }
+                        .onTapGesture {
+                            if swipedSet != nil {
+                                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { swipedSet = nil }
+                            } else {
+                                edit(set)
+                            }
+                        }
+                        .swipeToDelete(id: set.persistentModelID, open: $swipedSet) {
+                            withAnimation(.snappy(duration: 0.3)) { delete(set) }
+                        }
                         .contextMenu {
                             Button("Delete set", systemImage: "trash", role: .destructive) { delete(set) }
                         }
@@ -539,6 +550,14 @@ struct ExerciseLogView: View {
         try? context.save()
     }
 
+    /// Importing replaces the sets still planned, so a second import doesn't pile up sets.
+    /// Logged sets stay.
+    private func removePlannedSets() {
+        for set in workout.group(exercise, variant).sets where !set.isDone {
+            context.delete(set)
+        }
+    }
+
     /// "Aim sets" and "Last sets", whichever there is.
     private func importOptions(aim: Suggestion?, previous: [SetEntry]) -> [ChoiceCard.Option] {
         var options: [ChoiceCard.Option] = []
@@ -559,6 +578,7 @@ struct ExerciseLogView: View {
 
     /// Adds last session's working sets, weight and reps as they were, as planned sets.
     private func addLastSets(_ previous: [SetEntry]) {
+        removePlannedSets()
         for set in previous {
             context.insert(SetEntry(workout: workout, exercise: exercise, variant: variant, order: workout.nextOrder,
                                     weightKg: set.weightKg, reps: set.reps, seconds: set.seconds,
@@ -573,6 +593,7 @@ struct ExerciseLogView: View {
     private func addAimSets(_ aim: Suggestion) {
         let count = max(1, exercise.previousSets(variant: variant, before: workout).filter { !$0.isWarmup }.count)
         let aimWeight = aim.weightKg > 0 ? aim.weightKg : weight
+        removePlannedSets()
         for _ in 0..<count {
             context.insert(SetEntry(workout: workout, exercise: exercise, variant: variant, order: workout.nextOrder,
                                     weightKg: aimWeight, reps: aim.reps))
@@ -779,6 +800,59 @@ extension View {
 }
 
 /// The page under a floating card, faded to 30 % (Base A at 70 % on top). Tap to close.
+/// Swipe a row left to reveal a Delete button; swipe back or tap elsewhere to close.
+/// Only one row is open at a time (`open` holds its id).
+private struct SwipeToDelete<ID: Hashable>: ViewModifier {
+    let id: ID
+    @Binding var open: ID?
+    let onDelete: () -> Void
+    @State private var drag: CGFloat = 0
+
+    private let buttonWidth: CGFloat = 88
+
+    func body(content: Content) -> some View {
+        let isOpen = open == id
+        let offset = min(0, max(-buttonWidth * 1.4, (isOpen ? -buttonWidth : 0) + drag))
+        ZStack(alignment: .trailing) {
+            Button(action: onDelete) {
+                IconView(.delete, size: 24)
+                    .foregroundStyle(Theme.paper)
+                    .frame(width: buttonWidth - 16, height: 40)
+                    .background(Theme.accent, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Delete set")
+            .padding(.trailing, 16)
+            .opacity(Double(min(1, -offset / buttonWidth)))
+            .scaleEffect(0.85 + 0.15 * min(1, -offset / buttonWidth))
+
+            content
+                .offset(x: offset)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 16)
+                        .onChanged { value in
+                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                            drag = value.translation.width
+                        }
+                        .onEnded { value in
+                            let end = (isOpen ? -buttonWidth : 0) + value.predictedEndTranslation.width
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                                open = end < -buttonWidth / 2 ? id : (isOpen ? nil : open)
+                                drag = 0
+                            }
+                        }
+                )
+        }
+        .onChange(of: open) { _, _ in drag = 0 }
+    }
+}
+
+extension View {
+    func swipeToDelete<ID: Hashable>(id: ID, open: Binding<ID?>, onDelete: @escaping () -> Void) -> some View {
+        modifier(SwipeToDelete(id: id, open: open, onDelete: onDelete))
+    }
+}
+
 struct OverlayDim: View {
     var onTap: () -> Void
 

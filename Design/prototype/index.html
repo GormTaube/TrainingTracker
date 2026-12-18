@@ -16,6 +16,7 @@ body{margin:0;background:#1d1e1d;display:flex;flex-direction:column;align-items:
 .phone{position:absolute;left:0;top:0;width:393px;height:852px;background:var(--bg);color:var(--ink);overflow:hidden;border-radius:48px;box-shadow:0 0 0 10px #000;transform-origin:0 0}
 @media(max-width:430px){body{justify-content:flex-start}.note{display:none}.phone{border-radius:0;box-shadow:none}}
 .a{position:absolute;white-space:nowrap}
+.sw{touch-action:pan-y}
 .m16,.m32,.m64,.m96{font-family:var(--mono);font-weight:500}
 .m16{font-size:16px;line-height:16px;letter-spacing:-.32px}
 .m32{font-size:32px;line-height:32px;letter-spacing:-.64px}
@@ -157,7 +158,7 @@ function workout(){
 function pillHTML(){return `<button class="a m32" data-act="timer" aria-label="Rest timer" style="left:201px;top:56px;width:176px;height:56px;border-radius:28px;background:var(--ink);color:var(--bg);${S.timerOpen?'visibility:hidden':''}"><span id="pillclock">${clockText()}</span></button>`;}
 function logger(){
  const g=S.w.groups[S.cur];
- const sets=g.sets.map((s,i)=>setLine(s,i,8+56*i,LCOLS,ibtn('comment-add',353,8+56*i,24,'note:'+i,'Note'))).join('');
+ const sets=g.sets.map((s,i)=>{const T=8+56*i;return `<button class="a delbtn" data-act="delset:${i}" aria-label="Delete set" style="left:305px;top:${T-4}px;width:72px;height:40px;border-radius:20px;background:var(--acc);color:var(--bg);opacity:0">${icon('delete',24,8,24)}</button><div class="sw" data-i="${i}" style="position:absolute;left:0;top:${T}px;width:393px;height:32px;background:var(--bg)"><div style="position:absolute;left:0;top:${-T}px;width:393px">${setLine(s,i,T,LCOLS,ibtn('comment-add',353,T,24,'note:'+i,'Note'))}</div></div>`;}).join('');
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back','Back')}${pillHTML()}${line(120,1)}
  ${dot(g.cat,18,146)}${t('m16',42,144,g.name.toUpperCase())}${LAST[g.name]?ibtn('target',337,132,40,'aim','Aim'):''}
  ${t('r16',17,212,'Weight')}${ibtn('minus',17,240,56,'w-','Less weight')}${tr('m64',285,236,fmt1(S.weight))}${ibtn('plus',321,240,56,'w+','More weight')}
@@ -247,7 +248,7 @@ function newGroup(c,name,v){
  if(gi<0){S.w.groups.push({name:full,cat:c,sets:[],up:false});gi=S.w.groups.length-1;}
  S.cur=gi;const l=LAST[full];if(l){S.weight=l[0][0];S.reps=l[0][1];}else{S.weight=20;S.reps=8;}
  S.scr='logger';S.ov=null;S.open=null;}
-function plan(list){const g=S.w.groups[S.cur];list.forEach(([w,r])=>g.sets.push({w,r,done:false}));const f=g.sets.find(s=>!s.done);if(f){S.weight=f.w;S.reps=f.r;}S.ov=null;}
+function plan(list){const g=S.w.groups[S.cur];g.sets=g.sets.filter(s=>s.done);list.forEach(([w,r])=>g.sets.push({w,r,done:false}));const f=g.sets.find(s=>!s.done);if(f){S.weight=f.w;S.reps=f.r;}S.ov=null;}
 function openLayer(flag){S[flag]=true;S.layerState='';render();
  const el=$('.layer');el.getBoundingClientRect();requestAnimationFrame(()=>{S.layerState='open';el.classList.add('open');});}
 function closeLayer(flag,then){const el=$('.layer');S.layerState='open closing';if(el)el.classList.add('closing');
@@ -276,6 +277,7 @@ function act(a){
  case 'aim':openLayer('aimOpen');return;
  case 'closeaim':closeLayer('aimOpen');return;
  case 'import':S.ov='import';break;
+ case 'delset':{const g=S.w.groups[S.cur],row=ph.querySelector(`.sw[data-i="${v}"]`),b=row&&row.previousElementSibling;if(row){row.style.transition='opacity .2s,transform .3s cubic-bezier(.2,.9,.3,1)';row.style.transform='translateX(-393px)';row.style.opacity=0;if(b){b.style.transition='opacity .2s';b.style.opacity=0;}}setTimeout(()=>{g.sets.splice(+v,1);render();},260);return;}
  case 'aimsets':{const l=LAST[S.w.groups[S.cur].name];if(S.aimOpen){closeLayer('aimOpen',()=>plan(l.map(()=>[l[0][0]+2.5,l[0][1]])));return;}plan(l.map(()=>[l[0][0]+2.5,l[0][1]]));break;}
  case 'lastsets':plan(LAST[S.w.groups[S.cur].name]);break;
  case 'logset':{const g=S.w.groups[S.cur];let s=g.sets.find(s=>!s.done);if(!s){s={};g.sets.push(s);}Object.assign(s,{w:S.weight,r:S.reps,done:true});
@@ -293,7 +295,15 @@ function act(a){
  default:return;}
  render();
 }
-ph.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act);});
+// swipe a logged/planned set left to reveal Delete
+let SW=null,swOpen=null;const SPR='transform .38s cubic-bezier(.2,.9,.3,1)';
+function swSet(el,x,anim){el.style.transition=anim?SPR:'none';el.style.transform=`translateX(${x}px)`;const b=el.previousElementSibling;if(b){const k=Math.min(1,-x/88);b.style.transition=anim?'opacity .3s,transform .38s cubic-bezier(.2,.9,.3,1)':'none';b.style.opacity=k;b.style.transform=`scale(${.85+.15*k})`;}}
+function swClose(){if(swOpen&&swOpen.isConnected)swSet(swOpen,0,true);swOpen=null;}
+ph.addEventListener('pointerdown',e=>{const el=e.target.closest('.sw');if(!el)return;const sc=ph.getBoundingClientRect().width/393;SW={el,x0:e.clientX,y0:e.clientY,sc,base:el===swOpen?-88:0,dx:0,h:null,t:performance.now()};});
+ph.addEventListener('pointermove',e=>{if(!SW)return;const dx=(e.clientX-SW.x0)/SW.sc,dy=(e.clientY-SW.y0)/SW.sc;if(SW.h===null&&Math.hypot(dx,dy)>8)SW.h=Math.abs(dx)>Math.abs(dy);if(!SW.h)return;e.preventDefault();SW.dx=dx;let x=SW.base+dx;if(x>0)x=0;if(x<-88)x=-88-(-88-x)*.3;swSet(SW.el,x,false);});
+ph.addEventListener('pointerup',e=>{if(!SW)return;const s=SW;SW=null;if(!s.h)return;const v=s.dx/Math.max(1,performance.now()-s.t);const end=s.base+s.dx+v*120;if(swOpen&&swOpen!==s.el)swClose();if(end<-44){swSet(s.el,-88,true);swOpen=s.el;}else{swSet(s.el,0,true);if(swOpen===s.el)swOpen=null;}s.el.dataset.swiped=performance.now();});
+ph.addEventListener('click',e=>{const sw=e.target.closest('.sw');if(sw&&performance.now()-(+sw.dataset.swiped||0)<300){e.stopPropagation();return;}
+ const b=e.target.closest('[data-act]');if(swOpen&&!(b&&b.dataset.act.startsWith('delset'))){swClose();if(sw||!b)return;}swOpen=null;if(b)act(b.dataset.act);},true);
 setInterval(()=>{const c=$('#clock'),p=$('#pillclock');if(c)c.textContent=clockText();if(p)p.textContent=clockText();
  if(S.scr==='workout'&&!S.timerOpen&&!S.menu&&!S.ov){const st=ph.querySelector('.scroll');const sc=st?st.scrollTop:0;render();const s2=ph.querySelector('.scroll');if(s2)s2.scrollTop=sc;}},1000);
 function boot(){render();setTimeout(()=>{const s=$('#splash');if(s)s.style.opacity=0;setTimeout(()=>{S.scr='today';render();},400);},1200);}
