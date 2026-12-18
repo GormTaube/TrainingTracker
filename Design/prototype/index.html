@@ -145,12 +145,17 @@ html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 #bubbles .bub{transition-property:left,top,width,height,transform,opacity;}
 #bubbles.focus .bub:not(.sel){opacity:.15}
 #bubbles.focus .bub.sel{transform:scale(1.06)}
+/* tap feedback: a liquid wobble, squash wide then stretch tall, settling at 106 % */
+#bubbles .bub.sel.wob{animation:wobble .7s linear both}
+@keyframes wobble{0%{transform:scale(1,1)}14%{transform:scale(1.14,.9)}30%{transform:scale(.96,1.12)}46%{transform:scale(1.1,1.0)}62%{transform:scale(1.03,1.09)}80%{transform:scale(1.07,1.05)}100%{transform:scale(1.06,1.06)}}
 #bubbles .bub span{transition:opacity .2s ease}
 #bubbles.focus .bub.sel span{opacity:0}
 #bubbles .bub{transition:left .8s var(--spring),top .8s var(--spring),width .8s var(--spring),height .8s var(--spring),transform .45s var(--spring),opacity .3s ease}
 #blabel{position:absolute;z-index:3;pointer-events:none;opacity:0;transform:translateX(-6px);filter:blur(3px);transition:opacity .25s ease-out,transform .45s var(--spring),filter .25s ease-out}
 #blabel div{white-space:nowrap}
 #blabel.on{opacity:1;transform:none;filter:none}
+#blabel>div{opacity:0;transform:translateY(6px);filter:blur(3px);transition:opacity .28s ease-out,transform .45s var(--spring),filter .28s ease-out;transition-delay:calc(60ms + var(--i)*40ms)}
+#blabel.on>div{opacity:1;transform:none;filter:none}
 @media(prefers-reduced-motion:reduce){.seg,.bub,.bub span{animation:none!important}}
 @media(prefers-reduced-motion:reduce){.layer *,.layer{transition:none!important}}
 #splash{position:absolute;inset:0;background:var(--bg);z-index:60;transition:opacity .4s}
@@ -160,7 +165,7 @@ html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v19 · 18 Dec 21:36).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v20 · 18 Dec 21:43).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -367,7 +372,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}</div>`;
- h+=status(dark)+`<div id="ver">v19 · 18 Dec 21:36</div>`;
+ h+=status(dark)+`<div id="ver">v20 · 18 Dec 21:43</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -459,15 +464,21 @@ ph.addEventListener('pointerup',e=>{if(!SW)return;const s=SW;SW=null;if(!s.h)ret
 let BL={el:null,t:0};
 function blobClear(){const box=$('#bubbles');if(!box)return;box.classList.remove('focus');box.querySelectorAll('.bub.sel').forEach(b=>b.classList.remove('sel'));
  const l=$('#blabel');if(l)l.classList.remove('on');clearTimeout(BL.t);BL.el=null;}
+const fmtN=n=>Math.round(n).toLocaleString('en-US').replace(/,/g,' ');
+function blobStats(k,pct){const per=S.period||0,sets=[6746,610,9800][per]*pct/100,ex={Legs:22,Back:18,Chest:14,Shoulders:21,Biceps:17,Triceps:15,Abs:8,Cardio:8}[k]||6;
+ return {ex:Math.max(1,Math.round(ex*(per==1?.4:per==2?1:.8))),sets:fmtN(sets),reps:fmtN(sets*7.4),kg:fmtN(sets*7.4*({Legs:62,Back:38,Chest:41,Shoulders:18,Biceps:14,Triceps:22,Abs:9,Cardio:0}[k]||20))};}
 function blobSelect(el){const box=$('#bubbles');if(BL.el===el){blobClear();return;}
  box.querySelectorAll('.bub.sel').forEach(b=>b.classList.remove('sel'));el.classList.add('sel');box.classList.add('focus');BL.el=el;
  let l=$('#blabel');if(!l){l=document.createElement('div');l.id='blabel';box.appendChild(l);}
- const x=el.offsetLeft,y=el.offsetTop,w=el.offsetWidth,h=el.offsetHeight,right=x+w+12+110<=377;
- l.innerHTML=`<div class="m16">${el.dataset.k.toUpperCase()}</div><div class="r16" style="margin-top:8px">${el.textContent.trim()}</div>`;
- l.style.top=(y+h/2-20)+'px';l.style.textAlign=right?'left':'right';
+ const x=el.offsetLeft,y=el.offsetTop,w=el.offsetWidth,h=el.offsetHeight,right=x+w+12+116<=377;
+ const st=blobStats(el.dataset.k,parseInt(el.textContent));
+ const line=(i,cls,mt,txt)=>`<div class="${cls}" style="--i:${i};margin-top:${mt}px">${txt}</div>`;
+ l.innerHTML=line(0,'m16',0,el.dataset.k.toUpperCase())+line(1,'r16',8,el.textContent.trim())+line(2,'r12',14,st.ex+' exercises')+line(3,'r12',6,st.sets+' sets')+line(4,'r12',6,st.reps+' reps')+line(5,'r12',6,st.kg+' kg');
+ l.style.top=Math.max(336-8,Math.min(336+332-110,y+h/2-56))+'px';l.style.textAlign=right?'left':'right';
  if(right){l.style.left=(x+w+12)+'px';l.style.right='auto';}else{l.style.left='auto';l.style.right=(393-x+12)+'px';}
+ el.classList.remove('wob');el.getBoundingClientRect();el.classList.add('wob');
  l.classList.remove('on');l.getBoundingClientRect();l.classList.add('on');
- clearTimeout(BL.t);BL.t=setTimeout(blobClear,3000);}
+ clearTimeout(BL.t);BL.t=setTimeout(blobClear,4500);}
 ph.addEventListener('click',e=>{const bub=e.target.closest('#bubbles .bub');if(bub){blobSelect(bub);return;}if(BL.el){blobClear();if(!e.target.closest('[data-act]'))return;}
  const sw=e.target.closest('.sw');if(sw&&performance.now()-(+sw.dataset.swiped||0)<300){e.stopPropagation();return;}
  const b=e.target.closest('[data-act]');if(swOpen&&!(b&&b.dataset.act.startsWith('delset'))){swClose();if(sw||!b)return;}swOpen=null;if(b)act(b.dataset.act);},true);

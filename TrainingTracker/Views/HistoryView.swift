@@ -153,15 +153,23 @@ struct HistoryView: View {
 
     /// Share of done sets per muscle group, in the library's group order.
     static func shares(of sets: [SetEntry]) -> [GroupShare] {
-        var counts: [String: (count: Int, order: Int)] = [:]
+        struct Tally { var count = 0, reps = 0, volume = 0.0, order = 99, exercises = Set<String>() }
+        var tallies: [String: Tally] = [:]
         for set in sets {
             let category = set.exercise?.category
             let name = category?.name ?? "Other"
-            counts[name, default: (0, category?.sortOrder ?? 99)].count += 1
+            var tally = tallies[name, default: Tally(order: category?.sortOrder ?? 99)]
+            tally.count += 1
+            tally.reps += set.reps
+            tally.volume += set.weightKg * Double(set.reps) * ((set.variant?.isPerSide ?? false) ? 2 : 1)
+            if let exercise = set.exercise?.name { tally.exercises.insert(exercise) }
+            tallies[name] = tally
         }
         let total = Double(max(1, sets.count))
-        return counts
-            .map { GroupShare(name: $0.key, share: Double($0.value.count) / total, order: $0.value.order) }
+        return tallies
+            .map { GroupShare(name: $0.key, share: Double($0.value.count) / total, order: $0.value.order,
+                              exercises: $0.value.exercises.count, sets: $0.value.count,
+                              reps: $0.value.reps, volume: $0.value.volume) }
             .sorted { $0.order < $1.order }
     }
 }
@@ -170,6 +178,10 @@ struct GroupShare: Identifiable, Equatable {
     let name: String
     let share: Double
     let order: Int
+    var exercises = 0
+    var sets = 0
+    var reps = 0
+    var volume = 0.0
     var id: String { name }
 }
 
@@ -210,7 +222,7 @@ struct BubbleChart: View {
     /// On a span change every blob squeezes to 78 %, glides to its new place and size, and regrows.
     @State private var squeezed = false
     /// Tapped blob: the others fade and its name and share show beside it, for 3 s or until
-    /// a tap elsewhere.
+    /// a tap elsewhere (4.5 s).
     @State private var selected: String?
     @State private var selectionToken = 0
 
@@ -243,6 +255,26 @@ struct BubbleChart: View {
                             .scaleEffect(selected == share.name ? 1.06 : 1)
                             .opacity(selected == nil || selected == share.name ? 1 : 0.15)
                             .animation(.spring(response: 0.45, dampingFraction: 0.8), value: selected)
+                            // Tap feedback: a liquid wobble, squash wide then stretch tall, then settle.
+                            .keyframeAnimator(initialValue: CGSize(width: 1, height: 1),
+                                              trigger: selected == share.name ? selectionToken : -1) { view, scale in
+                                view.scaleEffect(x: scale.width, y: scale.height)
+                            } keyframes: { _ in
+                                KeyframeTrack(\.width) {
+                                    CubicKeyframe(1.08, duration: 0.1)
+                                    CubicKeyframe(0.91, duration: 0.11)
+                                    CubicKeyframe(1.04, duration: 0.11)
+                                    CubicKeyframe(0.98, duration: 0.12)
+                                    CubicKeyframe(1, duration: 0.16)
+                                }
+                                KeyframeTrack(\.height) {
+                                    CubicKeyframe(0.85, duration: 0.1)
+                                    CubicKeyframe(1.06, duration: 0.11)
+                                    CubicKeyframe(0.95, duration: 0.11)
+                                    CubicKeyframe(1.03, duration: 0.12)
+                                    CubicKeyframe(1, duration: 0.16)
+                                }
+                            }
                             .contentShape(Circle())
                             .onTapGesture { select(selected == share.name ? nil : share.name) }
                             .scaleEffect(shown ? (squeezed ? 0.78 : 1) : 0.001)
@@ -258,14 +290,28 @@ struct BubbleChart: View {
                 }
                 if let name = selected, let index = shares.firstIndex(where: { $0.name == name }), index < circles.count {
                     let c = circles[index]
-                    let onRight = c.x + c.r + 12 + 110 <= proxy.size.width
-                    VStack(alignment: onRight ? .leading : .trailing, spacing: 8) {
-                        Text(name.uppercased()).type(.mono(16))
-                        Text("\(Int((shares[index].share * 100).rounded()))%").type(.rounded(16))
+                    let share = shares[index]
+                    let onRight = c.x + c.r + 12 + 116 <= proxy.size.width
+                    // Name and share, then what's behind it: exercises, sets, reps, kg.
+                    let lines: [(String, FigmaType, CGFloat)] = [
+                        (name.uppercased(), .mono(16), 0),
+                        ("\(Int((share.share * 100).rounded()))%", .rounded(16), 8),
+                        ("\(share.exercises) exercises", .rounded(12), 14),
+                        ("\(share.sets.formatted()) sets", .rounded(12), 6),
+                        ("\(share.reps.formatted()) reps", .rounded(12), 6),
+                        ("\(share.volume.formatted(.number.precision(.fractionLength(0)))) kg", .rounded(12), 6),
+                    ]
+                    VStack(alignment: onRight ? .leading : .trailing, spacing: 0) {
+                        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                            Text(line.0).type(line.1)
+                                .padding(.top, line.2)
+                        }
                     }
                     .fixedSize()
-                    .frame(width: 160, alignment: onRight ? .leading : .trailing)
-                    .position(x: onRight ? c.x + c.r + 12 + 80 : c.x - c.r - 12 - 80, y: c.y)
+                    .frame(width: 200, alignment: onRight ? .leading : .trailing)
+                    .position(x: onRight ? c.x + c.r + 12 + 100 : c.x - c.r - 12 - 100,
+                              y: min(max(c.y, 56), proxy.size.height - 56))
+
                     .allowsHitTesting(false)
                     .transition(.opacity.combined(with: .offset(x: onRight ? -6 : 6)))
                     .id(name)
@@ -291,7 +337,7 @@ struct BubbleChart: View {
         selectionToken += 1
         guard name != nil else { return }
         let token = selectionToken
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) {
             if token == selectionToken { selected = nil }
         }
     }
