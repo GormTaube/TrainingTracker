@@ -144,7 +144,8 @@ struct WorkoutGroupBlock: View {
                 }
             }
             VStack(alignment: .leading, spacing: 24) {
-                ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
+                // Planned sets (aim or last time) stay in the logger until they're logged.
+                ForEach(Array(group.sets.filter(\.isDone).enumerated()), id: \.element.persistentModelID) { index, set in
                     SetLine(number: index + 1, set: set, columns: .workout,
                             isRecord: set.persistentModelID == record?.persistentModelID)
                 }
@@ -663,6 +664,8 @@ struct AimOverlay: View {
     var onAddSets: () -> Void
 
     @State private var expanded = false
+    /// Width runs on its own spring, a beat behind the height (see CardMotion.drip).
+    @State private var wide = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -670,7 +673,8 @@ struct AimOverlay: View {
         }
         .figmaOverlay("aim")
         .onAppear {
-            withAnimation(CardMotion.open) { expanded = true }
+            withAnimation(CardMotion.drip) { expanded = true }
+            withAnimation(CardMotion.widen) { wide = true }
         }
     }
 
@@ -727,7 +731,7 @@ struct AimOverlay: View {
             }
             .frame(width: cardWidth, height: 390, alignment: .topLeading)
             // The plate: the icon's 40 pt circle → the card, anchored at its top-right corner.
-            .frame(width: expanded ? cardWidth : 40,
+            .frame(width: wide ? cardWidth : 40,
                    height: expanded ? 390 : 40,
                    alignment: .topTrailing)
             .foregroundStyle(Theme.ink)
@@ -743,7 +747,8 @@ struct AimOverlay: View {
     }
 
     private func close(then next: @escaping () -> Void = {}) {
-        withAnimation(CardMotion.close) {
+        withAnimation(CardMotion.pinch) { wide = false }
+        withAnimation(CardMotion.retract) {
             expanded = false
         } completion: {
             isPresented = false
@@ -774,6 +779,18 @@ enum CardMotion {
     static let open = Animation.spring(response: 0.5, dampingFraction: 0.8)
     /// Closing: ease-in-out, 0.36 s, after the content has faded (0.05 s).
     static let close = Animation.timingCurve(0.45, 0, 0.25, 1, duration: 0.36).delay(0.05)
+
+    // Liquid version (after iOS's glass sheets): the pill or icon drips down first on a bouncier
+    // spring and widens a beat later; on close the width pinches in first and the height follows,
+    // so it pulls back into its source like a drop.
+    /// Height, corner radius and clock: bouncier.
+    static let drip = Animation.spring(response: 0.42, dampingFraction: 0.62)
+    /// Width: calmer, 50 ms behind.
+    static let widen = Animation.spring(response: 0.5, dampingFraction: 0.8).delay(0.05)
+    /// Closing width: quick pinch.
+    static let pinch = Animation.timingCurve(0.5, 0, 0.3, 1, duration: 0.26).delay(0.04)
+    /// Closing height: follows, with a hint of overshoot as it lands.
+    static let retract = Animation.timingCurve(0.45, 0, 0.2, 1.15, duration: 0.36).delay(0.08)
 }
 
 extension View {
@@ -921,6 +938,8 @@ struct TimerOverlay: View {
     @Environment(RestTimer.self) private var timer
     @AppStorage("defaultRestSeconds") private var defaultRest = 120
     @State private var expanded = false
+    /// Width runs on its own spring, a beat behind the height (see CardMotion.drip).
+    @State private var wide = false
 
     private static let pill = CGSize(width: 176, height: 56)
     private static let cardHeight: CGFloat = 560
@@ -940,7 +959,7 @@ struct TimerOverlay: View {
                     controls
                         .frame(width: cardWidth, height: Self.cardHeight, alignment: .topLeading)
                 }
-                .frame(width: expanded ? cardWidth : Self.pill.width,
+                .frame(width: wide ? cardWidth : Self.pill.width,
                        height: expanded ? Self.cardHeight : Self.pill.height,
                        alignment: .topTrailing)
                 .background(Theme.charcoal)
@@ -976,7 +995,8 @@ struct TimerOverlay: View {
         }
         .figmaOverlay("timer")
         .onAppear {
-            withAnimation(CardMotion.open) { expanded = true }
+            withAnimation(CardMotion.drip) { expanded = true }
+            withAnimation(CardMotion.widen) { wide = true }
         }
     }
 
@@ -986,7 +1006,8 @@ struct TimerOverlay: View {
 
     /// Runs the motion backwards, then removes the overlay so the real pill shows again.
     private func close(then next: @escaping () -> Void) {
-        withAnimation(CardMotion.close) {
+        withAnimation(CardMotion.pinch) { wide = false }
+        withAnimation(CardMotion.retract) {
             expanded = false
         } completion: {
             isPresented = false

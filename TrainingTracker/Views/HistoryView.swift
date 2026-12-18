@@ -236,6 +236,9 @@ struct BubbleChart: View {
                                     .foregroundStyle(Theme.ink)
                                     .opacity(shown ? 1 : 0)
                                     .animation(.easeOut(duration: 0.3).delay(0.52 + 0.06 * order), value: shown)
+                                    // The share moves out beside the blob while it's focused.
+                                    .opacity(selected == share.name ? 0 : 1)
+                                    .animation(.easeOut(duration: 0.2), value: selected)
                             }
                             .scaleEffect(selected == share.name ? 1.06 : 1)
                             .opacity(selected == nil || selected == share.name ? 1 : 0.15)

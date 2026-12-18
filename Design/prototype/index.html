@@ -46,7 +46,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .fade{transition:opacity .35s}
 /* timer plate */
 /* card motion: one spring for the plate, content builds in with a short stagger, faster close */
-:root{--spring:cubic-bezier(.22,.95,.3,1);--close:cubic-bezier(.45,0,.25,1);--lift:inset 0 0 0 1px var(--bg),0 3px 3px -1px rgba(0,0,0,.32),0 20px 30px -6px rgba(0,0,0,.2),0 40px 80px rgba(0,0,0,.04);--flat:inset 0 0 0 1px rgba(230,229,227,0),0 3px 3px -1px rgba(0,0,0,0),0 20px 30px -6px rgba(0,0,0,0),0 40px 80px rgba(0,0,0,0)}
+:root{--goo:cubic-bezier(.3,1.4,.5,1);--spring:cubic-bezier(.22,.95,.3,1);--close:cubic-bezier(.45,0,.25,1);--lift:inset 0 0 0 1px var(--bg),0 3px 3px -1px rgba(0,0,0,.32),0 20px 30px -6px rgba(0,0,0,.2),0 40px 80px rgba(0,0,0,.04);--flat:inset 0 0 0 1px rgba(230,229,227,0),0 3px 3px -1px rgba(0,0,0,0),0 20px 30px -6px rgba(0,0,0,0),0 40px 80px rgba(0,0,0,0)}
 .layer{position:absolute;inset:0;z-index:30}
 .layer .dimL{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent);opacity:0;transition:opacity .38s ease-out}
 .layer .plate{position:absolute;right:16px;overflow:hidden;box-shadow:var(--lift);
@@ -64,11 +64,12 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* timer */
 #tl .plate{top:56px;width:176px;height:56px;border-radius:28px;background:var(--ink);color:var(--bg);box-shadow:var(--flat)}
 #tl.open .plate{width:361px;height:560px;border-radius:40px;box-shadow:var(--lift)}
-#tl .plate{transition:width .6s var(--spring),height .6s var(--spring),border-radius .6s var(--spring),box-shadow .5s ease-out}
-#tl.closing .plate{transition:width .36s var(--close) .05s,height .36s var(--close) .05s,border-radius .36s var(--close) .05s,box-shadow .25s ease-in}
+/* liquid: the pill drips down first (height on a bouncier spring), then widens; content sharpens as it settles */
+#tl .plate{transition:height .7s var(--goo),width .62s var(--spring) .05s,border-radius .7s var(--goo),box-shadow .5s ease-out}
+#tl.closing .plate{transition:width .26s cubic-bezier(.5,0,.3,1) .04s,height .36s cubic-bezier(.45,0,.2,1.15) .08s,border-radius .3s var(--close) .06s,box-shadow .25s ease-in}
 #tl .ctl{position:absolute;right:0;top:0;width:361px;height:560px}
 #clock{position:absolute;z-index:31;left:0;top:0;width:240px;height:96px;margin:-48px 0 0 -120px;text-align:center;color:var(--bg);pointer-events:none;
- transform:translate(289px,84px) scale(.3333);transition:transform .6s var(--spring)}
+ transform:translate(289px,84px) scale(.3333);transition:transform .66s var(--goo)}
 #tl.open #clock{transform:translate(196.5px,208px) scale(1)}
 #tl.closing #clock{transition:transform .36s var(--close) .05s}
 #tend{background:var(--acc);z-index:31}
@@ -76,8 +77,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #al .dimL{top:121px}
 #al .plate{top:132px;width:40px;height:40px;border-radius:20px;background:var(--sage);color:var(--ink);opacity:0;box-shadow:var(--flat)}
 #al.open .plate{top:128px;width:361px;height:390px;border-radius:40px;opacity:1;box-shadow:var(--lift)}
-#al .plate{transition:width .6s var(--spring),height .6s var(--spring),top .6s var(--spring),border-radius .6s var(--spring),opacity .14s linear,box-shadow .5s ease-out}
-#al.closing .plate{transition:width .36s var(--close) .05s,height .36s var(--close) .05s,top .36s var(--close) .05s,border-radius .36s var(--close) .05s,opacity .14s linear .3s,box-shadow .25s ease-in}
+#al .plate{transition:height .7s var(--goo),width .62s var(--spring) .05s,top .6s var(--spring),border-radius .7s var(--goo),opacity .14s linear,box-shadow .5s ease-out}
+#al.closing .plate{transition:width .26s cubic-bezier(.5,0,.3,1) .04s,height .36s cubic-bezier(.45,0,.2,1.15) .08s,top .36s var(--close) .05s,border-radius .3s var(--close) .06s,opacity .14s linear .3s,box-shadow .25s ease-in}
 #al .inner{position:absolute;right:0;top:0;width:361px;height:390px}
 #al .ghost{position:absolute;left:337px;top:132px;width:40px;height:40px;transition:opacity .14s linear;color:var(--ink)}
 #al.open .ghost{opacity:0}
@@ -144,6 +145,8 @@ html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 #bubbles .bub{transition-property:left,top,width,height,transform,opacity;}
 #bubbles.focus .bub:not(.sel){opacity:.15}
 #bubbles.focus .bub.sel{transform:scale(1.06)}
+#bubbles .bub span{transition:opacity .2s ease}
+#bubbles.focus .bub.sel span{opacity:0}
 #bubbles .bub{transition:left .8s var(--spring),top .8s var(--spring),width .8s var(--spring),height .8s var(--spring),transform .45s var(--spring),opacity .3s ease}
 #blabel{position:absolute;z-index:3;pointer-events:none;opacity:0;transform:translateX(-6px);filter:blur(3px);transition:opacity .25s ease-out,transform .45s var(--spring),filter .25s ease-out}
 #blabel div{white-space:nowrap}
@@ -157,7 +160,7 @@ html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v18 · 18 Dec 21:27).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v19 · 18 Dec 21:36).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -220,8 +223,9 @@ function workout(){
  let y=184,body='';
  S.w.groups.forEach((g,gi)=>{
   const D=y;let h=`${dot(g.cat,18,18)}${t('m16',42,16,g.name.toUpperCase())}${g.sets.some(s=>s.done)?icon(g.up?'arrow-up-right':'arrow-right',353,12,24):''}`;
-  g.sets.forEach((s,i)=>h+=setLine(s,i,48+56*i,WCOLS));
-  const end=D+48+56*Math.max(0,g.sets.length-1)+(g.sets.length?32:0)+16;
+  const done=g.sets.filter(x=>x.done);
+  done.forEach((s,i)=>h+=setLine(s,i,48+56*i,WCOLS));
+  const end=D+48+56*Math.max(0,done.length-1)+(done.length?32:0)+16;
   body+=`<button class="a" data-act="log:${gi}" style="left:0;top:${D}px;width:393px;height:${end-D}px">${h}</button>${line(end)}`;y=end;});
  return `<div class="scr">${hdr('Today',pillHTML())}${t('r16',16,136,'Started '+st.toTimeString().slice(0,5))}${tr('m16',375,136,Math.floor(el/3600)+':'+String(Math.floor(el/60)%60).padStart(2,'0')+':'+String(el%60).padStart(2,'0'),'',)}${line(184)}
  ${S.w.groups.length?'':t('r16',16,209,'Tap + to add an exercise.','opacity:.6')}<div class="scroll" style="left:0;top:185px;width:393px;height:667px"><div class="rel" style="top:-185px;height:${y+140}px">${body}</div></div>
@@ -363,7 +367,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}</div>`;
- h+=status(dark)+`<div id="ver">v18 · 18 Dec 21:27</div>`;
+ h+=status(dark)+`<div id="ver">v19 · 18 Dec 21:36</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -479,6 +483,10 @@ addEventListener('resize',fit);fit();
  const z=.8,w=2*Math.PI/.5,wd=w*Math.sqrt(1-z*z),T=.6,n=48,p=[];
  for(let i=0;i<=n;i++){const t=T*i/n;let x=1-Math.exp(-z*w*t)*(Math.cos(wd*t)+z*w/wd*Math.sin(wd*t));if(i==n)x=1;p.push(x.toFixed(4));}
  document.documentElement.style.setProperty('--spring','linear('+p.join(',')+')');})();
+(function(){if(!CSS.supports('transition-timing-function','linear(0, 1)'))return;
+ const z=.62,w=2*Math.PI/.42,wd=w*Math.sqrt(1-z*z),T=.7,n=56,p=[];
+ for(let i=0;i<=n;i++){const t=T*i/n;let x=1-Math.exp(-z*w*t)*(Math.cos(wd*t)+z*w/wd*Math.sin(wd*t));if(i==n)x=1;p.push(x.toFixed(4));}
+ document.documentElement.style.setProperty('--goo','linear('+p.join(',')+')');})();
 window.__S=()=>S;window.__act=act;
 boot();
 }
