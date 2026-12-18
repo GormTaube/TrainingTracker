@@ -664,8 +664,6 @@ struct AimOverlay: View {
     var onAddSets: () -> Void
 
     @State private var expanded = false
-    /// Width runs on its own spring, a beat behind the height (see CardMotion.drip).
-    @State private var wide = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -673,8 +671,7 @@ struct AimOverlay: View {
         }
         .figmaOverlay("aim")
         .onAppear {
-            withAnimation(CardMotion.drip) { expanded = true }
-            withAnimation(CardMotion.widen) { wide = true }
+            withAnimation(CardMotion.open) { expanded = true }
         }
     }
 
@@ -731,7 +728,7 @@ struct AimOverlay: View {
             }
             .frame(width: cardWidth, height: 390, alignment: .topLeading)
             // The plate: the icon's 40 pt circle → the card, anchored at its top-right corner.
-            .frame(width: wide ? cardWidth : 40,
+            .frame(width: expanded ? cardWidth : 40,
                    height: expanded ? 390 : 40,
                    alignment: .topTrailing)
             .foregroundStyle(Theme.ink)
@@ -747,8 +744,7 @@ struct AimOverlay: View {
     }
 
     private func close(then next: @escaping () -> Void = {}) {
-        withAnimation(CardMotion.pinch) { wide = false }
-        withAnimation(CardMotion.retract) {
+        withAnimation(CardMotion.close) {
             expanded = false
         } completion: {
             isPresented = false

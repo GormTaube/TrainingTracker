@@ -252,8 +252,16 @@ struct BubbleChart: View {
                                     .opacity(selected == share.name ? 0 : 1)
                                     .animation(.easeOut(duration: 0.2), value: selected)
                             }
-                            .scaleEffect(selected == share.name ? 1.06 : 1)
-                            .opacity(selected == nil || selected == share.name ? 1 : 0.15)
+                            // The others fade behind an opaque Base A veil, so nothing shows through
+                            // the label; the picked one lifts: bigger, on top, with the overlay shadow.
+                            .overlay {
+                                Circle()
+                                    .fill(Theme.background)
+                                    .opacity(selected == nil || selected == share.name ? 0 : 0.88)
+                                    .allowsHitTesting(false)
+                            }
+                            .scaleEffect(selected == share.name ? 1.14 : 1)
+                            .cardShadow(selected == share.name)
                             .animation(.spring(response: 0.45, dampingFraction: 0.8), value: selected)
                             // Tap feedback: a liquid wobble, squash wide then stretch tall, then settle.
                             .keyframeAnimator(initialValue: CGSize(width: 1, height: 1),
@@ -286,6 +294,7 @@ struct BubbleChart: View {
                             .animation(.spring(response: 0.7, dampingFraction: 0.82).delay(0.045 * order), value: c.x)
                             .animation(.spring(response: 0.7, dampingFraction: 0.82).delay(0.045 * order), value: c.r)
                             .transition(.scale(scale: 0.001).combined(with: .opacity))
+                            .zIndex(selected == share.name ? 1 : 0)
                     }
                 }
                 if let name = selected, let index = shares.firstIndex(where: { $0.name == name }), index < circles.count {
