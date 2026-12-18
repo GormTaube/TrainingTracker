@@ -643,7 +643,12 @@ struct AimCard: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            OverlayDim(onTap: onClose)
+            // Figma: the header stays sharp; only the page under its line (y 121) fades.
+            Theme.background.opacity(0.7)
+                .padding(.top, 121 - Theme.safeTop)
+                .ignoresSafeArea(edges: .bottom)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onClose)
 
             ZStack(alignment: .topLeading) {
                 IconButton(.close, label: "Close", action: onClose)
