@@ -129,9 +129,14 @@ html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 @keyframes segIn{from{transform:scaleX(0)}}
 .bub{animation:bubIn .7s var(--spring) backwards;animation-delay:calc(260ms + var(--i)*60ms)}
 .bub span{animation:fadeIn .3s ease-out backwards;animation-delay:calc(520ms + var(--i)*60ms)}
-.bub.settled,.bub.settled span{animation:none}
+.bub.settled span{animation:none}
+.bub.settled:not(.shuf){animation:none}
 @keyframes bubIn{from{transform:scale(0)}}
 @keyframes fadeIn{from{opacity:0}}
+/* span change: each blob squeezes, glides to its new place and size, and regrows, largest first */
+.bub.settled{transition:left .8s var(--spring),top .8s var(--spring),width .8s var(--spring),height .8s var(--spring),transform .6s var(--spring)}
+.bub.shuf{animation:reshuffle .8s ease-in-out both;animation-delay:var(--d,0ms)}
+@keyframes reshuffle{0%{transform:scale(1)}30%{transform:scale(.78)}70%{transform:scale(1.05)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.seg,.bub,.bub span{animation:none!important}}
 @media(prefers-reduced-motion:reduce){.layer *,.layer{transition:none!important}}
 #splash{position:absolute;inset:0;background:var(--bg);z-index:60;transition:opacity .4s}
@@ -141,7 +146,7 @@ html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v15 · 18 Dec 19:51).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v16 · 18 Dec 19:56).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -280,7 +285,7 @@ const DETAIL={title:'Thu 22 Oct',start:1792690920,end:1792694880,note:'Felt stro
  {name:'Leg Extension',cat:'Legs',sets:[{w:80,r:8,done:true},{w:80,r:8,done:true},{w:80,r:8,done:true}]}]};
 function bubbles(shares){const order=shares.map((s,i)=>i).sort((a,b)=>shares[b][1]-shares[a][1]);
  return pack(shares.map(s=>s[1]),361,332).map((c,i)=>({k:shares[i][0],i:order.indexOf(i),p:shares[i][1],st:`left:${16+c.x-c.r}px;top:${336+c.y-c.r}px;width:${2*c.r}px;height:${2*c.r}px;background:${CAT[shares[i][0]]}`}));}
-function historyShares(){return (S.period||0)==1?[['Legs',40],['Back',30],['Chest',15],['Shoulders',15]]:SHARE;}
+function historyShares(){const p=S.period||0;return p==1?[['Legs',40],['Back',30],['Chest',15],['Shoulders',15]]:p==2?[['Legs',22],['Back',18],['Chest',20],['Shoulders',14],['Biceps',8],['Triceps',10],['Abs',5],['Cardio',3]]:SHARE;}
 function history(){
  const per=S.period||0,periods=['Last 12 months','Last 30 days','All time'],shares=historyShares();
  let x=16,bar='';const tot=SHARE.reduce((a,b)=>a+b[1],0);SHARE.forEach(([c,v],i)=>{const w=361*v/tot;bar+=`<div class="seg" style="--i:${i};left:${x}px;width:${w+.5}px;background:${CAT[c]}"></div>`;x+=w;});
@@ -347,7 +352,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}</div>`;
- h+=status(dark)+`<div id="ver">v15 · 18 Dec 19:51</div>`;
+ h+=status(dark)+`<div id="ver">v16 · 18 Dec 19:56</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -381,10 +386,12 @@ function act(a){
  case 'period':{S.period=(S.period+1)%3;const box=$('#bubbles');if(!box){break;}
   const lbl=ph.querySelector('[data-act="period"]').previousElementSibling;if(lbl)lbl.textContent=['Last 12 months','Last 30 days','All time'][S.period];
   const next=bubbles(historyShares()),seen={};
-  next.forEach(b=>{let el=box.querySelector(`[data-k="${b.k}"]`);seen[b.k]=1;
-   if(!el){el=document.createElement('div');el.className='bub settled';el.dataset.k=b.k;el.innerHTML=`<span class="r16"></span>`;el.setAttribute('style',b.st+';transform:scale(0)');box.appendChild(el);el.getBoundingClientRect();}
-   el.classList.add('settled');el.setAttribute('style',b.st);el.querySelector('span').textContent=b.p+'%';});
-  box.querySelectorAll('.bub').forEach(el=>{if(!seen[el.dataset.k]){el.classList.add('settled');el.style.transform='scale(0)';el.style.opacity=0;setTimeout(()=>el.remove(),500);}});
+  next.forEach(b=>{let el=box.querySelector(`[data-k="${b.k}"]`);seen[b.k]=1;const d=(b.i*45)+'ms';
+   if(!el){el=document.createElement('div');el.className='bub settled';el.dataset.k=b.k;el.innerHTML=`<span class="r16"></span>`;el.setAttribute('style',b.st+';transform:scale(0)');box.appendChild(el);el.getBoundingClientRect();
+    el.setAttribute('style',b.st+`;transition-delay:${120+b.i*45}ms`);}
+   else{el.classList.remove('shuf');el.getBoundingClientRect();el.setAttribute('style',b.st+`;--d:${d};transition-delay:${d}`);el.classList.add('settled','shuf');}
+   el.querySelector('span').textContent=b.p+'%';});
+  box.querySelectorAll('.bub').forEach(el=>{if(!seen[el.dataset.k]){el.classList.remove('shuf');el.style.transition='transform .28s cubic-bezier(.45,0,.75,.4)';el.style.transform='scale(0)';setTimeout(()=>el.remove(),320);}});
   return;}
  case 'export':S.exported=true;break;
  case 'appear':{const a=['System','Day','Night'];S.appear=a[(a.indexOf(S.appear)+1)%3];try{localStorage.setItem('appear',S.appear)}catch(e){}break;}

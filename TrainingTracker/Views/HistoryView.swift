@@ -202,6 +202,8 @@ struct GroupBar: View {
 struct BubbleChart: View {
     let shares: [GroupShare]
     @State private var shown = false
+    /// On a span change every blob squeezes to 78 %, glides to its new place and size, and regrows.
+    @State private var squeezed = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -222,15 +224,24 @@ struct BubbleChart: View {
                                     .opacity(shown ? 1 : 0)
                                     .animation(.easeOut(duration: 0.3).delay(0.52 + 0.06 * order), value: shown)
                             }
-                            .scaleEffect(shown ? 1 : 0.001)
+                            .scaleEffect(shown ? (squeezed ? 0.78 : 1) : 0.001)
                             .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(0.26 + 0.06 * order), value: shown)
+                            .animation(squeezed ? .easeIn(duration: 0.22).delay(0.045 * order)
+                                                : .spring(response: 0.5, dampingFraction: 0.7).delay(0.045 * order),
+                                       value: squeezed)
                             .position(x: c.x, y: c.y)
-                            .transition(.scale.combined(with: .opacity))
+                            .animation(.spring(response: 0.7, dampingFraction: 0.82).delay(0.045 * order), value: c.x)
+                            .animation(.spring(response: 0.7, dampingFraction: 0.82).delay(0.045 * order), value: c.r)
+                            .transition(.scale(scale: 0.001).combined(with: .opacity))
                     }
                 }
             }
         }
         .onAppear { shown = true }
+        .onChange(of: shares) {
+            squeezed = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) { squeezed = false }
+        }
         .accessibilityElement()
         .accessibilityLabel(shares.map { "\($0.name) \(Int(($0.share * 100).rounded())) %" }.joined(separator: ", "))
     }
