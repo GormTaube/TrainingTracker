@@ -139,6 +139,15 @@ html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 @keyframes reshuffle{0%{transform:scale(1)}30%{transform:scale(.78)}70%{transform:scale(1.05)}100%{transform:scale(1)}}
 /* the intro plays once per run */
 .seen .seg,.seen .bub,.seen .bub span{animation:none}
+/* blob focus */
+#bubbles .bub{cursor:pointer}
+#bubbles .bub{transition-property:left,top,width,height,transform,opacity;}
+#bubbles.focus .bub:not(.sel){opacity:.15}
+#bubbles.focus .bub.sel{transform:scale(1.06)}
+#bubbles .bub{transition:left .8s var(--spring),top .8s var(--spring),width .8s var(--spring),height .8s var(--spring),transform .45s var(--spring),opacity .3s ease}
+#blabel{position:absolute;z-index:3;pointer-events:none;opacity:0;transform:translateX(-6px);filter:blur(3px);transition:opacity .25s ease-out,transform .45s var(--spring),filter .25s ease-out}
+#blabel div{white-space:nowrap}
+#blabel.on{opacity:1;transform:none;filter:none}
 @media(prefers-reduced-motion:reduce){.seg,.bub,.bub span{animation:none!important}}
 @media(prefers-reduced-motion:reduce){.layer *,.layer{transition:none!important}}
 #splash{position:absolute;inset:0;background:var(--bg);z-index:60;transition:opacity .4s}
@@ -148,7 +157,7 @@ html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v17 · 18 Dec 19:58).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v18 · 18 Dec 21:27).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -354,7 +363,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}</div>`;
- h+=status(dark)+`<div id="ver">v17 · 18 Dec 19:58</div>`;
+ h+=status(dark)+`<div id="ver">v18 · 18 Dec 21:27</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -385,7 +394,7 @@ function act(a){
  case 'closemenu':closeMenu();return;
  case 'go':S.scr=v==='Today'?(S.w?'workout':'today'):v==='Profile'?'profile':v==='History'?'history':v==='Settings'?'settings':v==='Import'?'import':(S.w?'workout':'today');render();if(S.menu)closeMenu();return;
  case 'wd':S.detail=v!=null?S.log[+v]:DETAIL;S.scr='wdetail';break;
- case 'period':{S.period=(S.period+1)%3;const box=$('#bubbles');if(!box){break;}
+ case 'period':{blobClear();S.period=(S.period+1)%3;const box=$('#bubbles');if(!box){break;}
   const lbl=ph.querySelector('[data-act="period"]').previousElementSibling;if(lbl)lbl.textContent=['Last 12 months','Last 30 days','All time'][S.period];
   const next=bubbles(historyShares()),seen={};
   next.forEach(b=>{let el=box.querySelector(`[data-k="${b.k}"]`);seen[b.k]=1;const d=(b.i*45)+'ms';
@@ -442,7 +451,21 @@ function swClose(){if(swOpen&&swOpen.isConnected)swSet(swOpen,0,true);swOpen=nul
 ph.addEventListener('pointerdown',e=>{const el=e.target.closest('.sw');if(!el)return;const sc=ph.getBoundingClientRect().width/393;SW={el,x0:e.clientX,y0:e.clientY,sc,base:el===swOpen?-88:0,dx:0,h:null,t:performance.now()};});
 ph.addEventListener('pointermove',e=>{if(!SW)return;const dx=(e.clientX-SW.x0)/SW.sc,dy=(e.clientY-SW.y0)/SW.sc;if(SW.h===null&&Math.hypot(dx,dy)>8)SW.h=Math.abs(dx)>Math.abs(dy);if(!SW.h)return;e.preventDefault();SW.dx=dx;let x=SW.base+dx;if(x>0)x=0;if(x<-88)x=-88-(-88-x)*.3;swSet(SW.el,x,false);});
 ph.addEventListener('pointerup',e=>{if(!SW)return;const s=SW;SW=null;if(!s.h)return;const v=s.dx/Math.max(1,performance.now()-s.t);const end=s.base+s.dx+v*120;if(swOpen&&swOpen!==s.el)swClose();if(end<-44){swSet(s.el,-88,true);swOpen=s.el;}else{swSet(s.el,0,true);if(swOpen===s.el)swOpen=null;}s.el.dataset.swiped=performance.now();});
-ph.addEventListener('click',e=>{const sw=e.target.closest('.sw');if(sw&&performance.now()-(+sw.dataset.swiped||0)<300){e.stopPropagation();return;}
+// tap a blob: the others fade, its name and share appear beside it until a tap elsewhere or 3 s
+let BL={el:null,t:0};
+function blobClear(){const box=$('#bubbles');if(!box)return;box.classList.remove('focus');box.querySelectorAll('.bub.sel').forEach(b=>b.classList.remove('sel'));
+ const l=$('#blabel');if(l)l.classList.remove('on');clearTimeout(BL.t);BL.el=null;}
+function blobSelect(el){const box=$('#bubbles');if(BL.el===el){blobClear();return;}
+ box.querySelectorAll('.bub.sel').forEach(b=>b.classList.remove('sel'));el.classList.add('sel');box.classList.add('focus');BL.el=el;
+ let l=$('#blabel');if(!l){l=document.createElement('div');l.id='blabel';box.appendChild(l);}
+ const x=el.offsetLeft,y=el.offsetTop,w=el.offsetWidth,h=el.offsetHeight,right=x+w+12+110<=377;
+ l.innerHTML=`<div class="m16">${el.dataset.k.toUpperCase()}</div><div class="r16" style="margin-top:8px">${el.textContent.trim()}</div>`;
+ l.style.top=(y+h/2-20)+'px';l.style.textAlign=right?'left':'right';
+ if(right){l.style.left=(x+w+12)+'px';l.style.right='auto';}else{l.style.left='auto';l.style.right=(393-x+12)+'px';}
+ l.classList.remove('on');l.getBoundingClientRect();l.classList.add('on');
+ clearTimeout(BL.t);BL.t=setTimeout(blobClear,3000);}
+ph.addEventListener('click',e=>{const bub=e.target.closest('#bubbles .bub');if(bub){blobSelect(bub);return;}if(BL.el){blobClear();if(!e.target.closest('[data-act]'))return;}
+ const sw=e.target.closest('.sw');if(sw&&performance.now()-(+sw.dataset.swiped||0)<300){e.stopPropagation();return;}
  const b=e.target.closest('[data-act]');if(swOpen&&!(b&&b.dataset.act.startsWith('delset'))){swClose();if(sw||!b)return;}swOpen=null;if(b)act(b.dataset.act);},true);
 setInterval(()=>{const c=$('#clock'),p=$('#pillclock');if(c)c.textContent=clockText();if(p)p.textContent=clockText();
  if(S.scr==='workout'&&!S.timerOpen&&!S.menu&&!S.ov){const st=ph.querySelector('.scroll');const sc=st?st.scrollTop:0;render();const s2=ph.querySelector('.scroll');if(s2)s2.scrollTop=sc;}},1000);

@@ -209,12 +209,20 @@ struct BubbleChart: View {
     @State private var shown = HistoryIntro.played
     /// On a span change every blob squeezes to 78 %, glides to its new place and size, and regrows.
     @State private var squeezed = false
+    /// Tapped blob: the others fade and its name and share show beside it, for 3 s or until
+    /// a tap elsewhere.
+    @State private var selected: String?
+    @State private var selectionToken = 0
 
     var body: some View {
         GeometryReader { proxy in
             let circles = BubblePacker.pack(shares.map(\.share), in: proxy.size)
             let rank = shares.indices.sorted { shares[$0].share > shares[$1].share }
             ZStack(alignment: .topLeading) {
+                // A tap on the empty chart clears the selection.
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { select(nil) }
                 ForEach(Array(shares.enumerated()), id: \.element.id) { index, share in
                     if index < circles.count {
                         let c = circles[index]
@@ -229,6 +237,11 @@ struct BubbleChart: View {
                                     .opacity(shown ? 1 : 0)
                                     .animation(.easeOut(duration: 0.3).delay(0.52 + 0.06 * order), value: shown)
                             }
+                            .scaleEffect(selected == share.name ? 1.06 : 1)
+                            .opacity(selected == nil || selected == share.name ? 1 : 0.15)
+                            .animation(.spring(response: 0.45, dampingFraction: 0.8), value: selected)
+                            .contentShape(Circle())
+                            .onTapGesture { select(selected == share.name ? nil : share.name) }
                             .scaleEffect(shown ? (squeezed ? 0.78 : 1) : 0.001)
                             .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(0.26 + 0.06 * order), value: shown)
                             .animation(squeezed ? .easeIn(duration: 0.22).delay(0.045 * order)
@@ -240,18 +253,44 @@ struct BubbleChart: View {
                             .transition(.scale(scale: 0.001).combined(with: .opacity))
                     }
                 }
+                if let name = selected, let index = shares.firstIndex(where: { $0.name == name }), index < circles.count {
+                    let c = circles[index]
+                    let onRight = c.x + c.r + 12 + 110 <= proxy.size.width
+                    VStack(alignment: onRight ? .leading : .trailing, spacing: 8) {
+                        Text(name.uppercased()).type(.mono(16))
+                        Text("\(Int((shares[index].share * 100).rounded()))%").type(.rounded(16))
+                    }
+                    .fixedSize()
+                    .frame(width: 160, alignment: onRight ? .leading : .trailing)
+                    .position(x: onRight ? c.x + c.r + 12 + 80 : c.x - c.r - 12 - 80, y: c.y)
+                    .allowsHitTesting(false)
+                    .transition(.opacity.combined(with: .offset(x: onRight ? -6 : 6)))
+                    .id(name)
+                }
             }
+            .animation(.easeOut(duration: 0.25), value: selected)
         }
         .onAppear {
             shown = true
             HistoryIntro.played = true
         }
         .onChange(of: shares) {
+            selected = nil
             squeezed = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) { squeezed = false }
         }
         .accessibilityElement()
         .accessibilityLabel(shares.map { "\($0.name) \(Int(($0.share * 100).rounded())) %" }.joined(separator: ", "))
+    }
+
+    private func select(_ name: String?) {
+        selected = name
+        selectionToken += 1
+        guard name != nil else { return }
+        let token = selectionToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            if token == selectionToken { selected = nil }
+        }
     }
 }
 
