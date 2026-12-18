@@ -175,9 +175,14 @@ struct GroupShare: Identifiable, Equatable {
 
 /// One 24 pt bar split by muscle group, in group colours, no gaps. Grows in from the left,
 /// segment by segment, when it appears.
+/// The History intro (bar growing, bubbles popping in) plays once per app run.
+enum HistoryIntro {
+    @MainActor static var played = false
+}
+
 struct GroupBar: View {
     let shares: [GroupShare]
-    @State private var shown = false
+    @State private var shown = HistoryIntro.played
 
     var body: some View {
         GeometryReader { proxy in
@@ -201,7 +206,7 @@ struct GroupBar: View {
 /// Rounded 16 inside. They pop in largest first; on a period change they glide and resize.
 struct BubbleChart: View {
     let shares: [GroupShare]
-    @State private var shown = false
+    @State private var shown = HistoryIntro.played
     /// On a span change every blob squeezes to 78 %, glides to its new place and size, and regrows.
     @State private var squeezed = false
 
@@ -237,7 +242,10 @@ struct BubbleChart: View {
                 }
             }
         }
-        .onAppear { shown = true }
+        .onAppear {
+            shown = true
+            HistoryIntro.played = true
+        }
         .onChange(of: shares) {
             squeezed = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) { squeezed = false }

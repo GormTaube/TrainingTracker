@@ -137,6 +137,8 @@ html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 .bub.settled{transition:left .8s var(--spring),top .8s var(--spring),width .8s var(--spring),height .8s var(--spring),transform .6s var(--spring)}
 .bub.shuf{animation:reshuffle .8s ease-in-out both;animation-delay:var(--d,0ms)}
 @keyframes reshuffle{0%{transform:scale(1)}30%{transform:scale(.78)}70%{transform:scale(1.05)}100%{transform:scale(1)}}
+/* the intro plays once per run */
+.seen .seg,.seen .bub,.seen .bub span{animation:none}
 @media(prefers-reduced-motion:reduce){.seg,.bub,.bub span{animation:none!important}}
 @media(prefers-reduced-motion:reduce){.layer *,.layer{transition:none!important}}
 #splash{position:absolute;inset:0;background:var(--bg);z-index:60;transition:opacity .4s}
@@ -146,7 +148,7 @@ html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v16 · 18 Dec 19:56).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v17 · 18 Dec 19:58).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -293,7 +295,7 @@ function history(){
  let y=712,rows='';
  const months=[];if(S.log.length)months.push(['December 2026',S.log.map(l=>[l.title,l.groupsText,'wd:'+l.i])]);months.push(['October 2026',PAST.map(p=>[p[0],p[1],'wd'])]);
  months.forEach(([m,list])=>{{const n=m.startsWith('Oct')?11:list.length;rows+=t('r12',16,y,m+' · '+n+(n==1?' WORKOUT':' WORKOUTS'));}y+=36;list.forEach(([d,g,a])=>{rows+=`<button class="a" data-act="${a}" style="left:0;top:${y-8}px;width:393px;height:56px">${t('m16',16,8,d)}${t('r12',16,32,g)}${icon('arrow-right',353,4,24)}</button>`;y+=56;});y+=32;});
- return `<div class="scr">${hdr('History',ibtn('menu',337,64,40,'menu','Menu'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+20}px">
+ const seen=S.histSeen;S.histSeen=true;return `<div class="scr${seen?' seen':''}">${hdr('History',ibtn('menu',337,64,40,'menu','Menu'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+20}px">
  ${t('r12',16,144,'Total')}${t('m16',16,172,(268+S.log.length)+' workouts')}${bar}${t('r12',16,244,'1 184 250 kg')}${t('r12',139,244,'6 746 sets')}${tr('r12',377,244,'48 120 reps')}
  ${t('r12',16,300,periods[per])}${ibtn('adjust',353,294,24,'period','Change period')}<div id="bubbles">${circ}</div>${rows}</div></div></div>`;}
 function settings(){
@@ -352,7 +354,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}</div>`;
- h+=status(dark)+`<div id="ver">v16 · 18 Dec 19:56</div>`;
+ h+=status(dark)+`<div id="ver">v17 · 18 Dec 19:58</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
