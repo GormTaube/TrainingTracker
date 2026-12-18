@@ -1,0 +1,480 @@
+import SwiftUI
+import SwiftData
+import Charts
+
+// MARK: - Exercises tab (Figma "05 Exercises 1", "05b Exercises - Muscle group 1")
+
+/// The muscle groups as in the add-exercise list, on Base A: tap a group to open its exercises in
+/// place, tap an exercise to go "deeper" into its detail page.
+struct ExercisesView: View {
+    @Query(sort: \ExerciseCategory.sortOrder) private var categories: [ExerciseCategory]
+    @Query(sort: \Exercise.name) private var all: [Exercise]
+    @State private var openGroup: String?
+    @State private var showing: Exercise?
+    @State private var showNew = false
+
+    private struct MuscleGroup: Identifiable {
+        let name: String
+        let exercises: [Exercise]
+        var id: String { name }
+    }
+
+    private var groups: [MuscleGroup] {
+        var result = categories.map { MuscleGroup(name: $0.name, exercises: $0.exercises.sorted { $0.name < $1.name }) }
+        let other = all.filter { $0.category == nil }
+        if !other.isEmpty { result.append(MuscleGroup(name: "Other", exercises: other)) }
+        return result
+    }
+
+    var body: some View {
+        ZStack {
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(title: "Exercises")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(groups) { group in
+                            groupRow(group)
+                            Hairline()
+                        }
+                    }
+                    .padding(.bottom, 40)
+                }
+                .overlay {
+                    if all.isEmpty {
+                        VStack(spacing: 16) {
+                            Text("No exercises yet. Import from FitNotes 2 in Settings, or make one.")
+                                .font(Theme.rounded(16))
+                                .multilineTextAlignment(.center)
+                            Button("New exercise") { showNew = true }
+                                .font(Theme.mono(16))
+                        }
+                        .padding(32)
+                    }
+                }
+            }
+            .padding(.horizontal, Theme.margin)
+            .foregroundStyle(Theme.ink)
+            .background(Theme.background.ignoresSafeArea())
+            .figmaOverlay(openGroup == nil ? "exercises" : "exercises-open")
+            // Going deeper: the list sinks back as the detail page settles in from 106 %.
+            .scaleEffect(showing == nil ? 1 : 0.92)
+            .opacity(showing == nil ? 1 : 0)
+
+            if let exercise = showing {
+                ExerciseDetailView(exercise: exercise) {
+                    withAnimation(CardMotion.open) { showing = nil }
+                }
+                .transition(.asymmetric(insertion: .scale(scale: 1.06).combined(with: .opacity),
+                                        removal: .scale(scale: 1.06).combined(with: .opacity)))
+                .zIndex(1)
+            }
+        }
+        .sheet(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
+    }
+
+    /// Same measures as the add-exercise list: Mono 32 name 22 pt under the line, Rounded 12
+    /// count under it, 24 pt dot that slides to the edge when the group opens.
+    private func groupRow(_ group: MuscleGroup) -> some View {
+        let isOpen = openGroup == group.name
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(CardMotion.open) { openGroup = isOpen ? nil : group.name }
+            } label: {
+                ZStack(alignment: .topLeading) {
+                    Text(group.name).type(.mono(32)).at(1)
+                    Text(group.exercises.count == 1 ? "1 exercise" : "\(group.exercises.count) exercises")
+                        .type(.rounded(12))
+                        .at(1, 37)
+                    GroupDot(group: group.name, size: 24)
+                        .trailing(isOpen ? 0 : 8, isOpen ? 20 : 13)
+                }
+                .frame(maxWidth: .infinity, minHeight: 49, alignment: .topLeading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 22)
+            .padding(.bottom, 24)
+
+            if isOpen {
+                VStack(alignment: .leading, spacing: 32) {
+                    ForEach(group.exercises) { exercise in
+                        Button {
+                            withAnimation(CardMotion.open) { showing = exercise }
+                        } label: {
+                            HStack(spacing: 0) {
+                                Text(exercise.name.uppercased()).type(.mono(16)).padding(.leading, 1)
+                                Spacer(minLength: 8)
+                                if !exercise.variants.isEmpty {
+                                    Text(exercise.variants.count == 1 ? "1 variant" : "\(exercise.variants.count) variants")
+                                        .type(.rounded(12))
+                                        .offset(y: 2)
+                                        .padding(.trailing, 16)
+                                }
+                                IconView(.arrowRight, size: 24)
+                            }
+                            .frame(height: 16)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.top, 36)
+                .padding(.bottom, 52)
+                .transition(.asymmetric(
+                    insertion: .opacity.combined(with: .offset(y: -10))
+                        .animation(.easeOut(duration: 0.32).delay(0.09)),
+                    removal: .opacity.animation(.easeIn(duration: 0.14))))
+            }
+        }
+    }
+}
+
+// MARK: - Exercise detail (Figma "06 Exercise detail 1")
+
+struct ExerciseDetailView: View {
+    @Bindable var exercise: Exercise
+    var onBack: (() -> Void)? = nil
+
+    @Environment(\.dismiss) private var dismiss
+    /// nil = Standard, otherwise a variant's name.
+    @State private var variantName: String?
+    @State private var showEdit = false
+    @State private var confirm: ClearKind?
+
+    enum ClearKind: String, Identifiable {
+        case records, history
+        var id: String { rawValue }
+    }
+
+    struct Day: Identifiable {
+        let date: Date
+        let sets: [SetEntry]
+        var id: Date { date }
+    }
+
+    private var sets: [SetEntry] {
+        exercise.sets.filter { $0.workout?.isActive == false && $0.isDone && $0.variant?.name == variantName }
+    }
+
+    /// Training days, newest first.
+    private var days: [Day] {
+        Dictionary(grouping: sets) { Calendar.current.startOfDay(for: $0.workout?.date ?? .distantPast) }
+            .map { Day(date: $0.key, sets: $0.value.sorted { $0.order < $1.order }) }
+            .sorted { $0.date > $1.date }
+    }
+
+    var body: some View {
+        let days = self.days
+        let since = exercise.recordsResetAt ?? .distantPast
+        let best = sets.filter { ($0.workout?.date ?? .distantPast) >= since }
+            .max { $0.estimatedOneRepMax < $1.estimatedOneRepMax }
+
+        ZStack {
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(leading: {
+                    IconButton(.arrowLeft, label: "Back") { if let onBack { onBack() } else { dismiss() } }
+                }, trailing: {
+                    IconButton(.edit, label: "Edit") { showEdit = true }
+                        .opacity(showEdit ? 0 : 1)
+                })
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        // Title at y 144, variant tabs at y 200 with a 1 pt line under the chosen one.
+                        Text(exercise.name.uppercased())
+                            .type(.mono(32))
+                            .padding(.top, 23)
+                        if !exercise.variants.isEmpty {
+                            HStack(spacing: 32) {
+                                tab("Standard", nil)
+                                ForEach(exercise.sortedVariants) { tab($0.name, $0.name) }
+                            }
+                            .padding(.top, 24)
+                        }
+
+                        Text("Estimated 1RM")
+                            .type(.rounded(12))
+                            .padding(.top, exercise.variants.isEmpty ? 80 : 40)
+                        OneRMChart(days: days)
+                            .frame(height: 100)
+                            .padding(.top, 12)
+                            .padding(.bottom, 26)
+                        Hairline()
+
+                        Text("Best").type(.rounded(12)).padding(.top, 25)
+                        HStack {
+                            if let best, best.estimatedOneRepMax > 0 {
+                                Text("\(best.weightKg.clean)kg x \(best.reps)").type(.mono(16))
+                                Spacer()
+                                Text("EST. 1RM \(best.estimatedOneRepMax.clean)kg").type(.rounded(16))
+                            } else {
+                                Text("No records").type(.rounded(16)).foregroundStyle(Theme.secondaryInk)
+                            }
+                        }
+                        .padding(.top, 16)
+
+                        Text("History").type(.rounded(12)).padding(.top, 32)
+                        if days.isEmpty {
+                            Text("No sets yet").type(.rounded(16)).foregroundStyle(Theme.secondaryInk).padding(.top, 16)
+                        }
+                        VStack(alignment: .leading, spacing: 28) {
+                            ForEach(days) { day in
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text(day.date.formatted(.dateTime.day().month(.abbreviated).year())).type(.mono(16))
+                                    Text(day.sets.map(\.summary).joined(separator: ", ")).type(.rounded(12))
+                                }
+                            }
+                        }
+                        .padding(.top, 16)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 40)
+                }
+            }
+            .padding(.horizontal, Theme.margin)
+            .foregroundStyle(Theme.ink)
+            .background(Theme.background.ignoresSafeArea())
+            .figmaOverlay("exercise-detail")
+
+            if showEdit {
+                ExerciseEditCard(isPresented: $showEdit, exercise: exercise) { kind in confirm = kind }
+            }
+            if let kind = confirm {
+                ClearConfirmCard(kind: kind, onClear: { clear(kind) }, onCancel: { confirm = nil })
+            }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func tab(_ title: String, _ name: String?) -> some View {
+        Button {
+            withAnimation(CardMotion.open) { variantName = name }
+        } label: {
+            Text(title)
+                .type(.mono(16))
+                .padding(.bottom, 4)
+                .overlay(alignment: .bottom) {
+                    Rectangle().frame(height: 1).opacity(variantName == name ? 1 : 0)
+                }
+        }
+        .buttonStyle(.plain)
+    }
+
+    @Environment(\.modelContext) private var context
+
+    private func clear(_ kind: ClearKind) {
+        confirm = nil
+        switch kind {
+        case .records:
+            exercise.recordsResetAt = .now
+        case .history:
+            for set in exercise.sets where set.workout?.isActive == false { context.delete(set) }
+        }
+        try? context.save()
+    }
+}
+
+/// Estimated 1RM per training day, oldest to newest: a 1.5 pt accent line, no axes. It draws
+/// itself in from the left when it appears or the variant changes.
+struct OneRMChart: View {
+    let days: [ExerciseDetailView.Day]
+    @State private var drawn: CGFloat = 0
+
+    var body: some View {
+        let points = days.reversed().map { $0.sets.map(\.estimatedOneRepMax).max() ?? 0 }
+        GeometryReader { proxy in
+            if points.count > 1, let lo = points.min(), let hi = points.max() {
+                let span = max(hi - lo, 1)
+                Path { path in
+                    for (i, value) in points.enumerated() {
+                        let p = CGPoint(x: proxy.size.width * CGFloat(i) / CGFloat(points.count - 1),
+                                        y: proxy.size.height * (1 - CGFloat((value - lo) / span)))
+                        if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
+                    }
+                }
+                .trim(from: 0, to: drawn)
+                .stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+            }
+        }
+        .onAppear { draw() }
+        .onChange(of: points) { draw() }
+    }
+
+    private func draw() {
+        drawn = 0
+        withAnimation(.timingCurve(0.3, 0.7, 0.3, 1, duration: 1).delay(0.15)) { drawn = 1 }
+    }
+}
+
+// MARK: - Edit card (Figma "06 Exercise detail 2 edit mode")
+
+/// Grows out of the pencil like the aim card grows out of its target: variants (delete, add),
+/// Clear records, Clear history and Save.
+struct ExerciseEditCard: View {
+    @Binding var isPresented: Bool
+    @Bindable var exercise: Exercise
+    var onClear: (ExerciseDetailView.ClearKind) -> Void
+
+    @Environment(\.modelContext) private var context
+    @State private var expanded = false
+    @State private var showNewVariant = false
+
+    private let height: CGFloat = 538
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width - 2 * Theme.margin
+            ZStack(alignment: .topTrailing) {
+                Theme.background.opacity(expanded ? 0.7 : 0)
+                    .ignoresSafeArea()
+                    .onTapGesture { close() }
+
+                ZStack(alignment: .topLeading) {
+                    IconButton(.close, label: "Close") { close() }
+                        .trailing(20, 20)
+                        .buildIn(0, shown: expanded)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Edit").type(.mono(16))
+                        Text(exercise.name.uppercased()).type(.mono(16))
+                    }
+                    .at(32, 32)
+                    .buildIn(1, shown: expanded)
+
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Variants").type(.rounded(12))
+                        VStack(alignment: .leading, spacing: 24) {
+                            row("Standard", icon: nil) {}
+                            ForEach(exercise.sortedVariants) { variant in
+                                row(variant.name, icon: .delete) { context.delete(variant) }
+                            }
+                            Button { showNewVariant = true } label: {
+                                HStack(spacing: 6) {
+                                    IconView(.plus, size: 16)
+                                    Text("Add").type(.rounded(16))
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.top, 16)
+                    }
+                    .at(32, 101)
+                    .padding(.trailing, 32)
+                    .buildIn(2, shown: expanded)
+
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Best").type(.rounded(12))
+                        row("Clear records", icon: .reset) { close { onClear(.records) } }
+                        Text("History").type(.rounded(12)).padding(.top, 24)
+                        row("Clear history", icon: .reset) { close { onClear(.history) } }
+                    }
+                    .at(32, 261)
+                    .padding(.trailing, 32)
+                    .buildIn(3, shown: expanded)
+
+                    Button("Save") { try? context.save(); close() }
+                        .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                        .padding(.horizontal, 32)
+                        .padding(.top, 443)
+                        .buildIn(4, shown: expanded)
+                }
+                .frame(width: width, height: height, alignment: .topLeading)
+                // The plate: the pencil's 40 pt circle → the card, anchored at its top-right corner.
+                .frame(width: expanded ? width : 40, height: expanded ? height : 40, alignment: .topTrailing)
+                .foregroundStyle(Theme.ink)
+                .background(Theme.sage)
+                .clipShape(RoundedRectangle(cornerRadius: expanded ? 40 : 20))
+                .cardOutline(cornerRadius: expanded ? 40 : 20, shown: expanded)
+                .cardShadow(expanded)
+                .opacity(expanded ? 1 : 0)
+                .animation(.linear(duration: 0.14).delay(expanded ? 0 : 0.3), value: expanded)
+                .padding(.top, (expanded ? 57 : 64) - Theme.safeTop)
+                .padding(.trailing, Theme.margin)
+            }
+        }
+        .onAppear { withAnimation(CardMotion.open) { expanded = true } }
+        .sheet(isPresented: $showNewVariant) { VariantEditView(exercise: exercise) }
+    }
+
+    /// Mono 16 label with a 24 pt icon on the right edge.
+    private func row(_ title: String, icon: AppIcon?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 0) {
+                Text(title).type(.mono(16))
+                Spacer(minLength: 8)
+                if let icon { IconView(icon, size: 24) }
+            }
+            .frame(height: 16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func close(then next: @escaping () -> Void = {}) {
+        withAnimation(CardMotion.close) {
+            expanded = false
+        } completion: {
+            isPresented = false
+            next()
+        }
+    }
+}
+
+// MARK: - Clear confirm (Figma "06 Exercise detail 2 edit mode clear records")
+
+/// Bottom sage card with the warning and Clear, and a separate Cancel pill; rises in like the
+/// other bottom cards.
+struct ClearConfirmCard: View {
+    let kind: ExerciseDetailView.ClearKind
+    var onClear: () -> Void
+    var onCancel: () -> Void
+
+    @State private var shown = false
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Theme.background.opacity(shown ? 0.7 : 0)
+                .ignoresSafeArea()
+                .onTapGesture { close(then: onCancel) }
+
+            VStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(kind == .records ? "Clear records" : "Clear history")
+                        .type(.mono(16))
+                        .buildIn(0, shown: shown)
+                    Text(kind == .records
+                         ? "This will erase the stored records, it will not affect any logged workouts.\n\nOnce cleared they can’t be restored."
+                         : "This will erase every logged set of this exercise from your workouts.\n\nOnce cleared they can’t be restored.")
+                        .font(Theme.rounded(16))
+                        .lineSpacing(4)
+                        .padding(.top, 24)
+                        .buildIn(1, shown: shown)
+                    Spacer(minLength: 0)
+                    Button("Clear") { close(then: onClear) }
+                        .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                        .buildIn(2, shown: shown)
+                }
+                .padding(32)
+                .frame(height: 286)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.sage, in: RoundedRectangle(cornerRadius: 40))
+                .cardOutline(cornerRadius: 40)
+                .cardShadow(shown)
+
+                Button("Cancel") { close(then: onCancel) }
+                    .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, Theme.margin)
+            .padding(.bottom, Theme.bottomInset)
+            .offset(y: shown ? 0 : 72)
+            .scaleEffect(shown ? 1 : 0.96, anchor: .bottom)
+            .opacity(shown ? 1 : 0)
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .onAppear { withAnimation(CardMotion.open) { shown = true } }
+    }
+
+    private func close(then next: @escaping () -> Void) {
+        withAnimation(CardMotion.close) { shown = false } completion: { next() }
+    }
+}

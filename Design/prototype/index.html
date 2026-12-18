@@ -93,6 +93,15 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #pkW.open .pkx{left:337px;top:64px;transform:rotate(135deg)}
 #pkW.closing .pkx{transition:left .42s var(--close),top .42s var(--close),transform .42s var(--close)}
 #al .dimL{top:121px}
+#el .plate{top:64px;width:40px;height:40px;border-radius:20px;background:var(--sage);color:var(--ink);opacity:0;box-shadow:var(--flat)}
+#el.open .plate{top:57px;width:361px;height:538px;border-radius:40px;opacity:1;box-shadow:var(--lift)}
+#el .plate{transition:width .6s var(--spring),height .6s var(--spring),top .6s var(--spring),border-radius .6s var(--spring),opacity .14s linear,box-shadow .5s ease-out}
+#el.closing .plate{transition:width .36s var(--close) .05s,height .36s var(--close) .05s,top .36s var(--close) .05s,border-radius .36s var(--close) .05s,opacity .14s linear .3s,box-shadow .25s ease-in}
+#el .inner{position:absolute;right:0;top:0;width:361px;height:538px}
+#el .ghost{position:absolute;left:337px;top:64px;width:40px;height:40px;transition:opacity .14s linear;color:var(--ink)}
+#el.open .ghost{opacity:0}#el.closing .ghost{opacity:1;transition:opacity .14s linear .3s}
+.exchart.draw path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1s cubic-bezier(.3,.7,.3,1) .15s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
 #al .plate{top:132px;width:40px;height:40px;border-radius:20px;background:var(--sage);color:var(--ink);opacity:0;box-shadow:var(--flat)}
 #al.open .plate{top:128px;width:361px;height:390px;border-radius:40px;opacity:1;box-shadow:var(--lift)}
 #al .plate{transition:width .6s var(--spring),height .6s var(--spring),top .6s var(--spring),border-radius .6s var(--spring),opacity .14s linear,box-shadow .5s ease-out}
@@ -189,7 +198,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v26 · 18 Dec 22:55).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v27 · 18 Dec 23:06).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -218,7 +227,7 @@ let S;
 const S0appear=()=>localStorage.getItem('appear')||'System';
 const isNight=()=>S.appear==='Night'||(S.appear==='System'&&matchMedia('(prefers-color-scheme: dark)').matches);
 function applyAppear(){document.documentElement.classList.toggle('night',isNight());}
-function reset(){S={scr:'splash',menu:false,ov:null,timerOpen:false,open:null,choose:null,w:null,cur:null,weight:37.5,reps:8,
+function reset(){S={cleared:{},xopen:null,editOpen:false,exv:0,ex:null,scr:'splash',menu:false,ov:null,timerOpen:false,open:null,choose:null,w:null,cur:null,weight:37.5,reps:8,
  rest:{end:0,paused:null},history:{days:2,ex:6,sets:24},note:'',ref:false,log:[],period:0,imp:{file:false,on:[1,1,0],done:false},exported:false,detail:null,appear:S0appear()};}
 reset();
 const now=()=>Date.now()/1000;
@@ -283,17 +292,61 @@ function choiceCard(title,opts,dark){
  <div class="card rise" style="left:16px;top:${top}px;width:361px;height:${h}px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,title.toUpperCase()))}
  ${opts.map((o,k)=>st(k+1,`<button class="a" data-act="${o[1]}" style="left:32px;top:${96+80*k}px;width:297px;height:32px">${t('m32',0,0,o[0])}${icon('arrow-right',249,-8,48)}</button>`)).join('')}</div>
  <button class="pill r32 rise p" data-act="closeov" style="background:var(--sage);color:var(--ink)">Cancel</button></div>`;}
-function picker(){
+function groupList(px,openKey){
  let y=121,h='';
  Object.keys(LIB).forEach(c=>{
-  const open=S.open===c;
-  h+=`<button class="a" data-act="grp:${c}" style="left:0;top:${y}px;width:393px;height:95px">${t('m32',17,22,c)}${t('r12',17,59,COUNT[c]+' exercises')}${dot(c,open?353:345,open?42:35,24)}</button>`;
+  const open=S[openKey]===c;
+  h+=`<button class="a" data-act="${px}grp:${c}" style="left:0;top:${y}px;width:393px;height:95px">${t('m32',17,22,c)}${t('r12',17,59,COUNT[c]+' exercises')}${dot(c,open?353:345,open?42:35,24)}</button>`;
   y+=95;
-  if(open){y+=36;LIB[c].forEach(([n,v],k)=>{h+=`<button class="a" data-act="ex:${c}:${k}" style="left:0;top:${y-8}px;width:393px;height:32px">${t('m16',17,8,n.toUpperCase())}${v?tr('r12',337,12,'1 variant'):''}${icon('arrow-right',353,4,24)}</button>`;y+=k<LIB[c].length-1?48:16;});y+=52-16;}
+  if(open){y+=36;LIB[c].forEach(([n,v],k)=>{h+=`<button class="a" data-act="${px}ex:${c}:${k}" style="left:0;top:${y-8}px;width:393px;height:32px">${t('m16',17,8,n.toUpperCase())}${v?tr('r12',337,12,'1 variant'):''}${icon('arrow-right',353,4,24)}</button>`;y+=k<LIB[c].length-1?48:16;});y+=52-16;}
   h+=line(y);y+=.5;});
+ return {h,y};}
+function picker(){const {h,y}=groupList('','open');
  return `<div class="scr charcoal">${ibtn('search',16,64,40,'noop','Search')}${ibtn('plus',64,64,40,'noop','New exercise')}${ibtn('close',337,64,40,'closepicker','Close')}${line(120,1)}
  <div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="height:${y-121+40}px;top:-121px">${h}</div></div></div>`;}
 const hm=d=>new Date(d*1000).toTimeString().slice(0,5);
+// ---------- Exercises tab (Figma 05 Exercises 1, 05b Muscle group 1, 06 Exercise detail 1)
+function exercisesScr(){const {h,y}=groupList('x','xopen');
+ return `<div class="scr">${hdr('Exercises',ibtn('menu',337,64,40,'menu','Menu'))}
+ <div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="height:${y-121+40}px;top:-121px">${h}</div></div></div>`;}
+// sample numbers per exercise, steady so the page looks the same each visit
+function exData(name,vi){let x=0;for(const ch of name+vi)x=(x*31+ch.charCodeAt(0))%9973;const rnd=()=>{x=(x*1103+12345)%9973;return x/9973;};
+ const base=Math.round((25+rnd()*70)/2.5)*2.5*(vi?.55:1),pts=[];let v=base*1.2;for(let i=0;i<8;i++){v+=(rnd()-.35)*base*.08;pts.push(v);}
+ const w=Math.round(base/2.5)*2.5,r=8+Math.floor(rnd()*4),one=Math.round(w*(1+r/30));
+ const hist=[['22 Oct 2026',[w,w,w].map(k=>[k,8])],['18 Oct 2026',[w-2.5,w-2.5,w].map(k=>[k,8])]];
+ return {pts,best:[w,r],one,hist};}
+function exChart(pts,key){const draw=S.lastChart!==key;S.lastChart=key;const lo=Math.min(...pts),hi=Math.max(...pts),X=i=>16+i*(361/(pts.length-1)),Y=v=>370-(v-lo)/(hi-lo||1)*85;
+ const d=pts.map((v,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ');
+ return `<svg class="exchart${draw?' draw':''}" viewBox="0 0 393 852" style="position:absolute;left:0;top:0;width:393px;height:852px;pointer-events:none"><path d="${d}" pathLength="1" fill="none" stroke="var(--acc)" stroke-width="1.5" stroke-linejoin="round"/></svg>`;}
+function exDetail(){const [c,k]=S.ex,name=LIB[c][k][0],vn=LIB[c][k][1]?VARIANT[name]:null,vi=vn?S.exv:0,D=exData(name,vi),cl=S.cleared[name]||{};
+ const tab=(x,label,i)=>`<button class="a" data-act="exv:${i}" style="left:${x}px;top:192px;width:${label.length*10+16}px;height:32px">${t('m16',0,8,label)}${i===vi?`<div class="a" style="left:0;top:27px;width:${label.length*9.6}px;height:1px;background:var(--ink)"></div>`:''}</button>`;
+ const tabs=vn?tab(17,'Standard',0)+tab(126,vn,1):'';
+ const hist=cl.history?t('r16',17,532,'No history','opacity:.6'):D.hist.map(([d,sets],i)=>t('m16',17,532+60*i,d)+t('r12',17,556+60*i,sets.map(([w,r])=>fmt1(w).replace('.0','')+' kg × '+r).join(', '))).join('');
+ return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:exercises','Back')}${ibtn('edit',337,64,40,'exedit','Edit')}${line(120,1)}
+ ${t('m32',17,144,name.toUpperCase())}${tabs}
+ ${t('r12',17,264,'Estimated 1RM')}${exChart(D.pts,name+vi)}${line(402)}
+ ${t('r12',17,428,'Best')}${cl.records?t('r16',17,456,'No records','opacity:.6'):t('m16',17,456,`${D.best[0]}kg x ${D.best[1]}`)+tr('r16',377,456,`EST. 1RM ${D.one}kg`)}
+ ${t('r12',17,504,'History')}${hist}</div>`;}
+/* Edit card: grows out of the pencil like the aim card (06 Exercise detail 2 edit mode) */
+function editLayer(){const [c,k]=S.ex,name=LIB[c][k][0],vn=LIB[c][k][1]?VARIANT[name]:null;
+ const vars=['Standard'].concat(vn?[vn]:[]);
+ return `<div id="el" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeedit"></div>
+ <div class="ghost">${icon('edit',0,0,40)}</div>
+ <div class="plate"><div class="inner">
+ ${st(0,ibtn('close',301,20,40,'closeedit','Close'))}${st(1,t('m16',32,32,'Edit')+t('m16',32,52,name.toUpperCase()))}
+ ${st(2,t('r12',32,101,'Variants')+vars.map((v,i)=>t('m16',32,129+40*i,v)+ibtn('delete',305,125+40*i,24,'noop','Delete variant')).join('')+`<button class="a" data-act="noop" style="left:32px;top:${129+40*vars.length}px;width:120px;height:24px">${icon('plus',0,0,16)}${t('r16',22,0,'Add')}</button>`)}
+ ${st(3,t('r12',32,261,'Best')+`<button class="a" data-act="exclear:records" style="left:32px;top:281px;width:297px;height:32px">${t('m16',0,8,'Clear records')}${icon('reset',273,4,24)}</button>`)}
+ ${st(4,t('r12',32,341,'History')+`<button class="a" data-act="exclear:history" style="left:32px;top:361px;width:297px;height:32px">${t('m16',0,8,'Clear history')}${icon('reset',273,4,24)}</button>`)}
+ ${st(5,`<button class="a r32" data-act="closeedit" style="left:32px;top:443px;width:297px;height:64px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button>`)}
+ </div></div></div>`;}
+/* Clear confirm: bottom card + Cancel, rises like the other bottom cards (06 ... clear records) */
+function confirmCard(what){const T=what==='records'?'Clear records':'Clear history',
+ body=what==='records'?'This will erase the stored records, it will not affect any logged workouts.':'This will erase every logged set of this exercise from your workouts.';
+ return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
+ <div class="card rise" style="left:16px;top:453px;width:361px;height:286px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,T))}
+ ${st(1,`<div class="a r16" style="left:32px;top:72px;width:297px;line-height:20px;white-space:normal">${body}<br><br>Once cleared they can’t be restored.</div>`)}
+ ${st(2,`<button class="a r32" data-act="doclear:${what}" style="left:32px;top:190px;width:297px;height:64px;border-radius:16px;background:var(--ink);color:var(--bg)">Clear</button>`)}</div>
+ <button class="pill r32 rise p" data-act="closeov" style="background:var(--sage);color:var(--ink)">Cancel</button></div>`;}
 function summary(w=S.w,detail=false){
  const done=w.groups.flatMap(g=>g.sets.filter(s=>s.done)),vol=done.reduce((a,s)=>a+s.w*s.r,0);
  const dur=Math.max(60,Math.round((w.end||now())-w.start)),durT=Math.floor(dur/3600)+'h '+String(Math.floor(dur/60)%60).padStart(2,'0')+'m';
@@ -388,15 +441,19 @@ function render(){
  else if(S.scr==='history')h=history();
  else if(S.scr==='wdetail')h=summary(S.detail,true);
  else if(S.scr==='settings')h=settings();
+ else if(S.scr==='exercises')h=exercisesScr();
+ else if(S.scr==='exdetail')h=exDetail();
  else if(S.scr==='import')h=importScr();
  else h=today();
  if(S.aimOpen)h+=aimLayer();
+ if(S.editOpen)h+=editLayer();
+ if(S.ov&&S.ov.startsWith('clear:'))h+=confirmCard(S.ov.slice(6));
  if(S.ov==='import')h+=choiceCard('Import sets',[['Aim sets','aimsets'],['Last sets','lastsets']]);
  if(S.ov==='variant'){const [c,k]=S.choose,n=LIB[c][k][0];h+=choiceCard(n,[['Standard','pick:'],[VARIANT[n],'pick:'+VARIANT[n]]],true);}
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v26 · 18 Dec 22:55</div>`;
+ h+=status(dark)+`<div id="ver">v27 · 18 Dec 23:06</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -411,23 +468,23 @@ function newGroup(c,name,v){
 function plan(list){const g=S.w.groups[S.cur];g.sets=g.sets.filter(s=>s.done);list.forEach(([w,r])=>g.sets.push({w,r,done:false}));const f=g.sets.find(s=>!s.done);if(f){S.weight=f.w;S.reps=f.r;}S.ov=null;}
 function openLayer(flag){S[flag]=true;S.layerState='';render();
  const el=$('.layer');el.getBoundingClientRect();requestAnimationFrame(()=>{S.layerState='open';el.classList.add('open');});}
-function closeLayer(flag,then){const el=$('.layer');S.layerState='open closing';if(el)el.classList.add('closing');
+function closeLayer(flag,then){const el=flag==='ov'?$('#cl'):$('.layer');S.layerState='open closing';if(el)el.classList.add('closing');
  if(el)el.classList.remove('open');setTimeout(()=>{S[flag]=false;S.layerState='';then&&then();render();},440);}
 function setStatus(dark){const st=$('.status');if(st)st.style.color=isNight()?'#fff':dark?'var(--bg)':'var(--ink)';}
 /* category open/close: rows below glide on the spring (FLIP), the dot slides, the exercises build in one by one;
    on close the exercises fade out first, then everything glides back up */
-function grpToggle(v){
+function grpToggle(v,key='open'){
  const rel=()=>ph.querySelector('.scroll .rel');const sc=ph.getBoundingClientRect().width/393;const EASE='cubic-bezier(.22,.95,.3,1)';
- const snap=()=>{const m={};const r=rel();if(!r)return m;r.querySelectorAll(':scope>[data-act^="grp:"]').forEach(b=>{const d=b.querySelector('.dot');m[b.dataset.act]={y:b.getBoundingClientRect().top,dx:d.getBoundingClientRect().left,dy:d.getBoundingClientRect().top};});
+ const snap=()=>{const m={};const r=rel();if(!r)return m;r.querySelectorAll(':scope>[data-act*="grp:"]').forEach(b=>{const d=b.querySelector('.dot');m[b.dataset.act]={y:b.getBoundingClientRect().top,dx:d.getBoundingClientRect().left,dy:d.getBoundingClientRect().top};});
   r.querySelectorAll(':scope>.line').forEach((l,i)=>{m['line'+i]={y:l.getBoundingClientRect().top};});return m;};
- const go=()=>{const box=ph.querySelector('.scroll');const st=box?box.scrollTop:0;const before=snap();S.open=S.open===v?null:v;render();
+ const go=()=>{const box=ph.querySelector('.scroll');const st=box?box.scrollTop:0;const before=snap();S[key]=S[key]===v?null:v;render();
   const b2=ph.querySelector('.scroll');if(b2)b2.scrollTop=st;const r=rel();if(!r)return;
-  r.querySelectorAll(':scope>[data-act^="grp:"]').forEach(b=>{const o=before[b.dataset.act];if(!o)return;const d=b.querySelector('.dot');const dy=(o.y-b.getBoundingClientRect().top)/sc;const rd=d.getBoundingClientRect();
+  r.querySelectorAll(':scope>[data-act*="grp:"]').forEach(b=>{const o=before[b.dataset.act];if(!o)return;const d=b.querySelector('.dot');const dy=(o.y-b.getBoundingClientRect().top)/sc;const rd=d.getBoundingClientRect();
    if(Math.abs(dy)>.5)b.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:620,easing:EASE});const ddx=(o.dx-rd.left)/sc,ddy=(o.dy-rd.top)/sc-dy;
    if(Math.abs(ddx)+Math.abs(ddy)>.5)d.animate([{transform:`translate(${ddx}px,${ddy}px)`},{transform:'none'}],{duration:620,easing:EASE});});
   r.querySelectorAll(':scope>.line').forEach((l,i)=>{const o=before['line'+i];if(!o)return;const dy=(o.y-l.getBoundingClientRect().top)/sc;if(Math.abs(dy)>.5)l.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:620,easing:EASE});});
-  r.querySelectorAll(':scope>[data-act^="ex:"]').forEach((e,i)=>e.animate([{opacity:0,transform:'translateY(-10px)',filter:'blur(3px)'},{opacity:1,transform:'none',filter:'none'}],{duration:420,delay:90+i*35,easing:EASE,fill:'backwards'}));};
- const old=rel()?[...rel().querySelectorAll(':scope>[data-act^="ex:"]')]:[];
+  r.querySelectorAll(':scope>[data-act*="ex:"]').forEach((e,i)=>e.animate([{opacity:0,transform:'translateY(-10px)',filter:'blur(3px)'},{opacity:1,transform:'none',filter:'none'}],{duration:420,delay:90+i*35,easing:EASE,fill:'backwards'}));};
+ const old=rel()?[...rel().querySelectorAll(':scope>[data-act*="ex:"]')]:[];
  if(!old.length){go();return;}
  old.forEach((e,i)=>e.animate([{opacity:1},{opacity:0,transform:'translateY(-6px)'}],{duration:140,delay:i*12,easing:'ease-in',fill:'forwards'}));
  clearTimeout(S.gt);S.gt=setTimeout(go,140+old.length*12);}
@@ -473,7 +530,7 @@ function act(a){
  switch(k){
  case 'menu':openMenu();return;
  case 'closemenu':closeMenu();return;
- case 'go':S.scr=v==='Workout'?(S.w?'workout':'today'):v==='Profile'?'profile':v==='History'?'history':v==='Settings'?'settings':v==='Import'?'import':(S.w?'workout':'today');render();if(S.menu)closeMenu();return;
+ case 'go':S.scr=v==='Workout'?(S.w?'workout':'today'):v==='Exercises'?'exercises':v==='Profile'?'profile':v==='History'?'history':v==='Settings'?'settings':v==='Import'?'import':(S.w?'workout':'today');render();if(S.menu)closeMenu();return;
  case 'wd':S.detail=v!=null?S.log[+v]:DETAIL;S.scr='wdetail';break;
  case 'period':{blobClear();S.period=(S.period+1)%3;const box=$('#bubbles');if(!box){break;}
   const lbl=ph.querySelector('[data-act="period"]').previousElementSibling;if(lbl)lbl.textContent=['Last 12 months','Last 30 days','All time'][S.period];
@@ -497,8 +554,15 @@ function act(a){
  case 'grp':grpToggle(v);return;
  case 'ex':{const n=LIB[v][+w][0];if(VARIANT[n]&&LIB[v][+w][1]){S.choose=[v,+w];openOv('variant');return;}else newGroup(v,n);break;}
  case 'pick':{const [c,i]=S.choose;closeOv(()=>newGroup(c,LIB[c][i][0],v||null));return;}
+ case 'xgrp':grpToggle(v,'xopen');return;
+ case 'xex':depth(1,0,()=>{S.ex=[v,+w];S.exv=0;S.lastChart=null;S.scr='exdetail';});return;
+ case 'exv':S.exv=+v;render();return;
+ case 'exedit':openLayer('editOpen');return;
+ case 'closeedit':closeLayer('editOpen');return;
+ case 'exclear':closeLayer('editOpen',()=>setTimeout(()=>openOv('clear:'+v),0));return;
+ case 'doclear':{const n=LIB[S.ex[0]][S.ex[1]][0];S.cleared[n]=S.cleared[n]||{};S.cleared[n][v]=true;closeOv();return;}
  case 'closeov':if(S.ov){closeOv();return;}break;
- case 'back':if(!v&&S.scr==='logger'){const gi=S.cur;depth(-1,gi,()=>{S.scr='workout';});return;}S.scr=v||'workout';break;
+ case 'back':if(v==='exercises'&&S.scr==='exdetail'){depth(-1,0,()=>{S.scr='exercises';});return;}if(!v&&S.scr==='logger'){const gi=S.cur;depth(-1,gi,()=>{S.scr='workout';});return;}S.scr=v||'workout';break;
  case 'log':depth(1,+v,()=>{S.cur=+v;S.scr='logger';const g=S.w.groups[S.cur],f=g.sets.find(s=>!s.done)||g.sets[g.sets.length-1];if(f){S.weight=f.w;S.reps=f.r;}});return;
  case 'w-':S.weight=Math.max(0,S.weight-2.5);break;
  case 'w+':S.weight+=2.5;break;

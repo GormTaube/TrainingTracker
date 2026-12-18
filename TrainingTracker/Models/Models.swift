@@ -51,6 +51,8 @@ final class Exercise {
     var variants: [Variant] = []
     @Relationship(deleteRule: .cascade, inverse: \SetEntry.exercise)
     var sets: [SetEntry] = []
+    /// "Clear records" on the exercise page: Best only counts sets from this date on.
+    var recordsResetAt: Date? = nil
 
     init(name: String,
          category: ExerciseCategory? = nil,
