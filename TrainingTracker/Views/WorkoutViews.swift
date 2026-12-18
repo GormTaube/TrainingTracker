@@ -318,6 +318,7 @@ struct ExerciseLogView: View {
     @State private var editing: SetEntry?
     @State private var didLoad = false
     @State private var showAim = false
+    @State private var showImport = false
     @State private var showTimer = false
     @State private var noteSet: SetEntry?
     @State private var noteText = ""
@@ -337,6 +338,7 @@ struct ExerciseLogView: View {
         let record = group.recordSet(in: workout)
         let aim = exercise.suggestion(variant: variant, before: workout)
         let kind = exercise.kind
+        let previous = exercise.previousSets(variant: variant, before: workout).filter { !$0.isWarmup }
 
         // Figma "02 Today - Workout 1 - Exercis".
         VStack(alignment: .leading, spacing: 0) {
@@ -380,11 +382,19 @@ struct ExerciseLogView: View {
 
             Hairline()
 
-            Text("Sets")
-                .type(.rounded(16))
-                .padding(.leading, 1)
-                .padding(.top, 23.5)
-                .padding(.bottom, 32)
+            // Figma: "Sets" at y 460, 24 pt import icon ending at x 377, top at y 456.
+            HStack(spacing: 0) {
+                Text("Sets")
+                    .type(.rounded(16))
+                    .padding(.leading, 1)
+                Spacer(minLength: 0)
+                if aim != nil || !previous.isEmpty {
+                    IconButton(.import, size: 24, label: "Import sets") { showImport = true }
+                }
+            }
+            .frame(height: 16)
+            .padding(.top, 23.5)
+            .padding(.bottom, 32)
 
             ScrollView {
                 VStack(spacing: 24) {
@@ -436,6 +446,14 @@ struct ExerciseLogView: View {
                               showTimer = false
                               onEndWorkout()
                           })
+            }
+            if showImport {
+                ZStack {
+                    OverlayDim { showImport = false }
+                    ChoiceCard(title: "Import sets", options: importOptions(aim: aim, previous: previous)) {
+                        showImport = false
+                    }
+                }
             }
         }
         .alert("Note", isPresented: Binding(get: { noteSet != nil }, set: { if !$0 { noteSet = nil } })) {
@@ -523,6 +541,36 @@ struct ExerciseLogView: View {
         if editing?.persistentModelID == set.persistentModelID { editing = nil }
         context.delete(set)
         try? context.save()
+    }
+
+    /// "Aim sets" and "Last sets", whichever there is.
+    private func importOptions(aim: Suggestion?, previous: [SetEntry]) -> [ChoiceCard.Option] {
+        var options: [ChoiceCard.Option] = []
+        if let aim {
+            options.append(ChoiceCard.Option(title: "Aim sets") {
+                addAimSets(aim)
+                showImport = false
+            })
+        }
+        if !previous.isEmpty {
+            options.append(ChoiceCard.Option(title: "Last sets") {
+                addLastSets(previous)
+                showImport = false
+            })
+        }
+        return options
+    }
+
+    /// Adds last session's working sets, weight and reps as they were, as planned sets.
+    private func addLastSets(_ previous: [SetEntry]) {
+        for set in previous {
+            context.insert(SetEntry(workout: workout, exercise: exercise, variant: variant, order: workout.nextOrder,
+                                    weightKg: set.weightKg, reps: set.reps, seconds: set.seconds,
+                                    distanceMeters: set.distanceMeters))
+        }
+        try? context.save()
+        if let first = previous.first { load(first) }
+        editing = nil
     }
 
     /// Adds the aim's sets (as many as last time's working sets) as planned sets.

@@ -250,25 +250,39 @@ struct ExercisePickerView: View {
     }
 }
 
-/// Sage card asking which variant to log, with a sage Cancel pill at the bottom.
-/// Figma: card 361 × 240 at y 500, radius 40; name (Mono 16) at x 48; options in Mono 32
-/// 80 pt apart with 48 pt arrows ending at x 345.
-struct VariantCard: View {
-    let exercise: Exercise
-    var onPick: (Variant?) -> Void
+/// Sage card at the bottom with a few choices and a sage Cancel pill under it.
+/// Figma "03b Add exercise - Pick exercise 2": card radius 40 ending 16 pt above Cancel;
+/// title (Mono 16) at x 48; options in Mono 32, 80 pt apart, with 48 pt arrows ending at x 345.
+struct ChoiceCard: View {
+    struct Option: Identifiable {
+        let title: String
+        let action: () -> Void
+        var id: String { title }
+    }
+
+    let title: String
+    let options: [Option]
     var onCancel: () -> Void
 
     var body: some View {
         VStack(spacing: 16) {
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 0) {
-                Text(exercise.name.uppercased())
+                Text(title.uppercased())
                     .type(.mono(16))
                     .padding(.top, 32)
                 VStack(alignment: .leading, spacing: 48) {
-                    option("Standard") { onPick(nil) }
-                    ForEach(exercise.sortedVariants) { variant in
-                        option(variant.name) { onPick(variant) }
+                    ForEach(options) { option in
+                        Button(action: option.action) {
+                            HStack(spacing: 0) {
+                                Text(option.title).type(.mono(32))
+                                Spacer(minLength: 8)
+                                IconView(.arrowRight, size: 48)
+                            }
+                            .frame(height: 32)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .padding(.top, 48)
@@ -286,23 +300,27 @@ struct VariantCard: View {
         .padding(.bottom, Theme.bottomInset)
         .ignoresSafeArea(edges: .bottom)
         .background(
-            Theme.charcoal.opacity(0.01)
+            Color.clear
+                .contentShape(Rectangle())
                 .ignoresSafeArea()
                 .onTapGesture(perform: onCancel)
         )
     }
+}
 
-    private func option(_ name: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 0) {
-                Text(name).type(.mono(32))
-                Spacer(minLength: 8)
-                IconView(.arrowRight, size: 48)
-            }
-            .frame(height: 32)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+/// Which variant to log: Standard, then the exercise's variants.
+struct VariantCard: View {
+    let exercise: Exercise
+    var onPick: (Variant?) -> Void
+    var onCancel: () -> Void
+
+    var body: some View {
+        ChoiceCard(title: exercise.name,
+                   options: [ChoiceCard.Option(title: "Standard") { onPick(nil) }]
+                       + exercise.sortedVariants.map { variant in
+                           ChoiceCard.Option(title: variant.name) { onPick(variant) }
+                       },
+                   onCancel: onCancel)
     }
 }
 
