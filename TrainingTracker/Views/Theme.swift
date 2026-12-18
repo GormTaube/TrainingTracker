@@ -49,17 +49,17 @@ enum Theme {
     // MARK: Muscle groups
 
     /// Colour dot for a muscle group, by name. Unknown groups get a neutral grey.
-    /// Night versions: same hues, darker and a little muted for the black base; dark browns lifted.
+    /// Night versions: same hues, about 40 % of day brightness and muted, so they sit quietly on black.
     static func color(forGroup name: String?) -> Color {
         switch (name ?? "").lowercased() {
-        case "legs": Color(day: 0xDEC956, night: 0xA8962E)
-        case "back": Color(day: 0xF8BCC7, night: 0xB77F8A)
-        case "chest": Color(day: 0xB57AC7, night: 0x8A529C)
-        case "shoulders": Color(day: 0x6D7EE7, night: 0x4A58B0)
-        case "biceps": Color(day: 0x80594A, night: 0x8C6352)
-        case "triceps": Color(day: 0x877C60, night: 0x857A5C)
-        case "abs": Color(day: 0x636E5E, night: 0x6A7864)
-        case "cardio": Color(day: 0x7DC8A3, night: 0x4F9A78)
+        case "legs": Color(day: 0xDEC956, night: 0x5E5420)
+        case "back": Color(day: 0xF8BCC7, night: 0x6B4A51)
+        case "chest": Color(day: 0xB57AC7, night: 0x4E3359)
+        case "shoulders": Color(day: 0x6D7EE7, night: 0x2E3668)
+        case "biceps": Color(day: 0x80594A, night: 0x553B31)
+        case "triceps": Color(day: 0x877C60, night: 0x4F4936)
+        case "abs": Color(day: 0x636E5E, night: 0x3E4838)
+        case "cardio": Color(day: 0x7DC8A3, night: 0x2D5745)
         default: Color(hex: 0xA6A6A0)
         }
     }

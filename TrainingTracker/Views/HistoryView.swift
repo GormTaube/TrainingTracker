@@ -262,29 +262,11 @@ struct BubbleChart: View {
                             }
                             .scaleEffect(selected == share.name ? 1.14 : 1)
                             .cardShadow(selected == share.name)
-                            .animation(.spring(response: 0.45, dampingFraction: 0.8), value: selected)
-                            // Tap feedback: a liquid wobble, squash wide then stretch tall, then settle.
-                            .keyframeAnimator(initialValue: CGSize(width: 1, height: 1),
-                                              trigger: selected == share.name ? selectionToken : -1) { view, scale in
-                                view.scaleEffect(x: scale.width, y: scale.height)
-                            } keyframes: { _ in
-                                KeyframeTrack(\.width) {
-                                    CubicKeyframe(1.08, duration: 0.1)
-                                    CubicKeyframe(0.91, duration: 0.11)
-                                    CubicKeyframe(1.04, duration: 0.11)
-                                    CubicKeyframe(0.98, duration: 0.12)
-                                    CubicKeyframe(1, duration: 0.16)
-                                }
-                                KeyframeTrack(\.height) {
-                                    CubicKeyframe(0.85, duration: 0.1)
-                                    CubicKeyframe(1.06, duration: 0.11)
-                                    CubicKeyframe(0.95, duration: 0.11)
-                                    CubicKeyframe(1.03, duration: 0.12)
-                                    CubicKeyframe(1, duration: 0.16)
-                                }
-                            }
+                            // One spring up, the aim card's.
+                            .animation(CardMotion.open, value: selected)
                             .contentShape(Circle())
-                            .onTapGesture { select(selected == share.name ? nil : share.name) }
+                            // While a blob is lifted, any tap (another blob too) only puts it down.
+                            .onTapGesture { select(selected == nil ? share.name : nil) }
                             .scaleEffect(shown ? (squeezed ? 0.78 : 1) : 0.001)
                             .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(0.26 + 0.06 * order), value: shown)
                             .animation(squeezed ? .easeIn(duration: 0.22).delay(0.045 * order)

@@ -125,7 +125,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 :root{--c-legs:#DEC956;--c-back:#F8BCC7;--c-chest:#B57AC7;--c-shoulders:#6D7EE7;--c-biceps:#80594A;--c-triceps:#877C60;--c-abs:#636E5E;--c-cardio:#7DC8A3}
 html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 /* night categories: same hues, darker and a little muted so they sit on black; the dark browns lifted */
-html.night{--c-legs:#A8962E;--c-back:#B77F8A;--c-chest:#8A529C;--c-shoulders:#4A58B0;--c-biceps:#8C6352;--c-triceps:#857A5C;--c-abs:#6A7864;--c-cardio:#4F9A78}
+html.night{--c-legs:#5E5420;--c-back:#6B4A51;--c-chest:#4E3359;--c-shoulders:#2E3668;--c-biceps:#553B31;--c-triceps:#4F4936;--c-abs:#3E4838;--c-cardio:#2D5745}
 #ver{position:absolute;left:0;right:0;top:3px;text-align:center;font:500 9px/12px var(--mono);letter-spacing:.2px;color:var(--ink);opacity:.45;z-index:80;pointer-events:none}
 .video #ver{display:none}
 /* history: bar grows in segment by segment, bubbles pop in largest first */
@@ -150,8 +150,8 @@ html.night{--c-legs:#A8962E;--c-back:#B77F8A;--c-chest:#8A529C;--c-shoulders:#4A
 #bubbles .bub::after{content:'';position:absolute;inset:-1px;border-radius:50%;background:var(--bg);opacity:0;transition:opacity .3s ease;pointer-events:none}
 #bubbles.focus .bub:not(.sel)::after{opacity:.88}
 #bubbles.focus .bub.sel{transform:scale(1.14);z-index:2;box-shadow:0 3px 3px -1px rgba(0,0,0,.32),0 20px 30px -6px rgba(0,0,0,.2),0 40px 80px rgba(0,0,0,.04)}
-/* tap feedback: a liquid wobble, squash wide then stretch tall, settling at 114 % */
-#bubbles .bub.sel.wob{animation:wobble .7s linear both}
+/* tap feedback: one spring up to 114 % (same spring as the aim card) */
+#bubbles.focus .bub.sel{transition:left .8s var(--spring),top .8s var(--spring),width .8s var(--spring),height .8s var(--spring),transform .6s var(--spring),opacity .3s ease,box-shadow .5s ease-out}
 @keyframes wobble{0%{transform:scale(1,1)}14%{transform:scale(1.22,.98)}30%{transform:scale(1.04,1.2)}46%{transform:scale(1.18,1.08)}62%{transform:scale(1.11,1.17)}80%{transform:scale(1.15,1.13)}100%{transform:scale(1.14,1.14)}}
 #bubbles .bub span{transition:opacity .2s ease}
 #bubbles.focus .bub.sel span{opacity:0}
@@ -170,7 +170,7 @@ html.night{--c-legs:#A8962E;--c-back:#B77F8A;--c-chest:#8A529C;--c-shoulders:#4A
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v21 · 18 Dec 21:54).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v22 · 18 Dec 22:00).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -377,7 +377,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}</div>`;
- h+=status(dark)+`<div id="ver">v21 · 18 Dec 21:54</div>`;
+ h+=status(dark)+`<div id="ver">v22 · 18 Dec 22:00</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -481,10 +481,10 @@ function blobSelect(el){const box=$('#bubbles');if(BL.el===el){blobClear();retur
  l.innerHTML=line(0,'m16',0,el.dataset.k.toUpperCase())+line(1,'r16',8,el.textContent.trim())+line(2,'r12',14,st.ex+' exercises')+line(3,'r12',6,st.sets+' sets')+line(4,'r12',6,st.reps+' reps')+line(5,'r12',6,st.kg+' kg');
  l.style.top=Math.max(336-8,Math.min(336+332-110,y+h/2-56))+'px';l.style.textAlign=right?'left':'right';
  if(right){l.style.left=(x+w+12)+'px';l.style.right='auto';}else{l.style.left='auto';l.style.right=(393-x+12)+'px';}
- el.classList.remove('wob');el.getBoundingClientRect();el.classList.add('wob');
+ 
  l.classList.remove('on');l.getBoundingClientRect();l.classList.add('on');
  clearTimeout(BL.t);BL.t=setTimeout(blobClear,4500);}
-ph.addEventListener('click',e=>{const bub=e.target.closest('#bubbles .bub');if(bub){blobSelect(bub);return;}if(BL.el){blobClear();if(!e.target.closest('[data-act]'))return;}
+ph.addEventListener('click',e=>{const bub=e.target.closest('#bubbles .bub');if(BL.el){blobClear();if(bub||!e.target.closest('[data-act]'))return;}if(bub){blobSelect(bub);return;}
  const sw=e.target.closest('.sw');if(sw&&performance.now()-(+sw.dataset.swiped||0)<300){e.stopPropagation();return;}
  const b=e.target.closest('[data-act]');if(swOpen&&!(b&&b.dataset.act.startsWith('delset'))){swClose();if(sw||!b)return;}swOpen=null;if(b)act(b.dataset.act);},true);
 setInterval(()=>{const c=$('#clock'),p=$('#pillclock');if(c)c.textContent=clockText();if(p)p.textContent=clockText();
