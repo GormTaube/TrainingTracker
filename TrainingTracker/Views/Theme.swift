@@ -5,22 +5,25 @@ import SwiftUI
 enum Theme {
     // MARK: Colours
 
-    /// Warm light grey page background.
-    static let background = Color(hex: 0xE6E5E3)
-    /// Text and primary buttons on the light background.
-    static let ink = Color(hex: 0x2B2D2C)
-    /// Dark surfaces: the menu and the add-exercise sheet.
-    static let charcoal = Color(hex: 0x2B2D2C)
-    /// Text on charcoal.
-    static let paper = Color(hex: 0xE6E5E3)
-    /// Floating cards: aim, edit, confirm ("App/Base A2").
-    static let sage = Color(hex: 0xC0C3B0)
-    /// Accent: charts, End workout, toggles.
-    static let accent = Color(hex: 0xDB714F)
-    /// Secondary text on the light background.
-    static let secondaryInk = Color(hex: 0x2B2D2C).opacity(0.6)
+    // Day and Night are the Figma file's two variable modes. Base A is the page, Base A2 the
+    // floating cards, Primary the text and dark surfaces, Accent the highlights.
+
+    /// Page background ("Base A"): warm light grey / black.
+    static let background = Color(day: 0xE6E5E3, night: 0x000000)
+    /// Text and primary buttons on the page ("Primary"): charcoal / deep red.
+    static let ink = Color(day: 0x2B2D2C, night: 0xA02500)
+    /// Dark surfaces: the menu and the add-exercise sheet ("Primary").
+    static let charcoal = ink
+    /// Text on charcoal ("Base A").
+    static let paper = background
+    /// Floating cards: aim, timer settings, choices ("Base A2"): sage / near black.
+    static let sage = Color(day: 0xC0C3B0, night: 0x151916)
+    /// Accent ("Accent"): charts, End workout, toggles.
+    static let accent = Color(day: 0xDB714F, night: 0xE03700)
+    /// Secondary text on the page.
+    static let secondaryInk = ink.opacity(0.6)
     /// Hairline dividers.
-    static let hairline = Color(hex: 0x2B2D2C).opacity(0.35)
+    static let hairline = ink.opacity(0.35)
 
     // MARK: Type (Figma text styles)
 
@@ -61,7 +64,28 @@ enum Theme {
     }
 }
 
+/// Day, Night or follow the phone. Stored under "appearance"; Settings changes it.
+enum Appearance: String, CaseIterable, Identifiable {
+    case system = "System", day = "Day", night = "Night"
+    var id: String { rawValue }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .day: .light
+        case .night: .dark
+        }
+    }
+}
+
 extension Color {
+    /// A colour that switches with the Day (light) and Night (dark) appearance.
+    init(day: UInt32, night: UInt32) {
+        self.init(uiColor: UIColor { traits in
+            UIColor(Color(hex: traits.userInterfaceStyle == .dark ? night : day))
+        })
+    }
+
     /// Colour from a 0xRRGGBB value.
     init(hex: UInt32) {
         self.init(red: Double((hex >> 16) & 0xFF) / 255,

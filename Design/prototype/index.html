@@ -38,7 +38,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .status{position:absolute;left:0;top:0;width:393px;height:48px;z-index:50;pointer-events:none;font:600 16.6px/22px -apple-system,system-ui,sans-serif;letter-spacing:-.33px}
 .status .t{position:absolute;left:17px;top:15px;width:56px;text-align:center}
 .status svg{position:absolute;right:20px;top:19px}
-.dim{position:absolute;inset:0;background:rgba(230,229,227,.7)}
+.dim{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent)}
 .card{position:absolute;border-radius:40px;box-shadow:var(--lift)}
 .scroll{position:absolute;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
 .scroll::-webkit-scrollbar{display:none}
@@ -46,9 +46,9 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .fade{transition:opacity .35s}
 /* timer plate */
 /* card motion: one spring for the plate, content builds in with a short stagger, faster close */
-:root{--spring:cubic-bezier(.22,.95,.3,1);--close:cubic-bezier(.45,0,.25,1);--lift:inset 0 0 0 1px #E6E5E3,0 3px 3px -1px rgba(0,0,0,.32),0 20px 30px -6px rgba(0,0,0,.2),0 40px 80px rgba(0,0,0,.04);--flat:inset 0 0 0 1px rgba(230,229,227,0),0 3px 3px -1px rgba(0,0,0,0),0 20px 30px -6px rgba(0,0,0,0),0 40px 80px rgba(0,0,0,0)}
+:root{--spring:cubic-bezier(.22,.95,.3,1);--close:cubic-bezier(.45,0,.25,1);--lift:inset 0 0 0 1px var(--bg),0 3px 3px -1px rgba(0,0,0,.32),0 20px 30px -6px rgba(0,0,0,.2),0 40px 80px rgba(0,0,0,.04);--flat:inset 0 0 0 1px rgba(230,229,227,0),0 3px 3px -1px rgba(0,0,0,0),0 20px 30px -6px rgba(0,0,0,0),0 40px 80px rgba(0,0,0,0)}
 .layer{position:absolute;inset:0;z-index:30}
-.layer .dimL{position:absolute;inset:0;background:rgba(230,229,227,.7);opacity:0;transition:opacity .38s ease-out}
+.layer .dimL{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent);opacity:0;transition:opacity .38s ease-out}
 .layer .plate{position:absolute;right:16px;overflow:hidden;box-shadow:var(--lift);
  transition:width .6s var(--spring),height .6s var(--spring),top .6s var(--spring),border-radius .6s var(--spring),opacity .16s linear}
 .layer .plate::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
@@ -89,11 +89,12 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #cl.open .rise{transform:none;opacity:1;box-shadow:var(--lift)}
 #cl.open .rise.p{box-shadow:none}
 #cl.closing .rise{transition:transform .3s var(--close),opacity .22s ease-in .06s,box-shadow .2s ease-in}
-#cl .dimL.dark{background:rgba(43,45,44,.7)}
+#cl .dimL.dark{background:color-mix(in srgb,var(--ink) 70%,transparent)}
 .bub{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--ink);transition:all .5s var(--spring)}
-.tg{position:absolute;width:64px;height:32px;border-radius:16px;background:rgba(43,45,44,.4);transition:background .25s}
+.tg{position:absolute;width:64px;height:32px;border-radius:16px;background:color-mix(in srgb,var(--ink) 40%,transparent);transition:background .25s}
 .tg i{position:absolute;left:0;top:0;width:32px;height:32px;border-radius:16px;background:var(--ink);transition:transform .3s var(--spring),background .25s}
-.tg.on{background:rgba(219,113,79,.55)}.tg.on i{transform:translateX(32px);background:var(--acc)}
+.tg.on{background:color-mix(in srgb,var(--acc) 55%,transparent)}.tg.on i{transform:translateX(32px);background:var(--acc)}
+html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 @media(prefers-reduced-motion:reduce){.layer *,.layer{transition:none!important}}
 #splash{position:absolute;inset:0;background:var(--bg);z-index:60;transition:opacity .4s}
 #splash svg{position:absolute;left:35px;top:224px}
@@ -128,13 +129,16 @@ const COUNT={Legs:22,Back:18,Chest:14,Shoulders:21,Biceps:17,Triceps:15,Abs:8,Ca
 const VARIANT={'Leg Extension':'Single leg','Leg Press':'Single leg','Seated Calf Raise':'Single leg','Seated Leg Curl':'Single leg','Cable Row':'Single arm','Lateral Raise':'Single arm','Hammer Curl':'Single arm'};
 const LAST={'Barbell Front Squat':[[35,6],[35,6],[35,6]],'Cable Row · Single arm':[[20,8],[20,6],[20,5]]};
 let S;
+const S0appear=()=>localStorage.getItem('appear')||'System';
+const isNight=()=>S.appear==='Night'||(S.appear==='System'&&matchMedia('(prefers-color-scheme: dark)').matches);
+function applyAppear(){document.documentElement.classList.toggle('night',isNight());}
 function reset(){S={scr:'splash',menu:false,ov:null,timerOpen:false,open:null,choose:null,w:null,cur:null,weight:37.5,reps:8,
- rest:{end:0,paused:null},history:{days:2,ex:6,sets:24},note:'',ref:false,log:[],period:0,imp:{file:false,on:[1,1,0],done:false},exported:false,detail:null};}
+ rest:{end:0,paused:null},history:{days:2,ex:6,sets:24},note:'',ref:false,log:[],period:0,imp:{file:false,on:[1,1,0],done:false},exported:false,detail:null,appear:S0appear()};}
 reset();
 const now=()=>Date.now()/1000;
 const restLeft=()=>S.rest.paused!=null?S.rest.paused:Math.max(0,Math.round(S.rest.end-now()));
 const clockText=()=>ms(restLeft());
-const status=dark=>`<div class="status" style="color:${dark?'#E6E5E3':'#2B2D2C'}"><span class="t">9:41</span><svg width="78" height="13" viewBox="0 0 78 13" fill="currentColor"><rect x="0" y="8" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="7" rx="1"/><rect x="10" y="3.5" width="3" height="9.5" rx="1"/><rect x="15" y="1" width="3" height="12" rx="1"/><path d="M30 3.2a10 10 0 0 1 13 0l-1.3 1.4a8 8 0 0 0-10.4 0zM32.4 5.9a6.4 6.4 0 0 1 8.2 0l-1.3 1.4a4.5 4.5 0 0 0-5.6 0zM34.8 8.6a2.8 2.8 0 0 1 3.4 0l-1.7 1.9z"/><rect x="51" y=".5" width="24" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="53" y="2.5" width="20" height="8" rx="2"/><rect x="76" y="4.5" width="1.5" height="4" rx=".7" opacity=".4"/></svg></div>`;
+const status=dark=>`<div class="status" style="color:${isNight()?'#fff':dark?'var(--bg)':'var(--ink)'}"><span class="t">9:41</span><svg width="78" height="13" viewBox="0 0 78 13" fill="currentColor"><rect x="0" y="8" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="7" rx="1"/><rect x="10" y="3.5" width="3" height="9.5" rx="1"/><rect x="15" y="1" width="3" height="12" rx="1"/><path d="M30 3.2a10 10 0 0 1 13 0l-1.3 1.4a8 8 0 0 0-10.4 0zM32.4 5.9a6.4 6.4 0 0 1 8.2 0l-1.3 1.4a4.5 4.5 0 0 0-5.6 0zM34.8 8.6a2.8 2.8 0 0 1 3.4 0l-1.7 1.9z"/><rect x="51" y=".5" width="24" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="53" y="2.5" width="20" height="8" rx="2"/><rect x="76" y="4.5" width="1.5" height="4" rx=".7" opacity=".4"/></svg></div>`;
 const hdr=(title,right,left='')=>`${left}${title?t('m32',16,68,title):''}${right}${line(120,1)}`;
 // ---------- screens
 function today(){
@@ -248,7 +252,7 @@ function settings(){
  ${t('r12',16,220,'Apple Health')}${row(248,'Apple Health',tr('m16',377,8,'Connected'))}${t('r12',16,272,'Finished workouts are saved to Health.')}
  ${t('r12',16,316,'Data')}${row(344,'Import training data',icon('download',353,4,24),'go:Import')}${t('r12',16,368,'FitNotes 2 CSV: workouts and body tracker')}
  ${row(408,'Export training data',icon('upload',353,4,24),'export')}${t('r12',16,432,S.exported?'Saved Werks-2026-12-18.csv':'CSV, readable by FitNotes 2 and spreadsheets')}
- ${t('r12',16,476,'App')}${row(504,'Version',tr('m16',377,8,'0.1 Alpha'))}</div>`;}
+ ${t('r12',16,476,'App')}${row(504,'Appearance',tr('m16',377,8,S.appear),'appear')}${t('r12',16,528,'Day, Night, or follow the phone')}${row(572,'Version',tr('m16',377,8,'0.1 Alpha'))}</div>`;}
 const MERGE=[['Cable Single Arm Row','Cable Row (new) · Single arm'],['Leg Extension, Single Leg','Leg Extension · Single leg'],['Straight Arm Single Cable','Straight Arm Cable (new) · Single arm']];
 function importScr(){
  const f=S.imp.file,on=S.imp.on;let h=t('m32',16,144,'Import training<br>data','line-height:32px;white-space:normal;width:361px')+t('r12',16,216,'In FitNotes 2, export your workouts and your body tracker as CSV, save them to Files, then pick them here.','white-space:normal;width:240px');
@@ -278,6 +282,7 @@ function aimLayer(){
  </div></div></div>`;}
 // ---------- render
 function render(){
+ applyAppear();
  let h='',dark=false;
  if(S.scr==='today')h=today();
  else if(S.scr==='profile')h=profile();
@@ -325,6 +330,7 @@ function act(a){
  case 'wd':S.detail=v!=null?S.log[+v]:DETAIL;S.scr='wdetail';break;
  case 'period':S.period=(S.period+1)%3;{const old=[...ph.querySelectorAll('.bub')].map(b=>b.getBoundingClientRect());render();}break;
  case 'export':S.exported=true;break;
+ case 'appear':{const a=['System','Day','Night'];S.appear=a[(a.indexOf(S.appear)+1)%3];try{localStorage.setItem('appear',S.appear)}catch(e){}break;}
  case 'impfile':S.imp.file=true;break;
  case 'tog':{S.imp.on[+v]=!S.imp.on[+v];const b=ph.querySelector(`[data-act="tog:${v}"] .tg`);if(b){b.classList.toggle('on',!!S.imp.on[+v]);$('#mc').textContent=S.imp.on.filter(Boolean).length+20;return;}break;}
  case 'doimport':S.imp.done=true;break;

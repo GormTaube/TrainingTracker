@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @AppStorage("defaultRestSeconds") private var defaultRest = 120
     @AppStorage("healthConnected") private var healthConnected = false
+    @AppStorage("appearance") private var appearance: Appearance = .system
     @State private var editingRest = false
     @State private var draftRest = ""
     @State private var export: TrainingCSV?
@@ -53,7 +54,15 @@ struct SettingsView: View {
                             }
                         }
                         SettingsSection("App", top: 32) {
-                            SettingsRowLabel("Version", value: version)
+                            VStack(alignment: .leading, spacing: 28) {
+                                // Day / Night from the Figma variable modes; tap to step through.
+                                SettingsRow("Appearance", value: appearance.rawValue,
+                                            note: "Day, Night, or follow the phone") {
+                                    let all = Appearance.allCases
+                                    appearance = all[(all.firstIndex(of: appearance)! + 1) % all.count]
+                                }
+                                SettingsRowLabel("Version", value: version)
+                            }
                         }
                     }
                     .padding(.horizontal, Theme.margin)
