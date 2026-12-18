@@ -26,52 +26,59 @@ struct ActiveWorkoutView: View {
 
     var body: some View {
         let start = workout.startedAt ?? workout.date
+        // Figma "02 Today - Workout 2".
         ZStack(alignment: .bottomTrailing) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ScreenHeader(title: "Today") {
-                        TimerPill { showTimer = true }
-                    }
-
-                    HStack {
-                        Text("Started \(start.formatted(date: .omitted, time: .shortened))")
-                            .font(Theme.label)
-                        Spacer()
-                        Text(start, style: .timer)
-                            .font(Theme.mono(16))
-                            .monospacedDigit()
-                    }
-                    .padding(.top, 14)
-                    .padding(.bottom, 28)
-                    Hairline()
-
-                    let groups = workout.groups
-                    if groups.isEmpty {
-                        Text("Tap + to add an exercise.")
-                            .font(Theme.label)
-                            .foregroundStyle(Theme.secondaryInk)
-                            .padding(.vertical, 24)
-                    }
-                    ForEach(groups) { group in
-                        Button {
-                            logging = LogTarget(exercise: group.exercise, variant: group.variant)
-                        } label: {
-                            WorkoutGroupBlock(group: group, workout: workout)
-                        }
-                        .buttonStyle(.plain)
-                        Hairline()
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(title: "Today") {
+                    TimerPill { showTimer = true }
                 }
                 .padding(.horizontal, Theme.margin)
-                .padding(.bottom, 120)
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 0) {
+                            Text("Started \(start.formatted(date: .omitted, time: .shortened))")
+                                .type(.rounded(16))
+                            Spacer(minLength: 0)
+                            Text(start, style: .timer)
+                                .type(.mono(16))
+                                .monospacedDigit()
+                                .padding(.trailing, 2)
+                        }
+                        .padding(.top, 15)
+                        .padding(.bottom, 32)
+                        Hairline()
+
+                        let groups = workout.groups
+                        if groups.isEmpty {
+                            Text("Tap + to add an exercise.")
+                                .type(.rounded(16))
+                                .foregroundStyle(Theme.secondaryInk)
+                                .padding(.vertical, 24)
+                        }
+                        ForEach(groups) { group in
+                            Button {
+                                logging = LogTarget(exercise: group.exercise, variant: group.variant)
+                            } label: {
+                                WorkoutGroupBlock(group: group, workout: workout)
+                            }
+                            .buttonStyle(.plain)
+                            Hairline()
+                        }
+                    }
+                    .padding(.horizontal, Theme.margin)
+                    .padding(.bottom, 120)
+                }
             }
 
+            // Figma: 80 pt circle at x 297, y 756 with a 40 pt plus.
             Button { showPicker = true } label: {
-                LineGlyph(kind: .plus, size: 38)
+                IconView(.plus)
                     .foregroundStyle(Theme.paper)
                     .frame(width: 80, height: 80)
                     .background(Theme.charcoal, in: Circle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Add exercise")
             .padding(.trailing, Theme.margin)
             .padding(.bottom, Theme.bottomInset)
@@ -79,6 +86,7 @@ struct ActiveWorkoutView: View {
         .ignoresSafeArea(edges: .bottom)
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
+        .figmaOverlay("workout")
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(item: $logging) { target in
             ExerciseLogView(workout: workout, exercise: target.exercise, variant: target.variant) {
@@ -86,7 +94,7 @@ struct ActiveWorkoutView: View {
                 confirmFinish = true
             }
         }
-        .sheet(isPresented: $showPicker, onDismiss: {
+        .fullScreenCover(isPresented: $showPicker, onDismiss: {
             // Open the logger once the picker has gone.
             if let picked { logging = picked }
             picked = nil
@@ -124,53 +132,68 @@ struct ActiveWorkoutView: View {
 }
 
 /// One exercise in the workout list: name, trend arrow and its sets.
+/// Figma: name 16 pt under the line, first set 16 pt under the name, sets 56 pt apart,
+/// 16 pt under the last set to the next line.
 struct WorkoutGroupBlock: View {
     let group: ExerciseGroup
     let workout: Workout
 
     var body: some View {
         let record = group.recordSet(in: workout)
-        // Figma: name 15 pt under the hairline, sets 56 pt apart.
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 15) {
-                GroupDot(group: group.exercise.category?.name)
-                Text(group.title.uppercased())
-                    .font(Theme.mono(16))
-                    .tracking(1)
-                    .lineLimit(1)
-                Spacer()
+        VStack(alignment: .leading, spacing: 16) {
+            ExerciseTitleRow(title: group.title, category: group.exercise.category?.name) {
                 if let trend = group.trend(in: workout) {
                     TrendArrow(trend: trend)
                 }
             }
-            .padding(.bottom, 3)
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 24) {
                 ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
-                    SetLine(number: index + 1, set: set,
+                    SetLine(number: index + 1, set: set, columns: .workout,
                             isRecord: set.persistentModelID == record?.persistentModelID)
                 }
             }
         }
-        .padding(.top, 13)
-        .padding(.bottom, 15)
+        .padding(.top, 15.5)
+        .padding(.bottom, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+}
+
+/// Colour dot at x 18 and the exercise name in Mono 16 capitals at x 42; trailing icon on the right.
+struct ExerciseTitleRow<Trailing: View>: View {
+    let title: String
+    let category: String?
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 0) {
+            GroupDot(group: category)
+                .padding(.leading, 2)
+            Text(title.uppercased())
+                .type(.mono(16))
+                .padding(.leading, 12)
+            Spacer(minLength: 8)
+            trailing
+        }
+        .frame(height: 16)
     }
 }
 
 struct TrendArrow: View {
     let trend: Trend
+    var size: CGFloat = 24
 
     var body: some View {
-        Image(systemName: name)
-            .font(.system(size: 22, weight: .ultraLight))
+        IconView(icon, size: size)
+            .rotationEffect(trend == .down ? .degrees(90) : .zero)
             .accessibilityLabel(label)
     }
 
-    private var name: String {
+    private var icon: AppIcon {
         switch trend {
-        case .up: "arrow.up.right"
-        case .same: "arrow.right"
-        case .down: "arrow.down.right"
+        case .up, .down: .arrowUpRight
+        case .same: .arrowRight
         }
     }
 
@@ -183,71 +206,93 @@ struct TrendArrow: View {
     }
 }
 
-/// One set: number, record star, then the big numbers. Sets not logged yet are faded.
+/// Where each part of a set line sits, in points from the content's left edge (Figma x − 16).
+/// The workout list and the logger differ by a point or two in the Figma file.
+struct SetColumns {
+    /// Right edge of the set number.
+    var numberRight: CGFloat
+    var starX: CGFloat
+    var starTop: CGFloat
+    /// Right edge of the first big number (weight).
+    var firstRight: CGFloat
+    /// Right edge of the second big number (reps).
+    var secondRight: CGFloat
+    /// Gap between a big number and its unit.
+    var unitGap: CGFloat = 4
+
+    /// "02 Today - Workout 2": number ends at x 24, star at (42, +4), weight ends at 187, reps at 260.
+    static let workout = SetColumns(numberRight: 8, starX: 26, starTop: 4, firstRight: 171, secondRight: 244)
+    /// "02 Today - Workout 1 - Exercis": number ends at x 21, star at (42, 0), weight ends at 186, reps at 259.
+    static let logger = SetColumns(numberRight: 5, starX: 26, starTop: 0, firstRight: 170, secondRight: 243)
+}
+
+/// One set, 32 pt high: number, record star, then the big numbers with small units.
+/// Sets not logged yet are faded.
 struct SetLine<Trailing: View>: View {
     let number: Int
     let set: SetEntry
+    var columns: SetColumns
     let isRecord: Bool
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        let kind = set.exercise?.kind ?? .weightReps
-        // Figma columns: number at x 16, star at x 45, weight ends at x 187,
-        // reps end at x 259; numbers and units are top-aligned like superscripts.
-        HStack(alignment: .top, spacing: 0) {
+        let values = self.values
+        ZStack(alignment: .topLeading) {
             Text("\(number)")
-                .font(Theme.rounded(11, weight: .light))
-                .padding(.top, 7)
-                .frame(width: 29, alignment: .leading)
-            Group {
-                if isRecord {
-                    Image(systemName: "star").accessibilityLabel("Record")
-                } else {
-                    Color.clear
-                }
+                .type(.rounded(12))
+                .endingAt(columns.numberRight)
+            if isRecord {
+                IconView(.star, size: 24)
+                    .accessibilityLabel("Record")
+                    .at(columns.starX, columns.starTop)
             }
-            .font(.system(size: 18, weight: .light))
-            .frame(width: 18, height: 18)
-            .padding(.top, 13)
-            if kind.usesWeight { BigValue(value: set.weightKg.oneDecimal, unit: "kg", width: 124, unitWidth: 22) }
-            if kind.usesDistance { BigValue(value: set.distanceMeters.clean, unit: "m", width: 124, unitWidth: 22) }
-            if kind.usesReps { BigValue(value: "\(set.reps)", unit: "reps", width: 47, unitWidth: 30) }
-            if kind.usesTime { BigValue(value: set.seconds.minutesSeconds, unit: "min", width: 100, unitWidth: 30) }
-            Spacer(minLength: 0)
+            if let first = values.first {
+                BigValue(value: first.value, unit: first.unit, right: columns.firstRight, gap: columns.unitGap)
+            }
+            if values.count > 1 {
+                BigValue(value: values[1].value, unit: values[1].unit, right: columns.secondRight, gap: columns.unitGap)
+            }
             trailing
-                .padding(.top, 7)
+                .trailing(0)
         }
+        .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .topLeading)
         .opacity(set.isDone ? 1 : 0.4)
+    }
+
+    /// Up to two numbers with units, in the order weight/distance, then reps/time.
+    private var values: [(value: String, unit: String)] {
+        let kind = set.exercise?.kind ?? .weightReps
+        var result: [(value: String, unit: String)] = []
+        if kind.usesWeight { result.append((set.weightKg.oneDecimal, "kg")) }
+        if kind.usesDistance { result.append((set.distanceMeters.clean, "m")) }
+        if kind.usesReps { result.append(("\(set.reps)", "reps")) }
+        if kind.usesTime { result.append((set.seconds.minutesSeconds, "min")) }
+        return result
     }
 }
 
 extension SetLine where Trailing == EmptyView {
-    init(number: Int, set: SetEntry, isRecord: Bool) {
-        self.init(number: number, set: set, isRecord: isRecord) { EmptyView() }
+    init(number: Int, set: SetEntry, columns: SetColumns, isRecord: Bool) {
+        self.init(number: number, set: set, columns: columns, isRecord: isRecord) { EmptyView() }
     }
 }
 
-/// Big mono number with a small unit up to the right.
+/// Mono 32 number ending at `right`, with a Rounded 12 unit 2 pt down to its right, like a superscript.
 struct BigValue: View {
     let value: String
     let unit: String
-    /// Width of the number, right-aligned.
-    var width: CGFloat
-    /// Width of the unit, left-aligned.
-    var unitWidth: CGFloat
+    let right: CGFloat
+    var gap: CGFloat = 4
 
     var body: some View {
-        HStack(alignment: .top, spacing: 3) {
+        ZStack(alignment: .topLeading) {
             Text(value)
-                .font(Theme.title)
+                .type(.mono(32))
                 .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .frame(width: width, alignment: .trailing)
+                .endingAt(right)
             Text(unit)
-                .font(Theme.rounded(10, weight: .light))
-                .padding(.top, 7)
-                .frame(width: unitWidth, alignment: .leading)
+                .type(.rounded(12))
+                .at(right + gap, 2)
         }
     }
 }
@@ -293,45 +338,19 @@ struct ExerciseLogView: View {
         let aim = exercise.suggestion(variant: variant, before: workout)
         let kind = exercise.kind
 
+        // Figma "02 Today - Workout 1 - Exercis".
         VStack(alignment: .leading, spacing: 0) {
-            ScreenHeader(title: "") {
-                TimerPill { showTimer = true }
-            }
-            .overlay(alignment: .topLeading) {
-                Button { dismiss() } label: {
-                    Image(systemName: "arrow.left")
-                        .font(.system(size: 30, weight: .ultraLight))
-                        .frame(width: 44, height: 44, alignment: .leading)
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 2)
-                .padding(.leading, 4)
-                .accessibilityLabel("Back")
-            }
+            ScreenHeader(leading: { BackButton() }, trailing: { TimerPill { showTimer = true } })
 
-            HStack(spacing: 15) {
-                GroupDot(group: exercise.category?.name)
-                Text(group.title.uppercased())
-                    .font(Theme.mono(16))
-                    .tracking(1)
-                    .lineLimit(1)
-                Spacer()
+            ExerciseTitleRow(title: group.title, category: exercise.category?.name) {
                 if aim != nil {
-                    Button { showAim = true } label: {
-                        Image(systemName: "scope")
-                            .font(.system(size: 30, weight: .ultraLight))
-                            .padding(.trailing, 4)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Aim")
+                    IconButton(.target, label: "Aim") { showAim = true }
                 }
             }
-            .frame(height: 34)
-            .padding(.top, 15)
-            .padding(.bottom, 42)
+            .padding(.top, 23)
 
-            // Figma: label caps at y 214 and 326, values 64 pt.
-            VStack(spacing: 19) {
+            // Labels at y 212 and 324, line at 436.
+            VStack(spacing: 28) {
                 if kind.usesWeight {
                     StepperField(label: perSide ? "Weight per side" : "Weight",
                                  value: weight.oneDecimal,
@@ -356,30 +375,26 @@ struct ExerciseLogView: View {
                                  onPlus: { seconds += 15 })
                 }
             }
-            .padding(.bottom, 20)
+            .padding(.top, 52)
+            .padding(.bottom, 28)
 
             Hairline()
 
             Text("Sets")
-                .font(Theme.label)
-                .padding(.top, 23)
-                .padding(.bottom, 24)
+                .type(.rounded(16))
+                .padding(.leading, 1)
+                .padding(.top, 23.5)
+                .padding(.bottom, 32)
 
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: 24) {
                     ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
-                        SetLine(number: index + 1, set: set,
+                        SetLine(number: index + 1, set: set, columns: .logger,
                                 isRecord: set.persistentModelID == record?.persistentModelID) {
-                            Button {
+                            IconButton(set.notes.isEmpty ? .commentAdd : .comment, size: 24, label: "Note") {
                                 noteText = set.notes
                                 noteSet = set
-                            } label: {
-                                Image(systemName: set.notes.isEmpty ? "plus.bubble" : "text.bubble")
-                                    .font(.system(size: 18, weight: .light))
-                                    .frame(width: 44, height: 30, alignment: .trailing)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Note")
                         }
                         .background(editing?.persistentModelID == set.persistentModelID ? Theme.sage.opacity(0.6) : .clear)
                         .contentShape(Rectangle())
@@ -400,6 +415,7 @@ struct ExerciseLogView: View {
         .ignoresSafeArea(edges: .bottom)
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
+        .figmaOverlay("logger")
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             guard !didLoad else { return }
@@ -540,6 +556,8 @@ struct ExerciseLogView: View {
 }
 
 /// "Weight" label, − and + buttons around a big number. Tap the number to type it.
+/// Figma: label (Rounded 16) at x 17; 56 pt − at x 17 and + ending at x 377, 28 pt under the label top;
+/// Mono 64 value ending at x 285, 24 pt under the label top.
 struct StepperField: View {
     let label: String
     let value: String
@@ -548,39 +566,29 @@ struct StepperField: View {
     var onTap: (() -> Void)?
 
     var body: some View {
-        // Figma: − at x 22, number 64 pt ending at x 282, + ending at x 371.
-        VStack(alignment: .leading, spacing: 0) {
-            Text(label).font(Theme.label)
-            HStack(spacing: 0) {
-                Button(action: onMinus) {
-                    LineGlyph(kind: .minus, size: 46)
-                        .padding(.leading, 6)
-                        .frame(width: 60, height: 76, alignment: .leading)
-                }
-                .accessibilityLabel("Less")
-                Spacer(minLength: 0)
-                Text(value)
-                    .font(Theme.mono(64))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .onTapGesture { onTap?() }
-                Color.clear.frame(width: 45, height: 1)
-                Button(action: onPlus) {
-                    LineGlyph(kind: .plus, size: 42)
-                        .padding(.trailing, 6)
-                        .frame(width: 50, height: 76, alignment: .trailing)
-                }
-                .accessibilityLabel("More")
-            }
-            .buttonStyle(.plain)
+        ZStack(alignment: .topLeading) {
+            Text(label)
+                .type(.rounded(16))
+                .at(1)
+            IconButton(.minus, size: 56, label: "Less", action: onMinus)
+                .at(1, 28)
+            Text(value)
+                .type(.mono(64))
+                .monospacedDigit()
+                .minimumScaleFactor(0.5)
+                .onTapGesture { onTap?() }
+                .endingAt(269, 24)
+            IconButton(.plus, size: 56, label: "More", action: onPlus)
+                .trailing(0, 28)
         }
+        .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .topLeading)
     }
 }
 
 // MARK: - Aim card
 
 /// Today's suggested weight and reps, with a button that adds them as planned sets.
+/// Figma "02 Today - Workout 1 - Overlay - Aim": sage card 361 × 390 at y 128, radius 40.
 struct AimCard: View {
     let title: String
     let aim: Suggestion
@@ -591,30 +599,22 @@ struct AimCard: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Theme.background.opacity(0.7)
-                .ignoresSafeArea()
-                .onTapGesture(perform: onClose)
+            OverlayDim(onTap: onClose)
 
-            // Figma: card from y 128, 32 pt padding, weight and reps right-aligned on each other.
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Aim for")
-                        Text(title.uppercased())
-                    }
-                    .font(Theme.mono(16))
-                    Spacer()
-                    CloseButton(action: onClose)
-                        .offset(x: 8, y: -8)
-                }
+            ZStack(alignment: .topLeading) {
+                IconButton(.close, label: "Close", action: onClose)
+                    .trailing(20, 20)
+                Text("Aim for")
+                    .type(.mono(16))
+                    .at(32, 32)
+                Text(title.uppercased())
+                    .type(.mono(16))
+                    .at(32, 52)
 
-                VStack(alignment: .leading, spacing: -12) {
-                    if aim.weightKg > 0 {
-                        aimValue(aim.weightKg.oneDecimal, unit: perSide ? "kg/side" : "kg")
-                    }
-                    aimValue("\(aim.reps)", unit: "reps")
+                if aim.weightKg > 0 {
+                    aimValue(aim.weightKg.oneDecimal, unit: perSide ? "kg/side" : "kg", top: 110)
                 }
-                .padding(.top, 44)
+                aimValue("\(aim.reps)", unit: "reps", top: 174)
 
                 VStack(alignment: .leading, spacing: 0) {
                     Text(aim.reason)
@@ -622,54 +622,64 @@ struct AimCard: View {
                         Text("Last · \(date.formatted(.dateTime.day().month())) – \(previous.map(\.summary).joined(separator: ", "))")
                     }
                 }
-                .font(Theme.rounded(11, weight: .light))
-                .padding(.top, -4)
+                .font(Theme.rounded(12))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(height: 24, alignment: .top)
+                .padding(.trailing, 32)
+                .at(32, 246)
 
                 Button("Add sets", action: onAddSets)
-                    .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 14))
-                    .padding(.top, 23)
+                    .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                    .padding(.horizontal, 32)
+                    .padding(.top, 294)
             }
-            .padding(.horizontal, 32)
-            .padding(.top, 24)
-            .padding(.bottom, 32)
+            .frame(height: 390, alignment: .topLeading)
             .foregroundStyle(Theme.ink)
-            .background(Theme.sage, in: RoundedRectangle(cornerRadius: 36))
-            .shadow(color: .black.opacity(0.12), radius: 20, y: 8)
+            .background(Theme.sage, in: RoundedRectangle(cornerRadius: 40))
+            .cardShadow()
             .padding(.horizontal, Theme.margin)
-            .padding(.top, 69)
+            .padding(.top, 128 - Theme.safeTop)
         }
+        .figmaOverlay("aim")
     }
 
-    private func aimValue(_ value: String, unit: String) -> some View {
-        HStack(alignment: .top, spacing: 4) {
+    /// Mono 64 number ending at card x 184, unit (Rounded 16) 6 pt down to its right.
+    private func aimValue(_ value: String, unit: String, top: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
             Text(value)
-                .font(Theme.mono(64))
+                .type(.mono(64))
                 .monospacedDigit()
-                .frame(width: 154, alignment: .trailing)
+                .endingAt(184)
             Text(unit)
-                .font(Theme.rounded(14, weight: .light))
-                .padding(.top, 10)
+                .type(.rounded(16))
+                .at(188, 6)
         }
+        .padding(.top, top)
     }
 }
 
-struct CloseButton: View {
-    var action: () -> Void
+/// The page under a floating card, faded to 30 % (Base A at 70 % on top). Tap to close.
+struct OverlayDim: View {
+    var onTap: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: 26, weight: .ultraLight))
-                .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Close")
+        Theme.background.opacity(0.7)
+            .ignoresSafeArea()
+            .onTapGesture(perform: onTap)
+    }
+}
+
+extension View {
+    /// Soft shadow under the floating cards: none above, long and faint below.
+    func cardShadow() -> some View {
+        shadow(color: .black.opacity(0.2), radius: 40, x: 0, y: 40)
     }
 }
 
 // MARK: - Rest timer
 
-/// Charcoal pill showing the rest countdown. Tap to open the timer card.
+/// Charcoal pill showing the rest countdown: 176 × 56, Mono 32. Tap to open the timer card.
 struct TimerPill: View {
     var action: () -> Void
     @Environment(RestTimer.self) private var timer
@@ -677,7 +687,7 @@ struct TimerPill: View {
     var body: some View {
         Button(action: action) {
             TimerText(timer: timer)
-                .font(Theme.title)
+                .type(.mono(32))
                 .monospacedDigit()
                 .foregroundStyle(Theme.paper)
                 .frame(width: 176, height: 56)
@@ -702,6 +712,7 @@ struct TimerText: View {
 }
 
 /// Timer controls and the End workout button.
+/// Figma "02 Today - Workout 1 - Overlay - Timer Settings": charcoal card 361 × 560 at y 56, radius 40.
 struct TimerCard: View {
     var onClose: () -> Void
     var onEndWorkout: () -> Void
@@ -711,59 +722,57 @@ struct TimerCard: View {
 
     var body: some View {
         ZStack {
-            Theme.background.opacity(0.7)
-                .ignoresSafeArea()
-                .onTapGesture(perform: onClose)
+            OverlayDim(onTap: onClose)
 
-            // Figma: card from y 58 to 615 over the header, clock 96 pt, End workout at the bottom.
             VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        Text("TIMER").font(Theme.mono(16))
-                        Spacer()
-                        CloseButton(action: onClose)
-                            .offset(x: 8)
-                    }
-                    .frame(height: 44)
+                ZStack(alignment: .topLeading) {
+                    Text("TIMER")
+                        .type(.mono(16))
+                        .at(32, 32)
+                    IconButton(.close, label: "Close", action: onClose)
+                        .trailing(20, 20)
 
                     TimerText(timer: timer)
-                        .font(Theme.mono(96))
+                        .type(.mono(96))
                         .monospacedDigit()
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 30)
+                        .centered(104)
 
-                    HStack {
-                        iconButton("square", label: "Stop") { timer.stop() }
-                        Spacer()
+                    IconButton(.stop, size: 56, label: "Stop") { timer.stop() }
+                        .at(32, 232)
+                    Group {
                         if timer.isPaused {
-                            iconButton("play", label: "Resume") { timer.resume() }
+                            Button { timer.resume() } label: {
+                                Image(systemName: "play")
+                                    .font(.system(size: 30, weight: .ultraLight))
+                                    .frame(width: 56, height: 56)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Resume")
                         } else {
-                            iconButton("pause", label: "Pause") { timer.pause() }
-                        }
-                        Spacer()
-                        iconButton("arrow.counterclockwise", label: "Restart") {
-                            if timer.totalSeconds > 0 { timer.reset() } else { timer.start(seconds: defaultRest) }
+                            IconButton(.pause, size: 56, label: "Pause") { timer.pause() }
                         }
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.top, 27)
+                    .centered(232)
+                    IconButton(.reset, size: 56, label: "Restart") {
+                        if timer.totalSeconds > 0 { timer.reset() } else { timer.start(seconds: defaultRest) }
+                    }
+                    .trailing(32, 232)
 
                     Text("Change")
-                        .font(Theme.label)
-                        .padding(.top, 22)
+                        .type(.rounded(16))
+                        .at(32, 312)
                     changeRow(sign: 1)
-                        .padding(.top, 16)
+                        .padding(.top, 352)
                     changeRow(sign: -1)
-                        .padding(.top, 28)
+                        .padding(.top, 456)
                 }
-                .padding(.horizontal, 31)
-                .padding(.top, 15)
-                .padding(.bottom, 35)
+                .frame(height: 560, alignment: .topLeading)
                 .foregroundStyle(Theme.paper)
-                .background(Theme.charcoal, in: RoundedRectangle(cornerRadius: 36))
-                .shadow(color: .black.opacity(0.2), radius: 20, y: 8)
+                .background(Theme.charcoal, in: RoundedRectangle(cornerRadius: 40))
+                .cardShadow()
+                .padding(.top, 56 - Theme.safeTop)
 
-                Spacer()
+                Spacer(minLength: 0)
 
                 Button("End workout", action: onEndWorkout)
                     .buttonStyle(PillButtonStyle(background: Theme.accent))
@@ -772,25 +781,17 @@ struct TimerCard: View {
             .padding(.bottom, Theme.bottomInset)
             .ignoresSafeArea(edges: .bottom)
         }
+        .figmaOverlay("timer")
     }
 
-    private func iconButton(_ name: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: name)
-                .font(.system(size: 42, weight: .ultraLight))
-                .frame(width: 56, height: 56)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-
-    /// "+ 15 60" or "− 15 60". Adding time with no timer running starts one.
+    /// 24 pt + or − at card x 32, then "15" ending at x 219 and "60" ending at x 329 (Mono 64).
+    /// Adding time with no timer running starts one.
     private func changeRow(sign: Int) -> some View {
-        HStack {
-            Image(systemName: sign > 0 ? "plus" : "minus")
-                .font(.system(size: 22, weight: .ultraLight))
-            Spacer()
+        ZStack(alignment: .topLeading) {
+            IconView(sign > 0 ? .plus : .minus, size: 24)
+                .at(32, 10)
             ForEach([15, 60], id: \.self) { step in
+                let right: CGFloat = step == 15 ? 219 : 329
                 Button {
                     let change = sign * step
                     if !timer.isActive {
@@ -800,34 +801,15 @@ struct TimerCard: View {
                     }
                 } label: {
                     Text("\(step)")
-                        .font(Theme.mono(64))
-                        .frame(width: 100, alignment: .trailing)
+                        .type(.mono(64))
+                        .frame(width: 78, alignment: .trailing)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(sign > 0 ? "Add \(step) seconds" : "Remove \(step) seconds")
+                .padding(.leading, right - 78)
             }
         }
-    }
-}
-
-// MARK: - Glyphs
-
-/// Thin − and + drawn as 1.5 pt lines, like the sketches (SF Symbols are heavier).
-struct LineGlyph: View {
-    enum Kind { case minus, plus }
-    let kind: Kind
-    let size: CGFloat
-    var weight: CGFloat = 1.5
-
-    var body: some View {
-        ZStack {
-            Rectangle().frame(width: size, height: weight)
-            if kind == .plus {
-                Rectangle().frame(width: weight, height: size)
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
     }
 }
 

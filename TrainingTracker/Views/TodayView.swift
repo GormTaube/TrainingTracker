@@ -17,7 +17,7 @@ struct TodayView: View {
                     .toolbar(.hidden, for: .navigationBar)
             }
         }
-        .sheet(item: $summary) { WorkoutSummaryView(workout: $0) }
+        .fullScreenCover(item: $summary) { WorkoutSummaryView(workout: $0) }
     }
 
     private func start() {
@@ -57,28 +57,26 @@ struct StartView: View {
         VStack(alignment: .leading, spacing: 0) {
             ScreenHeader(title: "Today")
 
-            // Figma: first big number's cap at y 317, the second's at y 529.
-            Color.clear.frame(height: workouts.isEmpty ? 140 : 180)
-
             if workouts.isEmpty {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 24) {
                     Text("No workouts yet")
-                        .font(Theme.rounded(40, weight: .light))
+                        .type(.rounded(32))
                     Text("Press Start to log your first one, or bring in your FitNotes 2 history.")
-                        .font(Theme.label)
-                        .foregroundStyle(Theme.secondaryInk)
+                        .font(Theme.rounded(16))
                     NavigationLink {
                         ImportView()
                     } label: {
                         HStack {
-                            Text("Import training data").font(Theme.mono(17))
+                            Text("Import training data").type(.mono(16))
                             Spacer()
-                            Image(systemName: "arrow.right").font(.system(size: 24, weight: .ultraLight))
+                            IconView(.arrowRight, size: 24)
                         }
                     }
                     .buttonStyle(.plain)
                 }
+                .padding(.top, 187)
             } else {
+                // Figma "01 Today - Start 2": big numbers at y 308 and 520, header line ends at 121.
                 Button { showScreen(.history) } label: {
                     BigStat(value: streak.weeks == 1 ? "1 week" : "\(streak.weeks) weeks",
                             labels: ["Your streak",
@@ -86,8 +84,7 @@ struct StartView: View {
                                      streak.time])
                 }
                 .buttonStyle(.plain)
-
-                Color.clear.frame(height: 101)
+                .padding(.top, 187)
 
                 if let last = workouts.first {
                     NavigationLink {
@@ -99,10 +96,11 @@ struct StartView: View {
                                          last.sets.count == 1 ? "1 set" : "\(last.sets.count) sets"])
                     }
                     .buttonStyle(.plain)
+                    .padding(.top, 108)
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 0)
 
             Button("Start", action: onStart)
                 .buttonStyle(PillButtonStyle())
@@ -112,36 +110,35 @@ struct StartView: View {
         .padding(.bottom, Theme.bottomInset)
         .ignoresSafeArea(edges: .bottom)
         .background(Theme.background.ignoresSafeArea())
+        .figmaOverlay("today")
     }
 }
 
-/// Big number with an arrow, and a row of small labels under it.
+/// Big number with an arrow, and a row of small labels 24 pt under it.
 struct BigStat: View {
     let value: String
-    /// Three labels: left, middle (starts at x 140) and right.
+    /// Three labels: left, middle (at Figma x 139) and right.
     let labels: [String]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text(value)
-                    .font(Theme.rounded(66, weight: .light))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Spacer()
-                Image(systemName: "arrow.right")
-                    .font(.system(size: 30, weight: .ultraLight))
-                    .padding(.trailing, 7)
-            }
+        ZStack(alignment: .topLeading) {
+            Text(value)
+                .type(.rounded(64))
+                .minimumScaleFactor(0.6)
+                .padding(.trailing, 56)
+            IconView(.arrowRight)
+                .trailing(0, 15)
             HStack(spacing: 0) {
                 Text(labels.first ?? "")
-                    .frame(width: 124, alignment: .leading)
+                    .frame(width: 123, alignment: .leading)
                 if labels.count > 1 { Text(labels[1]) }
-                Spacer()
+                Spacer(minLength: 0)
                 if labels.count > 2 { Text(labels[2]) }
             }
-            .font(Theme.label)
+            .type(.rounded(16))
+            .padding(.top, 88)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
 }
@@ -197,54 +194,162 @@ extension Date {
 
 // MARK: - After FINISH
 
+/// Figma "04 Workout done 2": totals, new records, exercises and a note,
+/// in a column from x 48 to 345 with 0.5 pt lines between the sections.
 struct WorkoutSummaryView: View {
-    let workout: Workout
+    @Bindable var workout: Workout
     @Environment(\.dismiss) private var dismiss
+    @State private var editingNote = false
+    @State private var draftNote = ""
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    LabeledContent("Duration", value: Duration.seconds(workout.duration ?? 0)
-                        .formatted(.time(pattern: .hourMinute)))
-                    LabeledContent("Exercises", value: "\(workout.groups.count)")
-                    LabeledContent("Sets done", value: "\(workout.sets.filter(\.isDone).count)")
-                    LabeledContent("Volume", value: "\(workout.volume.clean) kg")
-                    LabeledContent("Apple Health", value: workout.savedToHealth ? "Saved" : "Saving…")
-                }
+        VStack(spacing: 0) {
+            ScreenHeader(title: "Summary") {
+                IconButton(.close, label: "Close") { dismiss() }
+            }
+            .padding(.horizontal, Theme.margin)
 
-                let records = personalRecords
-                if !records.isEmpty {
-                    Section("New records") {
-                        ForEach(records, id: \.self) { Text($0) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(spacing: 8) {
+                        totalRow("Duration", Duration.seconds(workout.duration ?? 0).hoursMinutes)
+                        totalRow("Exercises", "\(workout.groups.count)")
+                        totalRow("Sets done", "\(workout.sets.filter(\.isDone).count)")
+                        totalRow("Volume", "\(workout.volume.formatted(.number.precision(.fractionLength(0...1))))kg")
+                        totalRow("Apple Health", workout.savedToHealth ? "Saved" : "Saving…")
                     }
-                }
+                    .padding(.top, 15)
+                    .padding(.bottom, 24)
 
-                Section("Exercises") {
-                    ForEach(workout.groups) { group in
-                        VStack(alignment: .leading) {
-                            Text(group.title)
-                            Text(group.sets.map(\.summary).joined(separator: ", "))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    let records = personalRecords
+                    if !records.isEmpty {
+                        Hairline()
+                        section("New record", icon: .star) {
+                            VStack(alignment: .leading, spacing: 24) {
+                                ForEach(records, id: \.name) { record in
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Text(record.name.uppercased()).type(.mono(16))
+                                        HStack(spacing: 0) {
+                                            Text("EST. 1RM").type(.rounded(16))
+                                            Spacer(minLength: 0)
+                                            Text("\(record.oneRepMax.clean)kg").type(.mono(16))
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(.top, 12)
+                            .padding(.bottom, 24)
                         }
                     }
+
+                    Hairline()
+                    section("Exercises") {
+                        VStack(alignment: .leading, spacing: 24) {
+                            ForEach(workout.groups) { group in
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack(spacing: 0) {
+                                        GroupDot(group: group.exercise.category?.name)
+                                        Text(group.title.uppercased())
+                                            .type(.mono(16))
+                                            .padding(.leading, 12)
+                                        Spacer(minLength: 8)
+                                        if let trend = group.trend(in: workout) {
+                                            TrendArrow(trend: trend, size: 16)
+                                        }
+                                    }
+                                    Text(group.sets.filter(\.isDone).map(\.summary).joined(separator: ", "))
+                                        .type(.rounded(12))
+                                        .padding(.leading, 25)
+                                }
+                            }
+                        }
+                        .padding(.top, 30)
+                        .padding(.bottom, 32)
+                    }
+
+                    Hairline()
+                    section("Notes") {
+                        Button {
+                            draftNote = workout.notes
+                            editingNote = true
+                        } label: {
+                            HStack(spacing: 0) {
+                                Text(workout.notes.isEmpty ? "How was the session?" : workout.notes)
+                                    .type(.rounded(16))
+                                Spacer(minLength: 8)
+                                IconView(workout.notes.isEmpty ? .commentAdd : .comment, size: 16)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 16)
+                        .padding(.bottom, 32)
+                    }
+
+                    Hairline()
+                    Text("Labor omnia vincit")
+                        .type(.rounded(12))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.top, 15.5)
                 }
+                .padding(.horizontal, 48)
+                .padding(.bottom, 32)
             }
-            .navigationTitle("Workout done")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } }
-            }
+        }
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .figmaOverlay("summary")
+        .alert("Notes", isPresented: $editingNote) {
+            TextField("How was the session?", text: $draftNote)
+            Button("Save") { workout.notes = draftNote }
+            Button("Cancel", role: .cancel) {}
         }
     }
 
+    /// Rounded 16 label, Mono 16 value ending at x 345; rows 24 pt apart.
+    private func totalRow(_ label: String, _ value: String) -> some View {
+        HStack(spacing: 0) {
+            Text(label).type(.rounded(16))
+            Spacer(minLength: 0)
+            Text(value).type(.mono(16))
+        }
+    }
+
+    /// Rounded 12 section label 15.5 pt under the line, with an optional 16 pt icon on the right.
+    private func section<Content: View>(_ title: String, icon: AppIcon? = nil,
+                                        @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Text(title).type(.rounded(12))
+                Spacer(minLength: 0)
+                if let icon { IconView(icon, size: 16) }
+            }
+            .frame(height: 12)
+            .padding(.top, 15.5)
+            content()
+        }
+    }
+
+    private struct Record {
+        let name: String
+        let oneRepMax: Double
+    }
+
     /// Exercises where today's best estimated 1RM beats every earlier day.
-    private var personalRecords: [String] {
+    private var personalRecords: [Record] {
         workout.groups.compactMap { group in
             let best = group.sets.filter(\.isDone).map(\.estimatedOneRepMax).max() ?? 0
             let before = group.exercise.bestOneRepMax(variant: group.variant, before: workout.date)
             guard best > 0, before > 0, best > before else { return nil }
-            return "\(group.title): est. 1RM \(best.clean) kg (was \(before.clean))"
+            return Record(name: group.title, oneRepMax: best)
         }
+    }
+}
+
+extension Duration {
+    /// "1h 04m"
+    var hoursMinutes: String {
+        let minutes = Int(components.seconds / 60)
+        return "\(minutes / 60)h " + String(format: "%02dm", minutes % 60)
     }
 }

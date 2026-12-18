@@ -53,7 +53,7 @@ struct RootView: View {
     }
 }
 
-/// Full-screen charcoal menu.
+/// Full-screen charcoal menu (Figma "01 Today - Start 1 - Menu").
 struct AppMenu: View {
     let current: AppScreen
     /// Called with the picked screen, or nil when closed.
@@ -61,40 +61,32 @@ struct AppMenu: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Same geometry as ScreenHeader: hairline at y 120, rows 124 pt apart.
-            VStack(spacing: 14) {
-                HStack {
-                    Spacer()
-                    Button { onClose(nil) } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 28, weight: .ultraLight))
-                            .padding(.trailing, 6)
-                            .frame(width: 44, height: 44, alignment: .trailing)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Close menu")
-                }
-                .frame(height: 44)
-                Hairline(color: Theme.paper)
+            ScreenHeader(title: "", lineColor: Theme.paper) {
+                IconButton(.close, label: "Close menu") { onClose(nil) }
             }
-            .padding(.top, 2)
 
-            ForEach(AppScreen.allCases) { screen in
+            // Figma: 0.5 pt lines every 124 pt from y 244; Mono 32 names centred
+            // between them, 1 pt in from the margin.
+            ForEach(Array(AppScreen.allCases.enumerated()), id: \.element) { index, screen in
                 Button { onClose(screen) } label: {
                     Text(screen.rawValue)
-                        .font(Theme.title)
-                        .padding(.leading, 2)
-                        .frame(maxWidth: .infinity, minHeight: 123, alignment: .leading)
+                        .type(.mono(32))
+                        .padding(.leading, 1)
+                        .frame(maxWidth: .infinity,
+                               minHeight: index == 0 ? 123 : 123.5,
+                               maxHeight: index == 0 ? 123 : 123.5,
+                               alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                Hairline(color: Theme.paper.opacity(0.5))
+                Hairline(color: Theme.paper)
             }
-            Spacer()
+            Spacer(minLength: 0)
         }
         .foregroundStyle(Theme.paper)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.charcoal.ignoresSafeArea())
+        .figmaOverlay("menu")
     }
 }

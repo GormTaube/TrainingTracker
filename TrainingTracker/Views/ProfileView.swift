@@ -21,52 +21,53 @@ struct ProfileView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ScreenHeader(title: "Profile")
-
-                    Button {
-                        draftName = name
-                        editingName = true
-                    } label: {
-                        // Figma: 196 pt circle at y 144; name starts at x 140, its last line
-                        // ends just above the circle's bottom; lines 31 pt apart.
-                        ZStack(alignment: .bottomLeading) {
-                            Circle()
-                                .fill(Theme.sage)
-                                .frame(width: 196, height: 196)
-                            VStack(alignment: .leading, spacing: -7) {
-                                ForEach(Array(nameLines.enumerated()), id: \.offset) { _, line in
-                                    Text(line)
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(title: "Profile")
+                    .padding(.horizontal, Theme.margin)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Button {
+                            draftName = name
+                            editingName = true
+                        } label: {
+                            // Figma "11 Profile 1": 196 pt circle at y 144; name in Mono 32 at x 139,
+                            // one word per line, the last line ending at the circle's bottom (y 340).
+                            ZStack(alignment: .bottomLeading) {
+                                Circle()
+                                    .fill(Theme.sage)
+                                    .frame(width: 196, height: 196)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    ForEach(Array(nameLines.enumerated()), id: \.offset) { _, line in
+                                        Text(line).type(.mono(32))
+                                    }
                                 }
+                                .opacity(name.isEmpty ? 0.5 : 1)
+                                .padding(.leading, 123)
                             }
-                            .font(Theme.title)
-                            .opacity(name.isEmpty ? 0.5 : 1)
-                            .padding(.leading, 124)
-                            .offset(y: 3)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 23)
-                    .padding(.bottom, 32)
+                        .buttonStyle(.plain)
+                        .padding(.top, 23)
+                        .padding(.bottom, 32)
 
-                    Hairline()
+                        Hairline()
 
-                    VStack(alignment: .leading, spacing: 29) {
-                        ForEach(Self.rows, id: \.kind) { row in
-                            MeasurementRow(title: row.kind,
-                                           unit: row.unit,
-                                           values: values(of: row.kind))
+                        VStack(alignment: .leading, spacing: 32) {
+                            ForEach(Self.rows, id: \.kind) { row in
+                                MeasurementRow(title: row.kind,
+                                               unit: row.unit,
+                                               values: values(of: row.kind))
+                            }
                         }
+                        .padding(.top, 23.5)
                     }
-                    .padding(.top, 21)
+                    .padding(.horizontal, Theme.margin)
                 }
-                .padding(.horizontal, Theme.margin)
             }
             .foregroundStyle(Theme.ink)
             .background(Theme.background.ignoresSafeArea())
+            .figmaOverlay("profile")
             .toolbar(.hidden, for: .navigationBar)
             .alert("Your name", isPresented: $editingName) {
                 TextField("Name", text: $draftName)
@@ -94,28 +95,29 @@ struct MeasurementRow: View {
     let values: [BodyMeasurement]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
+        // Figma: Rounded 12 labels (date at x 139, "Trend" right), Mono 32 values 8 pt below.
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
                 Text(title)
                     .frame(width: 123, alignment: .leading)
                 if let latest = values.first {
                     Text(latest.date.formatted(.dateTime.day().month(.abbreviated).year(.twoDigits)))
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 Text("Trend")
             }
-            .font(Theme.rounded(12, weight: .light))
+            .type(.rounded(12))
 
-            HStack(alignment: .firstTextBaseline) {
+            HStack(spacing: 0) {
                 if let latest = values.first {
                     Text("\(latest.value.formatted(.number.precision(.fractionLength(1))))\(unit)")
                 } else {
                     Text("No data")
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 Text(trend)
             }
-            .font(Theme.title)
+            .type(.mono(32))
         }
     }
 

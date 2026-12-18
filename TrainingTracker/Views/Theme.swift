@@ -13,7 +13,7 @@ enum Theme {
     static let charcoal = Color(hex: 0x2B2D2C)
     /// Text on charcoal.
     static let paper = Color(hex: 0xE6E5E3)
-    /// Floating cards: aim, edit, confirm.
+    /// Floating cards: aim, edit, confirm ("App/Base A2").
     static let sage = Color(hex: 0xC0C3B0)
     /// Accent: charts, End workout, toggles.
     static let accent = Color(hex: 0xDB714F)
@@ -22,29 +22,26 @@ enum Theme {
     /// Hairline dividers.
     static let hairline = Color(hex: 0x2B2D2C).opacity(0.35)
 
-    // MARK: Type
+    // MARK: Type (Figma text styles)
 
-    /// SF Mono, used for screen titles, exercise names and numbers.
-    static func mono(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .monospaced)
+    /// SF Mono Medium, tracking −2 %: "App/Mono/16", "App/Mono/32" and the big numbers (64, 96).
+    static func mono(_ size: CGFloat) -> Font {
+        .system(size: size, weight: .medium, design: .monospaced)
     }
 
-    /// SF Rounded, used for labels and body text.
-    static func rounded(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .rounded)
+    /// SF Pro Rounded Light: "App/Rounded/12", "/16", "/32", "/64".
+    static func rounded(_ size: CGFloat) -> Font {
+        .system(size: size, weight: .light, design: .rounded)
     }
 
-    /// Screen title, e.g. "Today", and large values. 32 pt everywhere in the sketches.
-    static let title = mono(32)
-    /// Small label, e.g. "Your streak".
-    static let label = rounded(15, weight: .light)
-
-    // MARK: Layout (points, measured on the 393 × 852 Figma frame)
+    // MARK: Layout (points on the 393 × 852 Figma frame)
 
     /// Side margin.
     static let margin: CGFloat = 16
     /// Space below a full-width pill button and the bottom of the screen.
     static let bottomInset: CGFloat = 16
+    /// Figma y of the top of the safe area (status bar height on a 393 × 852 iPhone).
+    static let safeTop: CGFloat = 59
 
     // MARK: Muscle groups
 
@@ -73,16 +70,132 @@ extension Color {
     }
 }
 
+// MARK: - Figma text
+
+/// A Figma text style. Every style in the file has line height = font size.
+enum FigmaType {
+    case mono(CGFloat)
+    case rounded(CGFloat)
+
+    var size: CGFloat {
+        switch self {
+        case .mono(let size), .rounded(let size): size
+        }
+    }
+
+    var font: Font {
+        switch self {
+        case .mono(let size): Theme.mono(size)
+        case .rounded(let size): Theme.rounded(size)
+        }
+    }
+
+    /// Figma letter spacing: −2 % on the mono styles.
+    var tracking: CGFloat {
+        switch self {
+        case .mono(let size): -0.02 * size
+        case .rounded: 0
+        }
+    }
+}
+
+extension View {
+    /// Sets a Figma text style and gives the text Figma's line box: as tall as the font size,
+    /// with the glyphs centred in it. A view placed at a Figma text layer's y then lines up exactly.
+    func type(_ type: FigmaType) -> some View {
+        font(type.font)
+            .tracking(type.tracking)
+            .lineLimit(1)
+            .frame(height: type.size)
+    }
+
+    /// Top-left corner at Figma (x, y), inside a top-leading ZStack.
+    func at(_ x: CGFloat, _ y: CGFloat = 0) -> some View {
+        padding(.leading, x).padding(.top, y)
+    }
+
+    /// Right edge at Figma x, top at y, inside a top-leading ZStack.
+    func endingAt(_ x: CGFloat, _ y: CGFloat = 0) -> some View {
+        frame(width: x, alignment: .trailing).padding(.top, y)
+    }
+
+    /// Right edge `inset` points in from the container's right edge, top at y.
+    func trailing(_ inset: CGFloat = Theme.margin, _ y: CGFloat = 0) -> some View {
+        frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.trailing, inset)
+            .padding(.top, y)
+    }
+
+    /// Centred horizontally, top at y.
+    func centered(_ y: CGFloat = 0) -> some View {
+        frame(maxWidth: .infinity).padding(.top, y)
+    }
+}
+
+// MARK: - Icons
+
+/// Gorm's icon set, exported from the Figma library as SVG (40 × 40 artboards, 2 pt lines).
+/// They are template images, so they take the foreground colour and scale cleanly.
+enum AppIcon: String {
+    case adjust, arrowLeft = "arrow-left", arrowRight = "arrow-right", arrowUpRight = "arrow-up-right"
+    case close, comment, commentAdd = "comment-add", delete, download, edit, `import`, menu
+    case minus, pause, plus, reset, search, star, starShine = "star-shine", stop, target, upload
+}
+
+/// An icon at a Figma size: 40, 56, 24 or 16.
+struct IconView: View {
+    let icon: AppIcon
+    var size: CGFloat = 40
+
+    init(_ icon: AppIcon, size: CGFloat = 40) {
+        self.icon = icon
+        self.size = size
+    }
+
+    var body: some View {
+        Image("icon-\(icon.rawValue)")
+            .resizable()
+            .renderingMode(.template)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// An icon button; the icon's Figma frame is its tap area.
+struct IconButton: View {
+    let icon: AppIcon
+    var size: CGFloat = 40
+    let label: String
+    var action: () -> Void
+
+    init(_ icon: AppIcon, size: CGFloat = 40, label: String, action: @escaping () -> Void) {
+        self.icon = icon
+        self.size = size
+        self.label = label
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            IconView(icon, size: size)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
 // MARK: - Building blocks
 
-/// Thin full-width line.
+/// Full-width line: 1 pt under the screen header, 0.5 pt between rows.
 struct Hairline: View {
-    var color: Color = Theme.hairline
+    var color: Color = Theme.ink
+    var thickness: CGFloat = 0.5
 
     var body: some View {
         Rectangle()
             .fill(color)
-            .frame(height: 1)
+            .frame(height: thickness)
     }
 }
 
@@ -98,8 +211,8 @@ struct GroupDot: View {
     }
 }
 
-/// Large rounded pill, e.g. "Start" and "Log set": 80 pt high, full width.
-/// With a corner radius it becomes a rounded rectangle (the Aim card's "Add sets").
+/// Full-width pill, e.g. "Start" and "Log set": 361 × 80, fully rounded, Rounded 32 label.
+/// With a corner radius it becomes the Aim card's "Add sets" (64 high, radius 16).
 struct PillButtonStyle: ButtonStyle {
     var background: Color = Theme.ink
     var foreground: Color = Theme.paper
@@ -108,61 +221,67 @@ struct PillButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Theme.rounded(30, weight: .light))
+            .type(.rounded(32))
             .foregroundStyle(foreground)
-            .frame(maxWidth: .infinity, minHeight: height)
+            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
             .background(background, in: RoundedRectangle(cornerRadius: cornerRadius ?? height / 2))
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
-/// Title row with the menu button and a hairline under it.
-struct ScreenHeader<Trailing: View>: View {
-    let title: String
+/// Header: 40 pt icon row 5 pt under the safe area (Figma y 64), title in Mono 32,
+/// and a 1 pt line at y 120.
+struct ScreenHeader<Leading: View, Trailing: View>: View {
+    var title: String = ""
+    var lineColor: Color = Theme.ink
+    @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        // Title cap at y 71, hairline at y 120 on the Figma frame.
-        // The row is 44 pt high; a taller trailing item (the timer pill) overflows it evenly.
-        VStack(spacing: 14) {
-            HStack {
-                Text(title)
-                    .font(Theme.title)
-                    .foregroundStyle(Theme.ink)
-                Spacer()
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                leading
+                if !title.isEmpty {
+                    Text(title).type(.mono(32))
+                }
+                Spacer(minLength: 0)
                 trailing
             }
-            .frame(height: 44)
-            Hairline(color: Theme.ink)
+            .frame(height: 40)
+            .padding(.top, 64 - Theme.safeTop)
+            .padding(.bottom, 16)
+            Hairline(color: lineColor, thickness: 1)
         }
-        .padding(.top, 2)
     }
 }
 
-extension ScreenHeader where Trailing == MenuButton {
+extension ScreenHeader where Leading == EmptyView {
+    init(title: String, lineColor: Color = Theme.ink, @ViewBuilder trailing: () -> Trailing) {
+        self.init(title: title, lineColor: lineColor, leading: { EmptyView() }, trailing: trailing)
+    }
+}
+
+extension ScreenHeader where Leading == EmptyView, Trailing == MenuButton {
     init(title: String) {
         self.init(title: title) { MenuButton() }
     }
 }
 
-/// Three-line menu icon that opens the app menu.
+/// Menu icon that opens the app menu.
 struct MenuButton: View {
     @Environment(\.openMenu) private var openMenu
 
     var body: some View {
-        Button(action: openMenu) {
-            VStack(alignment: .trailing, spacing: 8.5) {
-                Rectangle().frame(width: 32, height: 1.5)
-                Rectangle().frame(width: 24, height: 1.5)
-                Rectangle().frame(width: 32, height: 1.5)
-            }
-            .foregroundStyle(Theme.ink)
-            .padding(.trailing, 5)
-            .frame(width: 44, height: 44, alignment: .trailing)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Menu")
+        IconButton(.menu, label: "Menu", action: openMenu)
+    }
+}
+
+/// Back arrow at the header's left edge.
+struct BackButton: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        IconButton(.arrowLeft, label: "Back") { dismiss() }
     }
 }
 
@@ -171,6 +290,28 @@ extension View {
     func menuToolbar() -> some View {
         toolbar {
             ToolbarItem(placement: .topBarTrailing) { MenuButton() }
+        }
+    }
+}
+
+// MARK: - Figma fit check
+
+extension View {
+    /// Lays the Figma frame over the screen at 50 % so differences show up in the Simulator.
+    /// Off unless the app is launched with `-figmaOverlay YES`
+    /// (Xcode: Product › Scheme › Edit Scheme › Run › Arguments).
+    /// The reference images are in Assets.xcassets/FigmaReference, 393 × 852 like an iPhone 16.
+    func figmaOverlay(_ name: String) -> some View {
+        overlay {
+            if UserDefaults.standard.bool(forKey: "figmaOverlay") {
+                Image("figma-\(name)")
+                    .resizable()
+                    .frame(width: 393, height: 852)
+                    .opacity(0.5)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
         }
     }
 }

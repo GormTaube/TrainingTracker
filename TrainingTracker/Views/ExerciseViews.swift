@@ -87,9 +87,10 @@ struct ExerciseRowLabel: View {
     }
 }
 
-/// Sheet for adding an exercise to the running workout: first a muscle group
-/// from large tiles, then the exercise. Exercises with variants ask which one
-/// (e.g. Standard or Single arm). Search jumps straight to exercises.
+/// Full-screen charcoal sheet for adding an exercise to the running workout
+/// (Figma "03a Add exercise - Muscle group 2" and "03b … Pick exercise 2/3").
+/// Tap a muscle group to open its exercises in place; exercises with variants
+/// ask which one on a sage card. Search filters every exercise by name.
 struct ExercisePickerView: View {
     var onPick: (Exercise, Variant?) -> Void
 
@@ -97,84 +98,150 @@ struct ExercisePickerView: View {
     @Query(sort: \ExerciseCategory.sortOrder) private var categories: [ExerciseCategory]
     @Query(sort: \Exercise.name) private var all: [Exercise]
     @State private var search = ""
+    @State private var searching = false
+    @State private var openGroup: String?
     @State private var choosing: Exercise?
     @State private var showNew = false
+    @FocusState private var searchFocused: Bool
 
-    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+    private struct MuscleGroup: Identifiable {
+        let name: String
+        let exercises: [Exercise]
+        var id: String { name }
+    }
+
+    private var groups: [MuscleGroup] {
+        var result = categories.map { MuscleGroup(name: $0.name, exercises: $0.exercises.sorted { $0.name < $1.name }) }
+        let other = all.filter { $0.category == nil }
+        if !other.isEmpty { result.append(MuscleGroup(name: "Other", exercises: other)) }
+        return result
+    }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if search.isEmpty {
-                    ScrollView {
-                        LazyVGrid(columns: columns, spacing: 12) {
-                            ForEach(categories) { category in
-                                NavigationLink {
-                                    exerciseList(category.name, category.exercises.sorted { $0.name < $1.name })
-                                } label: {
-                                    CategoryTile(name: category.name, count: category.exercises.count)
-                                }
-                            }
-                            let other = all.filter { $0.category == nil }
-                            if !other.isEmpty {
-                                NavigationLink {
-                                    exerciseList("Other", other)
-                                } label: {
-                                    CategoryTile(name: "Other", count: other.count)
-                                }
-                            }
+        ZStack {
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(lineColor: Theme.paper, leading: {
+                    if searching {
+                        TextField("", text: $search, prompt: Text("Search").foregroundStyle(Theme.paper.opacity(0.5)))
+                            .font(Theme.mono(16))
+                            .tint(Theme.paper)
+                            .focused($searchFocused)
+                            .autocorrectionDisabled()
+                    } else {
+                        IconButton(.search, label: "Search") {
+                            searching = true
+                            searchFocused = true
                         }
-                        .padding()
+                        IconButton(.plus, label: "New exercise") { showNew = true }
+                            .padding(.leading, 8)
                     }
-                    .overlay {
-                        if all.isEmpty {
-                            ContentUnavailableView("No exercises yet",
-                                                   systemImage: "dumbbell",
-                                                   description: Text("Tap New, or import from FitNotes 2 in Settings."))
+                }, trailing: {
+                    IconButton(.close, label: "Close") {
+                        if searching {
+                            searching = false
+                            search = ""
+                        } else {
+                            dismiss()
                         }
                     }
-                } else {
-                    List {
-                        ForEach(all.filter { $0.name.localizedCaseInsensitiveContains(search) }) { row($0) }
+                })
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if searching && !search.isEmpty {
+                            exerciseRows(all.filter { $0.name.localizedCaseInsensitiveContains(search) })
+                                .padding(.top, 36)
+                        } else {
+                            ForEach(groups) { group in
+                                groupRow(group)
+                                Hairline(color: Theme.paper)
+                            }
+                        }
+                    }
+                }
+                .overlay {
+                    if all.isEmpty {
+                        Text("No exercises yet. Tap + to make one, or import from FitNotes 2 in Settings.")
+                            .font(Theme.rounded(16))
+                            .multilineTextAlignment(.center)
+                            .padding(32)
                     }
                 }
             }
-            .searchable(text: $search, prompt: "Search exercises")
-            .navigationTitle("Muscle group")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) { Button("New") { showNew = true } }
-            }
-            .sheet(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
-        }
-        .confirmationDialog(choosing?.name ?? "",
-                            isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
-                            titleVisibility: .visible) {
+            .padding(.horizontal, Theme.margin)
+            .opacity(choosing == nil ? 1 : 0.3)
+
             if let exercise = choosing {
-                Button("Standard") { pick(exercise, nil) }
-                ForEach(exercise.sortedVariants) { variant in
-                    Button(variant.name) { pick(exercise, variant) }
+                VariantCard(exercise: exercise,
+                            onPick: { pick(exercise, $0) },
+                            onCancel: { choosing = nil })
+            }
+        }
+        .foregroundStyle(Theme.paper)
+        .background(Theme.charcoal.ignoresSafeArea())
+        .sheet(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
+        .figmaOverlay(choosing != nil ? "picker-variant" : openGroup != nil ? "picker-open" : "picker")
+    }
+
+    /// Mono 32 name 22 pt under the line, Rounded 12 count 5 pt under it, 24 pt dot on the right.
+    /// Open: the dot moves to the right edge and the exercises follow, 48 pt apart.
+    private func groupRow(_ group: MuscleGroup) -> some View {
+        let isOpen = openGroup == group.name
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                openGroup = isOpen ? nil : group.name
+            } label: {
+                ZStack(alignment: .topLeading) {
+                    Text(group.name)
+                        .type(.mono(32))
+                        .at(1)
+                    Text(group.exercises.count == 1 ? "1 exercise" : "\(group.exercises.count) exercises")
+                        .type(.rounded(12))
+                        .at(1, 37)
+                    GroupDot(group: group.name, size: 24)
+                        .trailing(isOpen ? 0 : 8, isOpen ? 20 : 13)
                 }
+                .frame(maxWidth: .infinity, minHeight: 49, alignment: .topLeading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 22)
+            .padding(.bottom, 24)
+
+            if isOpen {
+                exerciseRows(group.exercises)
+                    .padding(.top, 36)
+                    .padding(.bottom, 52)
             }
         }
     }
 
-    private func exerciseList(_ title: String, _ exercises: [Exercise]) -> some View {
-        List {
-            ForEach(exercises) { row($0) }
+    /// Mono 16 names in capitals at x 17, "1 variant" ending at x 337, 24 pt arrow at the right edge.
+    private func exerciseRows(_ exercises: [Exercise]) -> some View {
+        VStack(alignment: .leading, spacing: 32) {
+            ForEach(exercises) { exercise in
+                Button {
+                    if exercise.variants.isEmpty { pick(exercise, nil) } else { choosing = exercise }
+                } label: {
+                    HStack(spacing: 0) {
+                        Text(exercise.name.uppercased())
+                            .type(.mono(16))
+                            .padding(.leading, 1)
+                        Spacer(minLength: 8)
+                        if !exercise.variants.isEmpty {
+                            Text(exercise.variants.count == 1 ? "1 variant" : "\(exercise.variants.count) variants")
+                                .type(.rounded(12))
+                                .offset(y: 2)
+                                .padding(.trailing, 16)
+                        }
+                        IconView(.arrowRight, size: 24)
+                    }
+                    .frame(height: 16)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func row(_ exercise: Exercise) -> some View {
-        Button {
-            if exercise.variants.isEmpty { pick(exercise, nil) } else { choosing = exercise }
-        } label: {
-            ExerciseRowLabel(exercise: exercise)
-        }
-        .tint(.primary)
     }
 
     private func pick(_ exercise: Exercise, _ variant: Variant?) {
@@ -183,22 +250,59 @@ struct ExercisePickerView: View {
     }
 }
 
-/// Large muscle-group button in the exercise picker.
-struct CategoryTile: View {
-    let name: String
-    let count: Int
+/// Sage card asking which variant to log, with a sage Cancel pill at the bottom.
+/// Figma: card 361 × 240 at y 500, radius 40; name (Mono 16) at x 48; options in Mono 32
+/// 80 pt apart with 48 pt arrows ending at x 345.
+struct VariantCard: View {
+    let exercise: Exercise
+    var onPick: (Variant?) -> Void
+    var onCancel: () -> Void
 
     var body: some View {
-        VStack(spacing: 4) {
-            Text(name)
-                .font(.title2.weight(.bold))
-            Text(count == 1 ? "1 exercise" : "\(count) exercises")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        VStack(spacing: 16) {
+            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(exercise.name.uppercased())
+                    .type(.mono(16))
+                    .padding(.top, 32)
+                VStack(alignment: .leading, spacing: 48) {
+                    option("Standard") { onPick(nil) }
+                    ForEach(exercise.sortedVariants) { variant in
+                        option(variant.name) { onPick(variant) }
+                    }
+                }
+                .padding(.top, 48)
+                .padding(.bottom, 32)
+            }
+            .padding(.horizontal, 32)
+            .foregroundStyle(Theme.ink)
+            .background(Theme.sage, in: RoundedRectangle(cornerRadius: 40))
+            .cardShadow()
+
+            Button("Cancel", action: onCancel)
+                .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
         }
-        .frame(maxWidth: .infinity, minHeight: 110)
-        .foregroundStyle(.primary)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        .padding(.horizontal, Theme.margin)
+        .padding(.bottom, Theme.bottomInset)
+        .ignoresSafeArea(edges: .bottom)
+        .background(
+            Theme.charcoal.opacity(0.01)
+                .ignoresSafeArea()
+                .onTapGesture(perform: onCancel)
+        )
+    }
+
+    private func option(_ name: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 0) {
+                Text(name).type(.mono(32))
+                Spacer(minLength: 8)
+                IconView(.arrowRight, size: 48)
+            }
+            .frame(height: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
