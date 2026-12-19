@@ -67,58 +67,58 @@ struct StartView: View {
     @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date, order: .reverse)
     private var workouts: [Workout]
 
+    /// Sketch "01 Today - Start 2/4/6" (19 Dec): Last workout and Training streak rows under the
+    /// header, then at the bottom what today is (Today · exercises · sets, the day's name in
+    /// Rounded 64) above Start now. Until Plan exists, today is a free workout.
     var body: some View {
         let streak = Streak(workouts: workouts)
         VStack(alignment: .leading, spacing: 0) {
             ScreenHeader(title: "Workout")
 
-            if workouts.isEmpty {
-                VStack(alignment: .leading, spacing: 24) {
-                    Text("No workouts yet")
-                        .type(.rounded(32))
-                    Text("Press Start to log your first one, or bring in your FitNotes 2 history.")
-                        .font(Theme.rounded(16))
-                    NavigationLink {
-                        ImportView()
-                    } label: {
-                        HStack {
-                            Text("Import training data").type(.mono(16))
-                            Spacer()
-                            IconView(.arrowRight, size: 24)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.top, 187)
-            } else {
-                // Figma "01 Today - Start 2": big numbers at y 308 and 520, header line ends at 121.
-                Button { showScreen(.history) } label: {
-                    BigStat(value: streak.weeks == 1 ? "1 week" : "\(streak.weeks) weeks",
-                            labels: ["Your streak",
-                                     streak.workouts == 1 ? "1 workout" : "\(streak.workouts) workouts",
-                                     streak.time])
+            if let last = workouts.first {
+                NavigationLink {
+                    WorkoutSummaryView(workout: last, style: .detail)
+                } label: {
+                    InfoRow(label: "Last workout",
+                            value: last.date.daysAgoText.lowercased() == "today" ? "Today" : last.date.daysAgoText,
+                            detail: Self.lastDetail(last))
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 187)
+                .padding(.top, 23)
 
-                if let last = workouts.first {
-                    NavigationLink {
-                        WorkoutSummaryView(workout: last, style: .detail)
-                    } label: {
-                        BigStat(value: last.date.daysAgoText,
-                                labels: ["Last workout",
-                                         last.groups.count == 1 ? "1 exercise" : "\(last.groups.count) exercises",
-                                         last.sets.count == 1 ? "1 set" : "\(last.sets.count) sets"])
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 108)
+                Button { showScreen(.history) } label: {
+                    InfoRow(label: "Training streak",
+                            value: streak.weeks == 1 ? "1 week" : "\(streak.weeks) weeks",
+                            detail: "\(streak.workouts) workouts, \(streak.time)")
                 }
+                .buttonStyle(.plain)
+                .padding(.top, 32)
+            } else {
+                NavigationLink {
+                    ImportView()
+                } label: {
+                    InfoRow(label: "No workouts yet", value: "Import training data",
+                            detail: "Bring in your FitNotes 2 history")
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 23)
             }
 
-            Spacer(minLength: 0)
+            Spacer(minLength: 24)
 
-            Button("Start new", action: onStart)
+            // Today: Rounded 16 row, then the name 31 pt above its first cap line (y 606 → 637).
+            HStack(spacing: 0) {
+                Text("Today").type(.rounded(16))
+                Spacer(minLength: 0)
+            }
+            Text("Free workout")
+                .type(.rounded(64))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 12)
+
+            Button("Start now", action: onStart)
                 .buttonStyle(PillButtonStyle())
+                .padding(.top, 60)
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, Theme.margin)
@@ -126,6 +126,39 @@ struct StartView: View {
         .ignoresSafeArea(edges: .bottom)
         .background(Theme.background.ignoresSafeArea())
         .figmaOverlay("today")
+    }
+
+    /// "6 exercises, 24 sets, 53min"
+    private static func lastDetail(_ w: Workout) -> String {
+        let sets = w.sets.filter(\.isDone).count
+        var parts = ["\(w.groups.count) \(w.groups.count == 1 ? "exercise" : "exercises")",
+                     "\(sets) \(sets == 1 ? "set" : "sets")"]
+        if let d = w.duration { parts.append("\(Int(d / 60))min") }
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// Rounded 12 label, Mono 16 value 16 pt below, Rounded 12 detail 8 pt below that, and a 24 pt
+/// arrow on the right level with the value (sketch "01 Today - Start 2").
+struct InfoRow: View {
+    let label: String
+    let value: String
+    let detail: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label).type(.rounded(12))
+            HStack(spacing: 0) {
+                Text(value).type(.mono(16))
+                Spacer(minLength: 8)
+                IconView(.arrowRight, size: 24)
+            }
+            .frame(height: 16)
+            .padding(.top, 16)
+            Text(detail).type(.rounded(12)).padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 

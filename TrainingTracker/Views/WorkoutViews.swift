@@ -120,7 +120,7 @@ struct ActiveWorkoutView: View {
         .toolbar(.hidden, for: .navigationBar)
         .overlay {
             if showPicker {
-                PickerReveal(isPresented: $showPicker) { exercise, variant in
+                AddExerciseSheet(isPresented: $showPicker) { exercise, variant in
                     // Stays in the workout even if no set gets logged (left out of the summary).
                     workout.add(exercise, variant: variant, in: context)
                     try? context.save()

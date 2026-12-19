@@ -81,17 +81,18 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* add-exercise list grows out of the + like the aim card: a charcoal circle opens from the 80 pt button,
    the + rises to the close spot and turns into the x, the list builds in */
 #pkW{position:absolute;inset:0;z-index:30}
-#pkL{position:absolute;inset:0;clip-path:circle(40px at 337px 796px);transition:clip-path .6s var(--spring)}
-#pkW.open #pkL{clip-path:circle(960px at 337px 796px)}
-#pkW.closing #pkL{transition:clip-path .42s var(--close) .04s}
-#pkL [data-act=closepicker]{visibility:hidden}
-#pkL .scr>*{opacity:0;transform:translateY(14px);filter:blur(3px);transition:opacity .25s ease-out,transform .5s var(--spring),filter .25s ease-out}
-#pkW.open #pkL .scr>*{opacity:1;transform:none;filter:none;transition-delay:.14s}
-#pkW.closing #pkL .scr>*{transition:opacity .14s ease-in,transform .2s ease-in,filter .14s;transition-delay:0s}
-.pkx{position:absolute;left:317px;top:776px;width:40px;height:40px;color:var(--bg);z-index:31;transition:left .6s var(--spring),top .6s var(--spring),transform .6s var(--spring)}
-.pkx .ic{left:0;top:0}
-#pkW.open .pkx{left:337px;top:64px;transform:rotate(135deg)}
-#pkW.closing .pkx{transition:left .42s var(--close),top .42s var(--close),transform .42s var(--close)}
+#pkW .dimL{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent);opacity:0;transition:opacity .38s ease-out}
+#pkW.open .dimL{opacity:1}
+#pkW .sheet{position:absolute;left:0;top:132px;width:393px;height:760px;border-radius:40px 40px 0 0;background:var(--ink);color:var(--bg);transform:translateY(760px);transition:transform .55s var(--spring);box-shadow:0 -20px 40px -10px rgba(0,0,0,.18)}
+#pkW.open .sheet{transform:none}
+#pkW.closing .sheet{transition:transform .36s var(--close)}
+#pkW.closing .dimL{transition:opacity .3s ease-in .05s}
+.chip{position:absolute;height:32px;border-radius:16px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bg) 35%,transparent);display:flex;align-items:center;gap:10px;padding:0 9px;white-space:nowrap;transition:opacity .25s,background-color .25s,color .25s}
+.chip .dot{position:static}
+.chip.on{background:var(--bg);color:var(--ink);box-shadow:none}
+.chip.off{opacity:.35}
+.pkrow{transition:opacity .25s}
+@keyframes pkin{from{opacity:0;transform:translateY(-8px);filter:blur(3px)}}
 #al .dimL{top:121px}
 #el .plate{top:64px;width:40px;height:40px;border-radius:20px;background:var(--sage);color:var(--ink);opacity:0;box-shadow:var(--flat)}
 #el.open .plate{top:57px;width:361px;height:538px;border-radius:40px;opacity:1;box-shadow:var(--lift)}
@@ -214,7 +215,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v31 · 19 Dec 10:19).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v32 · 19 Dec 13:52).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -252,12 +253,14 @@ const clockText=()=>ms(restLeft());
 const status=dark=>`<div class="status" style="color:${isNight()?'#fff':dark?'var(--bg)':'var(--ink)'}"><span class="t">9:41</span><svg width="78" height="13" viewBox="0 0 78 13" fill="currentColor"><rect x="0" y="8" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="7" rx="1"/><rect x="10" y="3.5" width="3" height="9.5" rx="1"/><rect x="15" y="1" width="3" height="12" rx="1"/><path d="M30 3.2a10 10 0 0 1 13 0l-1.3 1.4a8 8 0 0 0-10.4 0zM32.4 5.9a6.4 6.4 0 0 1 8.2 0l-1.3 1.4a4.5 4.5 0 0 0-5.6 0zM34.8 8.6a2.8 2.8 0 0 1 3.4 0l-1.7 1.9z"/><rect x="51" y=".5" width="24" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="53" y="2.5" width="20" height="8" rx="2"/><rect x="76" y="4.5" width="1.5" height="4" rx=".7" opacity=".4"/></svg></div>`;
 const hdr=(title,right,left='')=>`${left}${title?t('m32',16,68,title):''}${right}${line(120,1)}`;
 // ---------- screens
+function infoRow(y,act,label,value,detail){return `<button class="a" data-act="${act}" style="left:0;top:${y}px;width:393px;height:72px">${t('r12',17,0,label)}${t('m16',17,28,value)}${icon('arrow-right',353,24,24)}${t('r12',17,52,detail)}</button>`;}
 function today(){
  const h=S.history;
  return `<div class="scr">${hdr('Workout',ibtn('menu',337,64,40,'menu','Menu'))}
- <button class="a" data-act="history" style="left:0;top:300px;width:393px;height:120px">${t('r64',16,8,'7 weeks')}${icon('arrow-right',337,23)}${t('r16',16,96,'Your streak')}${t('r16',139,96,'54 workouts')}${tr('r16',377,96,'45h 32min')}</button>
- <button class="a" data-act="last" style="left:0;top:512px;width:393px;height:120px">${t('r64',16,8,h.days==0?'Today':h.days==1?'Yesterday':h.days+' days ago')}${icon('arrow-right',337,32)}${t('r16',16,96,'Last workout')}${t('r16',139,96,h.ex+' exercises')}${tr('r16',377,96,h.sets+' sets')}</button>
- <button class="pill r32" data-act="start">Start new</button></div>`;}
+ ${infoRow(144,'last','Last workout',h.days==0?'Today':h.days==1?'Yesterday':h.days+' days ago',`${h.ex} exercises, ${h.sets} sets, ${h.min||53}min`)}
+ ${infoRow(240,'history','Training streak','7 weeks','54 workouts, 45h 32min')}
+ ${t('r16',16,604,'Today')}${t('r64',16,632,'Free workout')}
+ <button class="pill r32" data-act="start">Start now</button></div>`;}
 function elapsedText(){const e=Math.max(0,Math.round(now()-S.w.start));return Math.floor(e/3600)+':'+String(Math.floor(e/60)%60).padStart(2,'0')+':'+String(e%60).padStart(2,'0');}
 function menuLive(){return t('m32',1,29,'Started<br>Workout','color:var(--acc);line-height:32px')+`<span class="dot" style="left:349px;top:32px;width:12px;height:12px;background:var(--acc)"></span>`+tr('r12',361,57,'Duration','',361)+`<div class="a m16 tr" id="menudur" style="right:0;top:73px">${elapsedText()}</div>`;}
 function menu(){
@@ -325,9 +328,15 @@ function groupList(px,openKey){
   if(open){y+=36;LIB[c].forEach(([n,v],k)=>{h+=`<button class="a" data-act="${px}ex:${c}:${k}" style="left:0;top:${y-8}px;width:393px;height:32px">${t('m16',17,8,n.toUpperCase())}${v?tr('r12',337,12,'1 variant'):''}${icon('arrow-right',353,4,24)}</button>`;y+=k<LIB[c].length-1?48:16;});y+=52-16;}
   h+=line(y);y+=.5;});
  return {h,y};}
-function picker(){const {h,y}=groupList('','open');
- return `<div class="scr charcoal">${ibtn('search',16,64,40,'noop','Search')}${ibtn('plus',64,64,40,'noop','New exercise')}${ibtn('close',337,64,40,'closepicker','Close')}${line(120,1)}
- <div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="height:${y-121+40}px;top:-121px">${h}</div></div></div>`;}
+function picker(){
+ const cats=Object.keys(LIB),f=S.pf||cats[0];let x=32,y=92,ch='';
+ cats.forEach(c=>{const w=Math.round(9+12+10+c.length*9.6+9);if(x+w>361){x=32;y+=38;}ch+=`<button class="chip m16 ${c===f?'on':'off'}" data-act="pf:${c}" style="left:${x}px;top:${y}px"><span class="dot" style="width:12px;height:12px;background:${CAT[c]}"></span>${c}</button>`;x+=w+4;});
+ let ly=y+32+23,rows='';
+ LIB[f].forEach(([n,v],k)=>{const ex=S.pv===k,dim=S.pv!=null&&!ex;
+  rows+=`<button class="a pkrow" data-act="pex:${f}:${k}" style="left:0;top:${ly}px;width:393px;height:40px;opacity:${dim?.4:1}">${dot(f,32,14)}${t('m16',52,12,n.toUpperCase())}</button>`;ly+=40;
+  if(ex){[['Standard',''],[VARIANT[n],VARIANT[n]]].forEach(([lab,val],j)=>{rows+=`<button class="a pkrow pkv" data-act="pick:${val}" style="left:0;top:${ly}px;width:393px;height:40px;animation:pkin .42s var(--spring) ${60+j*50}ms backwards">${t('m16',52,12,lab.toUpperCase())}${icon('arrow-right',52+lab.length*9.6+12,8,24)}</button>`;ly+=40;});}});
+ rows+=`<button class="a pkrow" data-act="noop" style="left:0;top:${ly+8}px;width:393px;height:40px;opacity:${S.pv!=null?.4:.6}">${icon('plus',26,8,24)}${t('m16',52,12,'NEW EXERCISE')}</button>`;
+ return `<div class="dimL" data-act="closepicker"></div><div class="sheet">${t('m16',32,32,'Add exercise')}${ibtn('close',321,20,40,'closepicker','Close')}${ch}${rows}</div>`;}
 const hm=d=>new Date(d*1000).toTimeString().slice(0,5);
 // ---------- Exercises tab (Figma 05 Exercises 1, 05b Muscle group 1, 06 Exercise detail 1)
 function exercisesScr(){const {h,y}=groupList('x','xopen');
@@ -476,7 +485,7 @@ function render(){
  else if(S.scr==='profile')h=profile();
  else if(S.scr==='workout')h=workout();
  else if(S.scr==='logger')h=logger();
- else if(S.scr==='picker'){if(S.pk)h=workout()+`<div id="pkW" class="${S.pk==='closing'?'open':''}"><div id="pkL">${picker()}</div><div class="pkx">${icon('plus',0,0)}</div></div>`;else{h=picker();dark=true;}}
+ else if(S.scr==='picker')h=workout()+`<div id="pkW" class="${S.pk?'':'open'}">${picker()}</div>`;
  else if(S.scr==='summary')h=summary();
  else if(S.scr==='history')h=history();
  else if(S.scr==='wdetail')h=summary(S.detail,true);
@@ -494,7 +503,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v31 · 19 Dec 10:19</div>`;
+ h+=status(dark)+`<div id="ver">v32 · 19 Dec 13:52</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -551,8 +560,8 @@ function depth(dir,gi,change){
   now.animate([{transform:'translateX(-131px)'},{transform:'none'}],{duration:D,easing:E});
   dim.animate([{opacity:.08},{opacity:0}],{duration:D,easing:E,fill:'forwards'});}
  setTimeout(()=>{ghost.remove();dim.remove();now.style.boxShadow='';now.style.zIndex='';},D+20);}
-function openPicker(){S.scr='picker';S.pk='opening';render();const w=$('#pkW');w.getBoundingClientRect();requestAnimationFrame(()=>w.classList.add('open'));clearTimeout(S.pt);S.pt=setTimeout(()=>{S.pk='';render();},680);}
-function closePicker(){S.pk='closing';render();const w=$('#pkW');w.getBoundingClientRect();w.classList.add('closing');w.classList.remove('open');clearTimeout(S.pt);S.pt=setTimeout(()=>{S.pk='';S.scr='workout';render();},500);}
+function openPicker(){S.scr='picker';S.pk='opening';S.pv=null;S.pf=S.pf||'Legs';render();const w=$('#pkW');w.getBoundingClientRect();requestAnimationFrame(()=>{w.classList.add('open');S.pk='';});}
+function closePicker(then){const w=$('#pkW');if(!w){S.scr='workout';then&&then();render();return;}S.pk='closing';w.classList.add('closing');w.classList.remove('open');clearTimeout(S.pt);S.pt=setTimeout(()=>{S.pk='';S.scr='workout';if(then)then();else render();},380);}
 function openMenu(){S.menu=true;S.menuState='';render();const el=$('#ml');el.getBoundingClientRect();requestAnimationFrame(()=>{S.menuState='open';el.classList.add('open');ph.classList.add('mo');ph.classList.remove('mc');setTimeout(()=>setStatus(true),120);});}
 function closeMenu(){const el=$('#ml');S.menuState='closing';if(el){el.getBoundingClientRect();el.classList.remove('open');el.classList.add('closing');}setStatus(false);ph.classList.add('mc');const pg=ph.querySelector(':scope>.scr');if(pg)pg.getBoundingClientRect();ph.classList.remove('mo');
  clearTimeout(S.mt);S.mt=setTimeout(()=>{S.menu=false;S.menuState='';ph.classList.remove('mc');render();},420);}
@@ -583,13 +592,15 @@ function act(a){
  case 'doimport':{S.imp.phase='working';render();const t0=performance.now();clearInterval(S.ip);S.ip=setInterval(()=>{const x=Math.min(1,(performance.now()-t0)/3200),e=$('#imppct');if(e)e.textContent=Math.floor((1-Math.pow(1-x,2.2))*99);},50);
   clearTimeout(S.it);S.it=setTimeout(()=>{clearInterval(S.ip);S.imp.phase='done';S.imp.done=true;S.imp.file=false;render();},3300);return;}
  case 'impdone':S.imp.phase=null;S.scr='import';break;
- case 'start':S.w={start:now(),groups:[]};S.scr='picker';break;
+ case 'start':S.w={start:now(),groups:[]};S.scr='workout';render();setTimeout(openPicker,250);return;
  case 'history':case 'last':break;
  case 'add':openPicker();return;
  case 'closepicker':closePicker();return;
+ case 'pf':S.pf=v;S.pv=null;render();return;
+ case 'pex':{const k=+w,n=LIB[v][k][0];if(VARIANT[n]&&LIB[v][k][1]){S.pv=S.pv===k?null:k;render();return;}closePicker(()=>{newGroup(v,n);S.scr='workout';render();depth(1,S.cur,()=>{S.scr='logger';});});return;}
  case 'grp':grpToggle(v);return;
  case 'ex':{const n=LIB[v][+w][0];if(VARIANT[n]&&LIB[v][+w][1]){S.choose=[v,+w];openOv('variant');return;}else newGroup(v,n);break;}
- case 'pick':{const [c,i]=S.choose;closeOv(()=>newGroup(c,LIB[c][i][0],v||null));return;}
+ case 'pick':{if(S.scr==='picker'){const c=S.pf,i=S.pv;closePicker(()=>{newGroup(c,LIB[c][i][0],v||null);S.scr='workout';render();depth(1,S.cur,()=>{S.scr='logger';});});return;}const [c,i]=S.choose;closeOv(()=>newGroup(c,LIB[c][i][0],v||null));return;}
  case 'xgrp':grpToggle(v,'xopen');return;
  case 'xex':depth(1,0,()=>{S.ex=[v,+w];S.exv=0;S.lastChart=null;S.scr='exdetail';});return;
  case 'exv':S.exv=+v;render();return;
