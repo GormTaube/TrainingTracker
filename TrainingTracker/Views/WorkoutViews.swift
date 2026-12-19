@@ -22,7 +22,8 @@ struct ActiveWorkoutView: View {
     @State private var logging: LogTarget?
     @State private var showTimer = false
     @State private var confirmFinish = false
-    @State private var didOpenPicker = false
+    /// Workouts that already opened the add-exercise list on start.
+    @MainActor static var pickerShown: Set<PersistentIdentifier> = []
     @State private var swipedGroup: ExerciseGroup.Key?
 
     var body: some View {
@@ -138,8 +139,11 @@ struct ActiveWorkoutView: View {
         }
         .onAppear {
             // Right after START, go straight to choosing an exercise.
-            if workout.sets.isEmpty && workout.entries.isEmpty && !didOpenPicker {
-                didOpenPicker = true
+            // Only the first time this workout is shown: coming back from the menu (which builds
+            // the page again) lands on the workout, not on the add-exercise list.
+            let id = workout.persistentModelID
+            if workout.sets.isEmpty && workout.entries.isEmpty && !Self.pickerShown.contains(id) {
+                Self.pickerShown.insert(id)
                 showPicker = true
             }
         }
@@ -876,6 +880,9 @@ struct PickerReveal: View {
                     .foregroundStyle(Theme.paper)
                     .rotationEffect(.degrees(expanded ? 135 : 0))
                     .position(expanded ? spot : fab)
+                    // No overshoot: on the card spring the x flew past the close button's spot
+                    // and dropped back, so it looked like it jumped when the real one took over.
+                    .animation(.spring(response: 0.5, dampingFraction: 1), value: expanded)
                     .opacity(settled ? 0 : 1)
                     .allowsHitTesting(false)
             }
