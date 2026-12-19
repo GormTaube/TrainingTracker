@@ -744,8 +744,14 @@ struct AimOverlay: View {
                     Text("Aim for")
                         .type(.mono(16))
                         .at(32, 32)
+                    // Gorm (19 Dec): a 253 × 44 box, 16 pt clear of the X; long names wrap to a
+                    // second line and everything below stays put.
                     Text(title.uppercased())
                         .type(.mono(16))
+                        .lineSpacing(4)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
+                        .frame(width: 253, height: 44, alignment: .topLeading)
                         .at(32, 52)
                 }
                 .buildIn(1, shown: expanded)
