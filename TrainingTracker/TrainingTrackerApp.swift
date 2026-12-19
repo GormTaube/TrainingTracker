@@ -6,6 +6,14 @@ struct TrainingTrackerApp: App {
     @State private var restTimer = RestTimer()
     @State private var showSplash = true
     @AppStorage("appearance") private var appearance: Appearance = .system
+    /// The menu is open: the status bar turns light on the charcoal menu.
+    @State private var menuOpen = false
+
+    /// What the app draws in: the Appearance setting, or the phone's own setting.
+    private var drawnScheme: ColorScheme {
+        appearance.colorScheme
+            ?? (UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -18,7 +26,11 @@ struct TrainingTrackerApp: App {
                 }
             }
             .environment(restTimer)
-            .preferredColorScheme(appearance.colorScheme)
+            .onPreferenceChange(MenuOpenKey.self) { menuOpen = $0 }
+            // The status bar follows the window's colour scheme, so the window goes dark while
+            // the menu is open; the app itself keeps drawing in the scheme it was in.
+            .modifier(PinColorScheme(scheme: menuOpen ? drawnScheme : nil))
+            .preferredColorScheme(menuOpen ? .dark : appearance.colorScheme)
             .task {
                 try? await Task.sleep(for: .seconds(1.2))
                 withAnimation(.easeOut(duration: 0.4)) { showSplash = false }
@@ -33,5 +45,24 @@ struct TrainingTrackerApp: App {
             WorkoutExercise.self,
             BodyMeasurement.self,
         ])
+    }
+}
+
+/// Set by RootView while the menu is open (or opening).
+struct MenuOpenKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+/// Keeps the views in a given colour scheme while the window is forced into another one.
+private struct PinColorScheme: ViewModifier {
+    let scheme: ColorScheme?
+
+    func body(content: Content) -> some View {
+        if let scheme {
+            content.environment(\.colorScheme, scheme)
+        } else {
+            content
+        }
     }
 }

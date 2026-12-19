@@ -80,6 +80,7 @@ struct RootView: View {
         // home-indicator inset come and go (the Start new / Log set pills jumped when the menu
         // was added or removed). Pages keep their own 16 pt gap to the edge, as in Figma.
         .ignoresSafeArea(.container, edges: .bottom)
+        .preference(key: MenuOpenKey.self, value: menuOpen)
     }
 
     private func openMenu() {
