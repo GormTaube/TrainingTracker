@@ -904,7 +904,7 @@ extension View {
     }
 }
 
-extension WorkoutView {
+extension ActiveWorkoutView {
     /// Takes an exercise out of the live workout: its entry and every set logged for it.
     func remove(_ group: ExerciseGroup) {
         for entry in workout.entries where entry.exercise?.persistentModelID == group.exercise.persistentModelID
