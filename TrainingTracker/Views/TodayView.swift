@@ -261,7 +261,7 @@ struct WorkoutSummaryView: View {
                         }
                         totalRow("Exercises", "\(workout.groups.count)")
                         totalRow("Sets done", "\(workout.sets.filter(\.isDone).count)")
-                        totalRow("Volume", "\(workout.volume.formatted(.number.precision(.fractionLength(0...1))))kg")
+                        totalRow("Volume", "\(workout.volume.formatted(.number.locale(.werks).precision(.fractionLength(0...1))))kg")
                         if style == .summary {
                             totalRow("Apple Health", workout.savedToHealth ? "Saved" : "Saving…")
                         }
@@ -305,9 +305,20 @@ struct WorkoutSummaryView: View {
                                             TrendArrow(trend: trend, size: 16)
                                         }
                                     }
-                                    Text(group.sets.filter(\.isDone).map(\.summary).joined(separator: ", "))
+                                    let done = group.sets.filter(\.isDone)
+                                    Text(done.map(\.summary).joined(separator: ", "))
                                         .type(.rounded(12))
                                         .padding(.leading, 25)
+                                    // Set notes (sketch "04 Workout done 4"): "1. Pain in left shoulder",
+                                    // numbered by the set they were added on.
+                                    ForEach(Array(done.enumerated()), id: \.element.persistentModelID) { index, set in
+                                        if !set.notes.isEmpty {
+                                            Text("\(index + 1). \(set.notes)")
+                                                .type(.rounded(12))
+                                                .padding(.leading, 25)
+                                                .padding(.top, 3)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -407,6 +418,8 @@ extension Duration {
 /// Sage card at y 192 (361 × 288): ADD NOTES with an X, a bordered 93 pt text field and a Save
 /// pill. Opens like the other cards; the page behind fades to 30 %.
 struct NotesCard: View {
+    var title = "Add notes"
+    var placeholder = "How was the session?"
     let text: String
     var onSave: (String) -> Void
     var onClosed: () -> Void
@@ -423,7 +436,7 @@ struct NotesCard: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {
-                    Text("Add notes".uppercased())
+                    Text(title.uppercased())
                         .type(.mono(16))
                     Spacer(minLength: 8)
                     // Figma: 40 pt X centred on the title, 20 pt in from the card's right edge.
@@ -434,7 +447,7 @@ struct NotesCard: View {
                 .buildIn(0, shown: shown)
 
                 TextField("", text: $draft,
-                          prompt: Text("How was the session?").foregroundStyle(Theme.ink.opacity(0.4)),
+                          prompt: Text(placeholder).foregroundStyle(Theme.ink.opacity(0.4)),
                           axis: .vertical)
                     .font(Theme.rounded(16))
                     .tint(Theme.accent)

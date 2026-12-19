@@ -210,7 +210,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v28 · 19 Dec 09:19).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v29 · 19 Dec 09:47).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -254,10 +254,12 @@ function today(){
  <button class="a" data-act="history" style="left:0;top:300px;width:393px;height:120px">${t('r64',16,8,'7 weeks')}${icon('arrow-right',337,23)}${t('r16',16,96,'Your streak')}${t('r16',139,96,'54 workouts')}${tr('r16',377,96,'45h 32min')}</button>
  <button class="a" data-act="last" style="left:0;top:512px;width:393px;height:120px">${t('r64',16,8,h.days==0?'Today':h.days==1?'Yesterday':h.days+' days ago')}${icon('arrow-right',337,32)}${t('r16',16,96,'Last workout')}${t('r16',139,96,h.ex+' exercises')}${tr('r16',377,96,h.sets+' sets')}</button>
  <button class="pill r32" data-act="start">Start new</button></div>`;}
+function elapsedText(){const e=Math.max(0,Math.round(now()-S.w.start));return Math.floor(e/3600)+':'+String(Math.floor(e/60)%60).padStart(2,'0')+':'+String(e%60).padStart(2,'0');}
+function menuLive(){return t('m32',1,29,'Started<br>Workout','color:var(--acc);line-height:32px')+`<span class="dot" style="left:349px;top:32px;width:12px;height:12px;background:var(--acc)"></span>`+tr('r12',361,57,'Duration','',361)+`<div class="a m16 tr" id="menudur" style="right:0;top:73px">${elapsedText()}</div>`;}
 function menu(){
  const it=['Workout','Profile','Exercises','History','Settings'];
  return `<div id="ml" class="${S.menuState||''}"><div class="mpanel charcoal">${line(120,1)}
- ${it.map((n,k)=>`<button class="a" data-act="go:${n}" style="left:16px;top:${121+124*k}px;width:361px;height:123px">${t('m32',1,45,n)}</button>${line(244+124*k)}`).join('')}</div>
+ ${it.map((n,k)=>`<button class="a" data-act="go:${n}" style="left:16px;top:${121+124*k}px;width:361px;height:123px">${k===0&&S.w?menuLive():t('m32',1,45,n)}</button>${line(244+124*k)}`).join('')}</div>
  <button class="morph" data-act="closemenu" aria-label="Close menu"><span class="bar t1"><i class="pa"></i><i class="pb"></i></span><span class="bar m1"><i></i></span><span class="bar c1"><i></i></span></button></div>`;}
 function profile(){
  const rows=[['Weight','22 Oct 26','78.2kg','−0.2'],['Height','14 Jun 29','166.0cm','0'],['Lean body mass','','No data','0']];
@@ -274,7 +276,7 @@ function workout(){
  S.w.groups.forEach((g,gi)=>{
   const D=y;let h=`${dot(g.cat,18,18)}${t('m16',42,16,g.name.toUpperCase())}${g.sets.some(s=>s.done)?icon(g.up?'arrow-up-right':'arrow-right',353,12,24):''}`;
   const done=g.sets.filter(x=>x.done);
-  done.forEach((s,i)=>h+=setLine(s,i,48+56*i,WCOLS));
+  done.forEach((s,i)=>h+=setLine(s,i,48+56*i,WCOLS,s.note?icon('comment',353,48+56*i,24):''));
   const end=D+48+56*Math.max(0,done.length-1)+(done.length?32:0)+16;
   body+=`<button class="a" data-act="log:${gi}" style="left:0;top:${D}px;width:393px;height:${end-D}px">${h}</button>${line(end)}`;y=end;});
  return `<div class="scr">${hdr('Workout',ibtn('menu',337,64,40,'menu','Menu'))}${pillHTML(132)}${t('r16',16,136,'Started '+st.toTimeString().slice(0,5))}${t('m16',16,156,Math.floor(el/3600)+':'+String(Math.floor(el/60)%60).padStart(2,'0')+':'+String(el%60).padStart(2,'0'))}${line(200)}
@@ -287,7 +289,7 @@ function pillHTML(top=56){return `<button id="pill" class="a m32" data-act="time
 let AC=null;function beep(f,d){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.connect(g);g.connect(AC.destination);const t0=AC.currentTime;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.25,t0+.01);g.gain.setValueAtTime(.25,t0+d-.04);g.gain.linearRampToValueAtTime(0,t0+d);o.start(t0);o.stop(t0+d+.02);}catch(e){}}
 function logger(){
  const g=S.w.groups[S.cur];
- const sets=g.sets.map((s,i)=>{const T=8+56*i;return `<button class="a delbtn" data-act="delset:${i}" aria-label="Delete set" style="left:305px;top:${T-4}px;width:72px;height:40px;border-radius:20px;background:var(--acc);color:var(--bg);opacity:0">${icon('delete',24,8,24)}</button><div class="sw" data-i="${i}" style="position:absolute;left:0;top:${T}px;width:393px;height:32px;background:var(--bg)"><div style="position:absolute;left:0;top:${-T}px;width:393px">${setLine(s,i,T,LCOLS,ibtn('comment-add',353,T,24,'note:'+i,'Note'))}</div></div>`;}).join('');
+ const sets=g.sets.map((s,i)=>{const T=8+56*i;return `<button class="a delbtn" data-act="delset:${i}" aria-label="Delete set" style="left:263px;top:${T-4}px;width:114px;height:40px;border-radius:20px;background:var(--acc);color:var(--bg);opacity:0;z-index:3;pointer-events:none">${icon('delete',45,8,24)}</button><div class="sw" data-i="${i}" style="position:absolute;left:0;top:${T}px;width:393px;height:32px;background:var(--bg)"><div style="position:absolute;left:0;top:${-T}px;width:393px">${setLine(s,i,T,LCOLS,ibtn(s.note?'comment':'comment-add',353,T,24,'note:'+i,'Note',s.note?'color:var(--acc)':''))}</div></div>`;}).join('');
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back','Back')}${pillHTML()}${line(120,1)}
  ${dot(g.cat,18,146)}${t('m16',42,144,g.name.toUpperCase())}${LAST[g.name]?ibtn('target',337,132,40,'aim','Aim'):''}
  ${t('r16',17,212,'Weight')}${ibtn('minus',17,240,56,'w-','Less weight')}${tr('m64',285,236,fmt1(S.weight))}${ibtn('plus',321,240,56,'w+','More weight')}
@@ -364,10 +366,10 @@ function confirmCard(what){const T=what==='records'?'Clear records':'Clear histo
  ${st(2,`<button class="a r32" data-act="doclear:${what}" style="left:32px;top:190px;width:297px;height:64px;border-radius:16px;background:var(--ink);color:var(--bg)">Clear</button>`)}</div>
  <button class="pill r32 rise p" data-act="closeov" style="background:var(--sage);color:var(--ink)">Cancel</button></div>`;}
 /* Add notes (04 Workout done 3): sage card at y 192, ADD NOTES + X, bordered field, Save pill */
-function notesCard(){const v=(S.note||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function notesCard(){const si=S.noteSet,g=si!=null&&S.w&&S.w.groups[S.cur];const v=((si!=null&&g?g.sets[si].note:S.note)||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
- <div class="card drop" style="left:16px;top:192px;width:361px;height:288px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'ADD NOTES')+ibtn('close',301,19,40,'closeov','Close'))}
- ${st(1,`<textarea id="nt" class="r16" placeholder="How was the session?" style="position:absolute;left:32px;top:83px;width:297px;height:93px;box-sizing:border-box;padding:16px;border:1px solid var(--ink);border-radius:16px;background:transparent;color:var(--ink);caret-color:var(--acc);resize:none;outline:none;font-size:16px;line-height:20px">${v}</textarea>`)}
+ <div class="card drop" style="left:16px;top:192px;width:361px;height:288px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,si!=null?'SET '+(si+1)+' NOTE':'ADD NOTES')+ibtn('close',301,19,40,'closeov','Close'))}
+ ${st(1,`<textarea id="nt" class="r16" placeholder="${si!=null?'Note for this set':'How was the session?'}" style="position:absolute;left:32px;top:83px;width:297px;height:93px;box-sizing:border-box;padding:16px;border:1px solid var(--ink);border-radius:16px;background:transparent;color:var(--ink);caret-color:var(--acc);resize:none;outline:none;font-size:16px;line-height:20px">${v}</textarea>`)}
  ${st(2,`<button class="a r32" data-act="savenote" style="left:32px;top:192px;width:297px;height:64px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button>`)}</div></div>`;}
 function summary(w=S.w,detail=false){
  const done=w.groups.flatMap(g=>g.sets.filter(s=>s.done)),vol=done.reduce((a,s)=>a+s.w*s.r,0);
@@ -380,8 +382,9 @@ function summary(w=S.w,detail=false){
  const ln=yy=>`<div class="line" style="top:${yy}px;left:48px;right:48px"></div>`;
  if(rec){const best=Math.max(...rec.sets.filter(s=>s.done).map(s=>s.w*(1+s.r/30)));h+=ln(y)+t('r12',48,y+16,'New record')+icon('star',329,y+14,16)+t('m16',48,y+44,rec.name.toUpperCase())+t('r16',48,y+68,'EST. 1RM')+tr('m16',345,y+68,Math.round(best)+'kg');y+=108;}
  h+=ln(y)+t('r12',48,y+16,'Exercises');let e=y+58;
- w.groups.forEach(g=>{h+=dot(g.cat,48,e+2)+t('m16',72,e,g.name.toUpperCase())+icon(g.up?'arrow-up-right':'arrow-right',329,e,16)+t('r12',73,e+24,g.sets.filter(s=>s.done).map(s=>s.w+' kg × '+s.r).join(', '));e+=60;});
- y=e-60+36+32;const note=detail?w.note:S.note;h+=ln(y)+t('r12',48,y+16,'Notes')+`<button class="a" data-act="${detail?'noop':'notes'}" style="left:48px;top:${y+44}px;width:297px;height:16px">${t(detail?'m16':'r16',0,0,note||'How was the session?')}${detail?'':icon(note?'comment':'comment-add',281,0,16)}</button>`;y+=92;
+ w.groups.forEach(g=>{const dn=g.sets.filter(s=>s.done);h+=dot(g.cat,48,e+2)+t('m16',72,e,g.name.toUpperCase())+icon(g.up?'arrow-up-right':'arrow-right',329,e,16)+t('r12',73,e+24,dn.map(s=>s.w+' kg × '+s.r).join(', '));
+  let ny=e+47;dn.forEach((s,k)=>{if(s.note){h+=t('r12',73,ny,(k+1)+'. '+s.note.replace(/</g,'&lt;'));ny+=23;}});e=ny+13;});
+ y=e-60+36+32-0;const note=detail?w.note:S.note;h+=ln(y)+t('r12',48,y+16,'Notes')+`<button class="a" data-act="${detail?'noop':'notes'}" style="left:48px;top:${y+44}px;width:297px;height:16px">${t(detail?'m16':'r16',0,0,note||'How was the session?')}${detail?'':icon(note?'comment':'comment-add',281,0,16)}</button>`;y+=92;
  h+=ln(y)+tr('r12',345,y+16,'Labor omnia vincit');
  return `<div class="scr">${detail?hdr('','',ibtn('arrow-left',16,64,40,'back:history','Back')):hdr('Summary',ibtn('close',337,64,40,'closesummary','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60}px">${h}</div></div></div>`;}
 
@@ -481,7 +484,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v28 · 19 Dec 09:19</div>`;
+ h+=status(dark)+`<div id="ver">v29 · 19 Dec 09:47</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -606,19 +609,20 @@ function act(a){
  case 'tpause':S.rest=S.rest.paused!=null?{end:now()+S.rest.paused,paused:null}:{end:0,paused:restLeft()};break;
  case 'treset':S.rest={end:now()+120,paused:null};break;
  case 'tadd':{const d=+v,l=restLeft();if(S.rest.paused!=null)S.rest.paused=Math.max(0,l+d);else if(l>0)S.rest.end=now()+Math.max(0,l+d);else if(d>0)S.rest.end=now()+d;break;}
- case 'notes':openOv('notes');setTimeout(()=>{const n=$('#nt');if(n)n.focus();},350);return;
- case 'savenote':{const n=$('#nt');S.note=n?n.value.trim():S.note;closeOv();return;}
+ case 'note':S.noteSet=+v;openOv('notes');setTimeout(()=>{const n=$('#nt');if(n)n.focus();},350);return;
+ case 'notes':S.noteSet=null;openOv('notes');setTimeout(()=>{const n=$('#nt');if(n)n.focus();},350);return;
+ case 'savenote':{const n=$('#nt'),val=n?n.value.trim():'';if(S.noteSet!=null){S.w.groups[S.cur].sets[S.noteSet].note=val;S.noteSet=null;closeOv(()=>render());}else{S.note=val;closeOv();}return;}
  case 'closesummary':{const w=S.w;{const cats=[...new Set(w.groups.map(g=>g.cat))];w.end=now();w.title='Fri 18 Dec';w.note=S.note;w.groupsText=cats.length>1?cats.slice(0,-1).join(', ')+' and '+cats[cats.length-1]:(cats[0]||'');w.i=S.log.length;S.log.unshift(w);S.log.forEach((l,i)=>l.i=i);}S.history={days:0,ex:w.groups.length,sets:w.groups.reduce((a,g)=>a+g.sets.filter(s=>s.done).length,0)};S.w=null;S.scr='today';S.rest={end:0,paused:null};break;}
  default:return;}
  render();
 }
 // swipe a logged/planned set left to reveal Delete
 let SW=null,swOpen=null;const SPR='transform .38s cubic-bezier(.2,.9,.3,1)';
-function swSet(el,x,anim){el.style.transition=anim?SPR:'none';el.style.transform=`translateX(${x}px)`;const b=el.previousElementSibling;if(b){const k=Math.min(1,-x/88);b.style.transition=anim?'opacity .3s,transform .38s cubic-bezier(.2,.9,.3,1)':'none';b.style.opacity=k;b.style.transform=`scale(${.85+.15*k})`;}}
+function swSet(el,x,anim){el.style.transition=anim?SPR:'none';el.style.transform=`translateX(${x}px)`;const b=el.previousElementSibling;if(b){b.style.zIndex=3;const k=Math.min(1,-x/84);b.style.pointerEvents=k>.9?'auto':'none';b.style.transition=anim?'opacity .3s,transform .38s cubic-bezier(.2,.9,.3,1)':'none';b.style.opacity=k;b.style.transform=`scale(${.85+.15*k})`;}}
 function swClose(){if(swOpen&&swOpen.isConnected)swSet(swOpen,0,true);swOpen=null;}
-ph.addEventListener('pointerdown',e=>{const el=e.target.closest('.sw');if(!el)return;const sc=ph.getBoundingClientRect().width/393;SW={el,x0:e.clientX,y0:e.clientY,sc,base:el===swOpen?-88:0,dx:0,h:null,t:performance.now()};});
-ph.addEventListener('pointermove',e=>{if(!SW)return;const dx=(e.clientX-SW.x0)/SW.sc,dy=(e.clientY-SW.y0)/SW.sc;if(SW.h===null&&Math.hypot(dx,dy)>8)SW.h=Math.abs(dx)>Math.abs(dy);if(!SW.h)return;e.preventDefault();SW.dx=dx;let x=SW.base+dx;if(x>0)x=0;if(x<-88)x=-88-(-88-x)*.3;swSet(SW.el,x,false);});
-ph.addEventListener('pointerup',e=>{if(!SW)return;const s=SW;SW=null;if(!s.h)return;const v=s.dx/Math.max(1,performance.now()-s.t);const end=s.base+s.dx+v*120;if(swOpen&&swOpen!==s.el)swClose();if(end<-44){swSet(s.el,-88,true);swOpen=s.el;}else{swSet(s.el,0,true);if(swOpen===s.el)swOpen=null;}s.el.dataset.swiped=performance.now();});
+ph.addEventListener('pointerdown',e=>{const el=e.target.closest('.sw');if(!el)return;const sc=ph.getBoundingClientRect().width/393;SW={el,x0:e.clientX,y0:e.clientY,sc,base:el===swOpen?-84:0,dx:0,h:null,t:performance.now()};});
+ph.addEventListener('pointermove',e=>{if(!SW)return;const dx=(e.clientX-SW.x0)/SW.sc,dy=(e.clientY-SW.y0)/SW.sc;if(SW.h===null&&Math.hypot(dx,dy)>8)SW.h=Math.abs(dx)>Math.abs(dy);if(!SW.h)return;e.preventDefault();SW.dx=dx;let x=SW.base+dx;if(x>0)x=0;if(x<-84)x=-84-(-84-x)*.3;swSet(SW.el,x,false);});
+ph.addEventListener('pointerup',e=>{if(!SW)return;const s=SW;SW=null;if(!s.h)return;const v=s.dx/Math.max(1,performance.now()-s.t);const end=s.base+s.dx+v*120;if(swOpen&&swOpen!==s.el)swClose();if(end<-44){swSet(s.el,-84,true);swOpen=s.el;}else{swSet(s.el,0,true);if(swOpen===s.el)swOpen=null;}s.el.dataset.swiped=performance.now();});
 // tap a blob: the others fade, its name and share appear beside it until a tap elsewhere or 3 s
 let BL={el:null,t:0};
 function blobClear(){const box=$('#bubbles');if(!box)return;box.classList.remove('focus');box.querySelectorAll('.bub.sel').forEach(b=>b.classList.remove('sel'));
@@ -642,7 +646,7 @@ function blobSelect(el){const box=$('#bubbles');if(BL.el===el){blobClear();retur
 ph.addEventListener('click',e=>{const bub=e.target.closest('#bubbles .bub');if(BL.el){blobClear();if(bub||!e.target.closest('[data-act]'))return;}if(bub){blobSelect(bub);return;}
  const sw=e.target.closest('.sw');if(sw&&performance.now()-(+sw.dataset.swiped||0)<300){e.stopPropagation();return;}
  const b=e.target.closest('[data-act]');if(swOpen&&!(b&&b.dataset.act.startsWith('delset'))){swClose();if(sw||!b)return;}swOpen=null;if(b)act(b.dataset.act);},true);
-setInterval(()=>{const c=$('#clock'),p=$('#pillclock');if(c)c.textContent=clockText();if(p)p.textContent=clockText();
+setInterval(()=>{const md=$('#menudur');if(md&&S.w)md.textContent=elapsedText();const c=$('#clock'),p=$('#pillclock');if(c)c.textContent=clockText();if(p)p.textContent=clockText();
  {const pl=$('#pill');if(pl){const v=PILLC[pillState()].split(';');pl.style.background=v[0].split(':')[1];pl.style.color=v[1].split(':')[1];}
   const l=restLeft(),k=S.rest.end+':'+l;if(S.rest.end&&S.rest.paused==null&&S.beeped!==k){if(l>=1&&l<=3){S.beeped=k;beep(880,.14);}else if(l===0){S.beeped=k;beep(1320,.6);}}}
  if(S.scr==='workout'&&!S.timerOpen&&!S.menu&&!S.ov&&!(S.animUntil>Date.now())){const st=ph.querySelector('.scroll');const sc=st?st.scrollTop:0;render();const s2=ph.querySelector('.scroll');if(s2)s2.scrollTop=sc;}},1000);

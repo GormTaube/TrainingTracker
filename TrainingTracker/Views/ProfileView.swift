@@ -110,7 +110,7 @@ struct MeasurementRow: View {
 
             HStack(spacing: 0) {
                 if let latest = values.first {
-                    Text("\(latest.value.formatted(.number.precision(.fractionLength(1))))\(unit)")
+                    Text("\(latest.value.formatted(.number.locale(.werks).precision(.fractionLength(1))))\(unit)")
                 } else {
                     Text("No data")
                 }
@@ -126,7 +126,7 @@ struct MeasurementRow: View {
         guard values.count > 1 else { return "0" }
         let change = values[0].value - values[1].value
         if abs(change) < 0.05 { return "0" }
-        let text = abs(change).formatted(.number.precision(.fractionLength(1)))
+        let text = abs(change).formatted(.number.locale(.werks).precision(.fractionLength(1)))
         return change < 0 ? "−\(text)" : "+\(text)"
     }
 }

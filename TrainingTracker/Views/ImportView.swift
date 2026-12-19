@@ -115,9 +115,9 @@ struct ImportView: View {
     private var dataSummary: String {
         var parts: [String] = []
         if !setRows.isEmpty {
-            parts.append("\(setRows.count.formatted()) sets, \(Set(setRows.map(\.day)).count.formatted()) days")
+            parts.append("\(setRows.count.formatted(.number.locale(.werks))) sets, \(Set(setRows.map(\.day)).count.formatted(.number.locale(.werks))) days")
         }
-        if !bodyRows.isEmpty { parts.append("\(bodyRows.count.formatted()) body entries") }
+        if !bodyRows.isEmpty { parts.append("\(bodyRows.count.formatted(.number.locale(.werks))) body entries") }
         return parts.joined(separator: ", ")
     }
 
@@ -318,7 +318,7 @@ struct ImportProgressView: View {
         HStack(spacing: 0) {
             Text(label).type(.rounded(16))
             Spacer(minLength: 0)
-            Text(value.formatted()).type(.mono(16))
+            Text(value.formatted(.number.locale(.werks))).type(.mono(16))
         }
     }
 }

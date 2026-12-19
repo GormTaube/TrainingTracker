@@ -23,6 +23,7 @@ struct ActiveWorkoutView: View {
     @State private var showTimer = false
     @State private var confirmFinish = false
     @State private var didOpenPicker = false
+    @State private var swipedGroup: ExerciseGroup.Key?
 
     var body: some View {
         let start = workout.startedAt ?? workout.date
@@ -61,6 +62,10 @@ struct ActiveWorkoutView: View {
                         }
                         ForEach(groups) { group in
                             Button {
+                                if swipedGroup != nil {
+                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { swipedGroup = nil }
+                                    return
+                                }
                                 withAnimation(CardMotion.push) {
                                     logging = LogTarget(exercise: group.exercise, variant: group.variant)
                                 }
@@ -68,6 +73,10 @@ struct ActiveWorkoutView: View {
                                 WorkoutGroupBlock(group: group, workout: workout)
                             }
                             .buttonStyle(.plain)
+                            // Swipe left to take an exercise (and its sets) out of the workout.
+                            .swipeToDelete(id: group.id, open: $swipedGroup) {
+                                withAnimation(.snappy(duration: 0.3)) { remove(group) }
+                            }
                             Hairline()
                         }
                     }
@@ -102,6 +111,7 @@ struct ActiveWorkoutView: View {
                                 confirmFinish = true
                             },
                             onBack: { withAnimation(CardMotion.push) { logging = nil } })
+                .edgeSwipeBack { withAnimation(CardMotion.push) { logging = nil } }
                 .pushedIn()
                 .zIndex(1)
         }
@@ -170,7 +180,12 @@ struct WorkoutGroupBlock: View {
                 VStack(alignment: .leading, spacing: 24) {
                     ForEach(Array(done.enumerated()), id: \.element.persistentModelID) { index, set in
                         SetLine(number: index + 1, set: set, columns: .workout,
-                                isRecord: set.persistentModelID == record?.persistentModelID)
+                                isRecord: set.persistentModelID == record?.persistentModelID) {
+                            // Sketch "02 Workout 3 - Comment Added": a set with a note shows the comment icon.
+                            if !set.notes.isEmpty {
+                                IconView(.comment, size: 24).accessibilityLabel("Has a note")
+                            }
+                        }
                     }
                 }
             }
@@ -435,10 +450,12 @@ struct ExerciseLogView: View {
                     ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
                         SetLine(number: index + 1, set: set, columns: .logger,
                                 isRecord: set.persistentModelID == record?.persistentModelID) {
+                            // A set with a note shows the filled comment icon in Accent.
                             IconButton(set.notes.isEmpty ? .commentAdd : .comment, size: 24, label: "Note") {
                                 noteText = set.notes
                                 noteSet = set
                             }
+                            .foregroundStyle(set.notes.isEmpty ? Theme.ink : Theme.accent)
                         }
                         .background(editing?.persistentModelID == set.persistentModelID ? Theme.sage.opacity(0.6) : .clear)
                         .contentShape(Rectangle())
@@ -492,10 +509,14 @@ struct ExerciseLogView: View {
                 }
             }
         }
-        .alert("Note", isPresented: Binding(get: { noteSet != nil }, set: { if !$0 { noteSet = nil } })) {
-            TextField("Note for this set", text: $noteText)
-            Button("Save") { noteSet?.notes = noteText }
-            Button("Cancel", role: .cancel) {}
+        .overlay {
+            // The same sage card as the workout notes, for one set.
+            if let set = noteSet {
+                let number = (group.sets.firstIndex { $0.persistentModelID == set.persistentModelID } ?? 0) + 1
+                NotesCard(title: "Set \(number) note", placeholder: "Note for this set", text: set.notes) {
+                    set.notes = $0
+                } onClosed: { noteSet = nil }
+            }
         }
         .alert(typing?.rawValue ?? "", isPresented: Binding(get: { typing != nil }, set: { if !$0 { typing = nil } })) {
             TextField(typing?.rawValue ?? "", text: $typedText)
@@ -883,6 +904,53 @@ extension View {
     }
 }
 
+extension WorkoutView {
+    /// Takes an exercise out of the live workout: its entry and every set logged for it.
+    func remove(_ group: ExerciseGroup) {
+        for entry in workout.entries where entry.exercise?.persistentModelID == group.exercise.persistentModelID
+            && entry.variant?.persistentModelID == group.variant?.persistentModelID {
+            context.delete(entry)
+        }
+        for set in group.sets { context.delete(set) }
+        try? context.save()
+    }
+}
+
+/// Drag from the left edge to go back from a deeper page; the page follows the finger.
+private struct EdgeSwipeBack: ViewModifier {
+    var onBack: () -> Void
+    @State private var drag: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: drag)
+            .overlay(alignment: .leading) {
+                Color.clear
+                    .frame(width: 24)
+                    .contentShape(Rectangle())
+                    .ignoresSafeArea()
+                    .gesture(
+                        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                            .onChanged { drag = max(0, $0.translation.width) }
+                            .onEnded { value in
+                                if value.translation.width > 100 || value.predictedEndTranslation.width > 220 {
+                                    onBack()
+                                    withAnimation(CardMotion.push) { drag = 0 }
+                                } else {
+                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { drag = 0 }
+                                }
+                            }
+                    )
+            }
+    }
+}
+
+extension View {
+    func edgeSwipeBack(_ onBack: @escaping () -> Void) -> some View {
+        modifier(EdgeSwipeBack(onBack: onBack))
+    }
+}
+
 extension View {
     /// The page underneath while going deeper: it slides a third of the way out to the left
     /// and dims a little, like a navigation push. Both pages move together.
@@ -971,24 +1039,16 @@ private struct SwipeToDelete<ID: Hashable>: ViewModifier {
     let onDelete: () -> Void
     @State private var drag: CGFloat = 0
 
-    private let buttonWidth: CGFloat = 88
+    /// Sketch "02 Logger - Delete": the row slides 84 pt left and a 114 × 40 Accent pill with
+    /// the bin covers its right end, flush with the margin.
+    private let buttonWidth: CGFloat = 84
+    private let pillWidth: CGFloat = 114
 
     func body(content: Content) -> some View {
         let isOpen = open == id
         let offset = min(0, max(-buttonWidth * 1.4, (isOpen ? -buttonWidth : 0) + drag))
+        let reveal = min(1, -offset / buttonWidth)
         ZStack(alignment: .trailing) {
-            Button(action: onDelete) {
-                IconView(.delete, size: 24)
-                    .foregroundStyle(Theme.paper)
-                    .frame(width: buttonWidth - 16, height: 40)
-                    .background(Theme.accent, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Delete set")
-            .padding(.trailing, 16)
-            .opacity(Double(min(1, -offset / buttonWidth)))
-            .scaleEffect(0.85 + 0.15 * min(1, -offset / buttonWidth))
-
             content
                 .offset(x: offset)
                 .simultaneousGesture(
@@ -1005,6 +1065,18 @@ private struct SwipeToDelete<ID: Hashable>: ViewModifier {
                             }
                         }
                 )
+
+            Button(action: onDelete) {
+                IconView(.delete, size: 24)
+                    .foregroundStyle(Theme.paper)
+                    .frame(width: pillWidth, height: 40)
+                    .background(Theme.accent, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Delete")
+            .opacity(Double(reveal))
+            .scaleEffect(0.85 + 0.15 * reveal, anchor: .trailing)
+            .allowsHitTesting(isOpen)
         }
         .onChange(of: open) { _, _ in drag = 0 }
     }
@@ -1243,7 +1315,7 @@ struct TimerOverlay: View {
 
 extension Double {
     /// "37.5", "20.0"
-    var oneDecimal: String { formatted(.number.precision(.fractionLength(1))) }
+    var oneDecimal: String { formatted(.number.locale(.werks).precision(.fractionLength(1))) }
 }
 
 extension Int {

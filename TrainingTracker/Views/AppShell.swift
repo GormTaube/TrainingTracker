@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 /// The screens reachable from the menu.
 enum AppScreen: String, CaseIterable, Identifiable {
@@ -106,6 +107,7 @@ struct RootView: View {
 /// Full-screen charcoal menu (Figma "01 Today - Start 1 - Menu").
 struct AppMenu: View {
     let current: AppScreen
+    @Query(filter: #Predicate<Workout> { $0.isActive }) private var active: [Workout]
     /// Called with the picked screen, or nil when closed.
     var onClose: (AppScreen?) -> Void
 
@@ -120,8 +122,7 @@ struct AppMenu: View {
             // between them, 1 pt in from the margin.
             ForEach(Array(AppScreen.allCases.enumerated()), id: \.element) { index, screen in
                 Button { onClose(screen) } label: {
-                    Text(screen.rawValue)
-                        .type(.mono(32))
+                    label(for: screen)
                         .padding(.leading, 1)
                         .frame(maxWidth: .infinity,
                                minHeight: index == 0 ? 123 : 123.5,
@@ -139,6 +140,39 @@ struct AppMenu: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.charcoal.padding(.trailing, -60).ignoresSafeArea())  // spare width past the right edge
         .figmaOverlay("menu")
+    }
+
+    /// Sketch "01 Menu - Workout started": while a workout runs, its entry reads "Started Workout"
+    /// in Accent, with an Accent dot, "Duration" and the live elapsed time on the right.
+    @ViewBuilder private func label(for screen: AppScreen) -> some View {
+        if screen == .today, let workout = active.first {
+            let start = workout.startedAt ?? workout.date
+            HStack(alignment: .top, spacing: 0) {
+                Text("Started\nWorkout")
+                    .type(.mono(32))
+                    .foregroundStyle(Theme.accent)
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Circle().fill(Theme.accent).frame(width: 12, height: 12)
+                    Text("Duration").type(.rounded(12)).padding(.top, 13)
+                    TimelineView(.periodic(from: start, by: 1)) { context in
+                        Text(Self.elapsed(from: start, to: context.date))
+                            .type(.mono(16))
+                            .monospacedDigit()
+                    }
+                    .padding(.top, 6)
+                }
+                .padding(.top, 5)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            Text(screen.rawValue).type(.mono(32))
+        }
+    }
+
+    private static func elapsed(from start: Date, to now: Date) -> String {
+        let s = max(0, Int(now.timeIntervalSince(start)))
+        return String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
     }
 }
 

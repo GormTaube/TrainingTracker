@@ -63,6 +63,7 @@ struct ExercisesView: View {
                 ExerciseDetailView(exercise: exercise) {
                     withAnimation(CardMotion.push) { showing = nil }
                 }
+                .edgeSwipeBack { withAnimation(CardMotion.push) { showing = nil } }
                 .pushedIn()
                 .zIndex(1)
             }

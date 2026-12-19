@@ -89,10 +89,10 @@ struct HistoryView: View {
                 .frame(height: 24)
                 .padding(.top, 16)
             ZStack(alignment: .topLeading) {
-                Text("\(volume.formatted(.number.precision(.fractionLength(0)))) kg").type(.rounded(12))
-                Text("\(sets.count.formatted()) sets").type(.rounded(12))
+                Text("\(volume.formatted(.number.locale(.werks).precision(.fractionLength(0)))) kg").type(.rounded(12))
+                Text("\(sets.count.formatted(.number.locale(.werks))) sets").type(.rounded(12))
                     .padding(.leading, 123)
-                Text("\(reps.formatted()) reps").type(.rounded(12))
+                Text("\(reps.formatted(.number.locale(.werks))) reps").type(.rounded(12))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .padding(.top, 16)
@@ -294,9 +294,9 @@ struct BubbleChart: View {
                         (name, .mono(16), 0),
                         ("\(Int((share.share * 100).rounded()))%", .mono(16), 4),
                         ("\(share.exercises) exercises", .rounded(12), 16),
-                        ("\(share.sets.formatted()) sets", .rounded(12), 4),
-                        ("\(share.reps.formatted()) reps", .rounded(12), 4),
-                        ("\(share.volume.formatted(.number.precision(.fractionLength(0)))) kg", .rounded(12), 4),
+                        ("\(share.sets.formatted(.number.locale(.werks))) sets", .rounded(12), 4),
+                        ("\(share.reps.formatted(.number.locale(.werks))) reps", .rounded(12), 4),
+                        ("\(share.volume.formatted(.number.locale(.werks).precision(.fractionLength(0)))) kg", .rounded(12), 4),
                     ]
                     VStack(alignment: onRight ? .leading : .trailing, spacing: 0) {
                         ForEach(Array(lines.enumerated()), id: \.offset) { _, line in

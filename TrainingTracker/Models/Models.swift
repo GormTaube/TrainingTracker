@@ -331,7 +331,7 @@ extension Exercise {
 
 extension Double {
     /// "80", "82.5", "1.25"
-    var clean: String { formatted(.number.precision(.fractionLength(0...2))) }
+    var clean: String { formatted(.number.locale(.werks).precision(.fractionLength(0...2))) }
 }
 
 extension SetEntry {
@@ -398,4 +398,10 @@ extension ExerciseGroup {
         if today < before { return .down }
         return .same
     }
+}
+
+extension Locale {
+    /// Numbers always use a decimal point and comma thousands ("47.5", "9,840"), whatever the
+    /// phone's region (Gorm, 19 Dec: "Always use point").
+    static let werks = Locale(identifier: "en_US")
 }
