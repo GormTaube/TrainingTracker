@@ -1,38 +1,244 @@
 import SwiftUI
 import SwiftData
+import UniformTypeIdentifiers
 
+/// Figma "09 Settings 1": Rounded 12 section labels, Mono 16 rows with the value or an icon
+/// on the right, Rounded 12 notes under a row.
 struct SettingsView: View {
+    @Environment(\.modelContext) private var context
     @AppStorage("defaultRestSeconds") private var defaultRest = 120
-    @State private var healthStatus: String?
+    @AppStorage("healthConnected") private var healthConnected = false
+    @AppStorage("appearance") private var appearance: Appearance = .system
+    @State private var editingRest = false
+    @State private var draftRest = ""
+    @State private var export: TrainingCSV?
+    @State private var showExport = false
+    @State private var exportError: String?
+
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        return (info?["CFBundleShortVersionString"] as? String).map { "\($0) Alpha" } ?? "0.1 Alpha"
+    }
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Workouts") {
-                    Stepper("Default rest: \(defaultRest) s", value: $defaultRest, in: 0...600, step: 15)
-                }
-                Section {
-                    Button("Connect Apple Health") {
-                        Task {
-                            let ok = await HealthService.shared.requestAccess()
-                            healthStatus = ok ? "Connected. Finished workouts are saved to Health." : "Apple Health isn't available on this device."
+            VStack(spacing: 0) {
+                ScreenHeader(title: "Settings")
+                    .padding(.horizontal, Theme.margin)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        SettingsSection("Workouts", top: 23) {
+                            SettingsRow("Default rest", value: "\(defaultRest)s") {
+                                draftRest = "\(defaultRest)"
+                                editingRest = true
+                            }
+                        }
+                        SettingsSection("Apple Health", top: 32) {
+                            SettingsRow("Apple Health",
+                                        value: healthConnected ? "Connected" : "Connect",
+                                        note: healthConnected ? "Finished workouts are saved to Health." : "Save finished workouts to Health.") {
+                                Task { healthConnected = await HealthService.shared.requestAccess() }
+                            }
+                        }
+                        SettingsSection("Data", top: 32) {
+                            VStack(alignment: .leading, spacing: 28) {
+                                NavigationLink {
+                                    ImportView()
+                                } label: {
+                                    SettingsRowLabel("Import training data", icon: .download, note: "FitNotes 2 CSV: workouts and body tracker")
+                                }
+                                .buttonStyle(.plain)
+                                SettingsRow("Export training data", icon: .upload, note: "CSV, readable by FitNotes 2 and spreadsheets") {
+                                    makeExport()
+                                }
+                            }
+                        }
+                        SettingsSection("App", top: 32) {
+                            VStack(alignment: .leading, spacing: 28) {
+                                // Day / Night from the Figma variable modes; tap to step through.
+                                SettingsRow("Appearance", value: appearance.rawValue,
+                                            note: "Day, Night, or follow the phone") {
+                                    let all = Appearance.allCases
+                                    appearance = all[(all.firstIndex(of: appearance)! + 1) % all.count]
+                                }
+                                SettingsRowLabel("Version", value: version)
+                            }
                         }
                     }
-                    if let healthStatus {
-                        Text(healthStatus).font(.caption).foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("Apple Health")
-                }
-                Section("Data") {
-                    NavigationLink("Import from FitNotes 2") { ImportView() }
-                }
-                Section {
-                    LabeledContent("Version", value: "0.1 wireframe")
+                    .padding(.horizontal, Theme.margin)
+                    .padding(.bottom, 32)
                 }
             }
-            .navigationTitle("Settings")
-            .menuToolbar()
+            .foregroundStyle(Theme.ink)
+            .background(Theme.background.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .figmaOverlay("settings")
+            .alert("Default rest (seconds)", isPresented: $editingRest) {
+                TextField("Seconds", text: $draftRest).keyboardType(.numberPad)
+                Button("Save") { if let value = Int(draftRest), value >= 0 { defaultRest = min(value, 3600) } }
+                Button("Cancel", role: .cancel) {}
+            }
+            .fileExporter(isPresented: $showExport, document: export, contentType: .commaSeparatedText,
+                          defaultFilename: "Werks-\(Date.now.formatted(.iso8601.year().month().day())).csv") { _ in }
+            .alert("Export failed", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(exportError ?? "")
+            }
         }
+    }
+
+    private func makeExport() {
+        do {
+            let sets = try context.fetch(FetchDescriptor<SetEntry>())
+            export = TrainingCSV(text: TrainingCSV.fitNotes(sets.filter { $0.isDone && $0.workout?.isActive == false }))
+            showExport = true
+        } catch {
+            exportError = error.localizedDescription
+        }
+    }
+}
+
+/// Rounded 12 label, then the rows 16 pt below it (`top` = space above the label).
+struct SettingsSection<Content: View>: View {
+    let title: String
+    let top: CGFloat
+    @ViewBuilder var content: Content
+
+    init(_ title: String, top: CGFloat, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.top = top
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(title).type(.rounded(12))
+            content
+        }
+        .padding(.top, top)
+    }
+}
+
+/// Mono 16 title, a Mono 16 value or a 24 pt icon on the right, optional Rounded 12 note 8 pt below.
+struct SettingsRowLabel: View {
+    let title: String
+    var value: String?
+    var icon: AppIcon?
+    var note: String?
+
+    init(_ title: String, value: String? = nil, icon: AppIcon? = nil, note: String? = nil) {
+        self.title = title
+        self.value = value
+        self.icon = icon
+        self.note = note
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                Text(title).type(.mono(16))
+                Spacer(minLength: 8)
+                if let value { Text(value).type(.mono(16)) }
+                if let icon { IconView(icon, size: 24).frame(height: 16) }
+            }
+            if let note { Text(note).type(.rounded(12)) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+struct SettingsRow: View {
+    let label: SettingsRowLabel
+    let action: () -> Void
+
+    init(_ title: String, value: String? = nil, icon: AppIcon? = nil, note: String? = nil, action: @escaping () -> Void) {
+        label = SettingsRowLabel(title, value: value, icon: icon, note: note)
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) { label }
+            .buttonStyle(.plain)
+    }
+}
+
+/// All done sets as a FitNotes 2 style CSV, so the file can go back into FitNotes or a sheet.
+struct TrainingCSV: FileDocument {
+    static var readableContentTypes: [UTType] { [.commaSeparatedText] }
+    var text: String
+
+    init(text: String) { self.text = text }
+
+    init(configuration: ReadConfiguration) throws {
+        text = configuration.file.regularFileContents.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
+    }
+
+    static func fitNotes(_ sets: [SetEntry]) -> String {
+        let day = DateFormatter()
+        day.calendar = Calendar(identifier: .gregorian)
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
+        var lines = ["Date,Exercise,Category,Weight (kg),Weight (lbs),Reps,Distance,Distance Unit,Time,Notes,Kind"]
+        let sorted = sets.sorted {
+            ($0.workout?.date ?? .distantPast, $0.order) < ($1.workout?.date ?? .distantPast, $1.order)
+        }
+        for set in sorted {
+            guard let exercise = set.exercise, let date = set.workout?.date else { continue }
+            let name = set.variant.map { "\(exercise.name) · \($0.name)" } ?? exercise.name
+            let kind: String = switch exercise.kind {
+            case .weightReps: "wr"
+            case .reps: "r"
+            case .weightTime: "wt"
+            case .time: "t"
+            case .distanceTime: "dt"
+            }
+            let time = set.seconds > 0
+                ? String(format: "%d:%02d:%02d", set.seconds / 3600, set.seconds / 60 % 60, set.seconds % 60) : ""
+            let fields = [
+                day.string(from: date), name, exercise.category?.name ?? "",
+                String(format: "%.2f", set.weightKg), String(format: "%.2f", set.weightKg * 2.20462),
+                "\(set.reps)", set.distanceMeters > 0 ? String(format: "%.2f", set.distanceMeters / 1000) : "",
+                set.distanceMeters > 0 ? "km" : "", time, set.notes, kind,
+            ]
+            lines.append(fields.map(csvField).joined(separator: ","))
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    private static func csvField(_ value: String) -> String {
+        guard value.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" }) else { return value }
+        return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+    }
+}
+
+/// Figma toggle: 64 × 32 track, 32 pt knob. On: accent knob on the right, accent track at 50 %.
+/// Off: charcoal knob on the left, grey track.
+struct WerksToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { configuration.isOn.toggle() }
+        } label: {
+            HStack(spacing: 16) {
+                configuration.label
+                Spacer(minLength: 0)
+                ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                    Capsule()
+                        .fill(configuration.isOn ? Theme.accent.opacity(0.55) : Theme.ink.opacity(0.4))
+                        .frame(width: 64, height: 32)
+                    Circle()
+                        .fill(configuration.isOn ? Theme.accent : Theme.ink)
+                        .frame(width: 32, height: 32)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(configuration.isOn ? "On" : "Off")
     }
 }

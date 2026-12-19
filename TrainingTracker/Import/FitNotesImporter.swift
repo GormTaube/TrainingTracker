@@ -8,6 +8,12 @@ struct ImportSummary {
     var variants = 0
     var bodyEntries = 0
     var skippedDays = 0
+    /// Variant merges offered and taken.
+    var mergesAccepted = 0
+    var mergesOffered = 0
+    /// Body tracker kinds brought in ("Weight", "Height", ...), in file order.
+    var bodyKinds: [String] = []
+    var date = Date()
 
     var text: String {
         var lines = ["Imported \(sets) sets on \(workouts) days, \(exercises) new exercises and \(variants) variants."]
@@ -27,6 +33,9 @@ enum FitNotesImporter {
             let context = ModelContext(container)
             context.autosaveEnabled = false
             var summary = ImportSummary()
+            let stamp = summary.date
+            summary.mergesOffered = merges.count
+            summary.mergesAccepted = merges.filter(\.accepted).count
 
             // Existing data, so a second import doesn't duplicate anything.
             var categories: [String: ExerciseCategory] = [:]
@@ -96,6 +105,7 @@ enum FitNotesImporter {
                 guard let date = FitNotesParser.dayFormatter.date(from: day), let rows = byDay[day] else { continue }
                 if importedDays.contains(day) { summary.skippedDays += 1; continue }
                 let workout = Workout(date: date, isImported: true)
+                workout.importedAt = stamp
                 context.insert(workout)
                 for (i, row) in rows.enumerated() {
                     guard let mapped = mapping[row.exercise] else { continue }
@@ -113,13 +123,37 @@ enum FitNotesImporter {
             // Body tracker.
             let existingBody = Set(try context.fetch(FetchDescriptor<BodyMeasurement>()).map { "\($0.kind)|\($0.date.timeIntervalSince1970)" })
             for row in body where !existingBody.contains("\(row.measurement)|\(row.date.timeIntervalSince1970)") {
-                context.insert(BodyMeasurement(date: row.date, kind: row.measurement, value: row.value, unit: row.unit, notes: row.notes))
+                let entry = BodyMeasurement(date: row.date, kind: row.measurement, value: row.value, unit: row.unit, notes: row.notes)
+                entry.importedAt = stamp
+                context.insert(entry)
                 summary.bodyEntries += 1
+                if !summary.bodyKinds.contains(row.measurement) { summary.bodyKinds.append(row.measurement) }
             }
 
             try context.save()
             return summary
         }.value
+    }
+
+    /// The newest import's date, if any import is still stored.
+    @MainActor static func lastImportDate(in context: ModelContext) -> Date? {
+        var w = FetchDescriptor<Workout>(predicate: #Predicate { $0.importedAt != nil },
+                                         sortBy: [SortDescriptor(\.importedAt, order: .reverse)])
+        w.fetchLimit = 1
+        var b = FetchDescriptor<BodyMeasurement>(predicate: #Predicate { $0.importedAt != nil },
+                                                 sortBy: [SortDescriptor(\.importedAt, order: .reverse)])
+        b.fetchLimit = 1
+        let dates = [try? context.fetch(w).first?.importedAt, try? context.fetch(b).first?.importedAt].compactMap { $0 ?? nil }
+        return dates.max()
+    }
+
+    /// Deletes the workouts and body entries the newest import brought in. Exercises stay.
+    @MainActor static func deleteImport(at date: Date, in context: ModelContext) {
+        let workouts = (try? context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.importedAt == date }))) ?? []
+        for w in workouts { context.delete(w) }
+        let body = (try? context.fetch(FetchDescriptor<BodyMeasurement>(predicate: #Predicate { $0.importedAt == date }))) ?? []
+        for b in body { context.delete(b) }
+        try? context.save()
     }
 
     static func trackingKind(_ fitNotesKind: String) -> TrackingKind {
