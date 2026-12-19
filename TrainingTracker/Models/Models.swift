@@ -106,6 +106,8 @@ final class Workout {
     /// True between START and FINISH.
     var isActive: Bool
     var isImported: Bool
+    /// When the import that brought this day in ran (for "Delete last import").
+    var importedAt: Date? = nil
     var savedToHealth: Bool
     var notes: String
     @Relationship(deleteRule: .cascade, inverse: \SetEntry.workout)
@@ -208,6 +210,8 @@ final class BodyMeasurement {
     var value: Double
     var unit: String
     var notes: String
+    /// Set on entries that came from an import (for "Delete last import").
+    var importedAt: Date? = nil
 
     init(date: Date, kind: String, value: Double, unit: String, notes: String = "") {
         self.date = date

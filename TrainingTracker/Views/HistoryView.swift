@@ -38,6 +38,40 @@ struct HistoryView: View {
         return grouped.map { Month(month: $0.key, workouts: $0.value) }.sorted { $0.month > $1.month }
     }
 
+    /// Totals and shares are costly with thousands of imported sets (every set is faulted in),
+    /// so they are worked out once per change of the workout list and kept between visits.
+    @MainActor private final class Cache {
+        static let shared = Cache()
+        var key: [AnyHashable] = []
+        var workoutCount = 0, setCount = 0, reps = 0
+        var volume = 0.0
+        var allShares: [GroupShare] = []
+        var periodShares: [Period: [GroupShare]] = [:]
+        var groupNames: [PersistentIdentifier: String] = [:]
+    }
+
+    private var stats: Cache {
+        let cache = Cache.shared
+        let key: [AnyHashable] = [workouts.count, workouts.first?.date, workouts.first?.finishedAt, workouts.last?.date]
+        if cache.key != key {
+            let sets = workouts.flatMap(\.sets).filter(\.isDone)
+            cache.key = key
+            cache.workoutCount = workouts.count
+            cache.setCount = sets.count
+            cache.reps = sets.reduce(0) { $0 + $1.reps }
+            cache.volume = workouts.reduce(0) { $0 + $1.volume }
+            cache.allShares = Self.shares(of: sets)
+            cache.periodShares = [:]
+            cache.groupNames = [:]
+        }
+        if cache.periodShares[period] == nil {
+            let since = period.start
+            cache.periodShares[period] = Self.shares(of: workouts.filter { since == nil || $0.date >= since! }
+                .flatMap(\.sets).filter(\.isDone))
+        }
+        return cache
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -52,7 +86,8 @@ struct HistoryView: View {
                     Spacer()
                 } else {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
+                        // Lazy: only the month rows on screen are built.
+                        LazyVStack(alignment: .leading, spacing: 0) {
                             totals
                             bubbles
                             ForEach(months) { month in
@@ -77,22 +112,20 @@ struct HistoryView: View {
     /// "Total" (Rounded 12, y 144), "365 workouts" (Mono 16, y 172), 24 pt bar at y 204,
     /// kg / sets / reps (Rounded 12, y 244) at x 16, 139 and ending at 377.
     private var totals: some View {
-        let sets = workouts.flatMap(\.sets).filter(\.isDone)
-        let volume = workouts.reduce(0) { $0 + $1.volume }
-        let reps = sets.reduce(0) { $0 + $1.reps }
+        let stats = self.stats
         return VStack(alignment: .leading, spacing: 0) {
             Text("Total").type(.rounded(12))
                 .padding(.top, 23)
             Text("\(workouts.count) workouts").type(.mono(16))
                 .padding(.top, 16)
-            GroupBar(shares: Self.shares(of: sets))
+            GroupBar(shares: stats.allShares)
                 .frame(height: 24)
                 .padding(.top, 16)
             ZStack(alignment: .topLeading) {
-                Text("\(volume.formatted(.number.locale(.werks).precision(.fractionLength(0)))) kg").type(.rounded(12))
-                Text("\(sets.count.formatted(.number.locale(.werks))) sets").type(.rounded(12))
+                Text("\(stats.volume.formatted(.number.locale(.werks).precision(.fractionLength(0)))) kg").type(.rounded(12))
+                Text("\(stats.setCount.formatted(.number.locale(.werks))) sets").type(.rounded(12))
                     .padding(.leading, 123)
-                Text("\(reps.formatted(.number.locale(.werks))) reps").type(.rounded(12))
+                Text("\(stats.reps.formatted(.number.locale(.werks))) reps").type(.rounded(12))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .padding(.top, 16)
@@ -103,8 +136,7 @@ struct HistoryView: View {
 
     /// "Last 12 months" (Rounded 12, y 300) with the period button, bubbles in y 336–668.
     private var bubbles: some View {
-        let since = period.start
-        let sets = workouts.filter { since == nil || $0.date >= since! }.flatMap(\.sets).filter(\.isDone)
+        let shares = stats.periodShares[period] ?? []
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
                 Text(period.rawValue).type(.rounded(12))
@@ -123,7 +155,7 @@ struct HistoryView: View {
             }
             .frame(height: 12)
             .padding(.top, 44)
-            BubbleChart(shares: Self.shares(of: sets))
+            BubbleChart(shares: shares)
                 .frame(height: 332)
                 .padding(.top, 24)
                 .animation(.spring(response: 0.5, dampingFraction: 0.85), value: period)

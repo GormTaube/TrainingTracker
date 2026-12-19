@@ -1107,23 +1107,36 @@ struct TimerPill: View {
     @Environment(RestTimer.self) private var timer
 
     var body: some View {
-        // Not set: sage with Primary text. Running or paused: Primary. Last three seconds: pulses
-        // Accent / Primary with each beep. Ran out: Accent until the next rest starts.
+        // Not set: sage with Primary text. Running or paused: Primary. Last three seconds: flashes
+        // Accent / Primary, faster each second (2, 3, then 5 flashes a second), starting on Accent
+        // with each beep. Ran out: Accent until the next rest starts.
         let notSet = !timer.isActive && !timer.timedOut
-        let fill: Color = timer.timedOut ? Theme.accent
-            : timer.isEnding ? (timer.pulse ? Theme.accent : Theme.charcoal)
-            : notSet ? Theme.sage : Theme.charcoal
-        Button(action: action) {
-            TimerText(timer: timer)
-                .type(.mono(32))
-                .monospacedDigit()
-                .foregroundStyle(notSet ? Theme.ink : Theme.paper)
-                .frame(width: 176, height: 56)
-                .background(fill, in: Capsule())
-                .animation(.easeOut(duration: 0.18), value: fill)
+        TimelineView(.animation(paused: !timer.isEnding)) { context in
+            let fill: Color = timer.timedOut ? Theme.accent
+                : timer.isEnding ? (Self.flashOn(timer: timer, now: context.date) ? Theme.accent : Theme.charcoal)
+                : notSet ? Theme.sage : Theme.charcoal
+            Button(action: action) {
+                TimerText(timer: timer)
+                    .type(.mono(32))
+                    .monospacedDigit()
+                    .foregroundStyle(notSet ? Theme.ink : Theme.paper)
+                    .frame(width: 176, height: 56)
+                    .background(fill, in: Capsule())
+                    .animation(.easeOut(duration: timer.isEnding ? 0.06 : 0.18), value: fill)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Rest timer")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Rest timer")
+    }
+
+    /// True for the Accent half of each flash in the last three seconds.
+    static func flashOn(timer: RestTimer, now: Date) -> Bool {
+        guard let end = timer.endDate else { return true }
+        let left = end.timeIntervalSince(now)
+        guard left > 0 else { return true }
+        let rate: Double = left > 2 ? 2 : left > 1 ? 3 : 5          // flashes a second
+        let into = 1 - (left - floor(left))                           // time since the last beep
+        return Int(into * rate * 2) % 2 == 0
     }
 }
 
