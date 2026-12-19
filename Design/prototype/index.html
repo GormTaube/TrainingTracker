@@ -115,6 +115,18 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
  transition:transform .6s var(--spring),opacity .22s ease-out,box-shadow .5s ease-out}
 #cl .rise.p{transform:translateY(40px) scale(.96);transition-delay:.04s}
 #cl.open .rise{transform:none;opacity:1;box-shadow:var(--lift)}
+.impw .hb{position:absolute;left:115px;top:250px;width:162px;height:202px;animation:breathe 1.8s ease-in-out infinite}
+.impw .hb svg{position:absolute;left:0;top:0;width:162px!important;height:202px!important}
+@keyframes breathe{0%,100%{transform:scale(.98);opacity:.55}50%{transform:scale(1.04);opacity:1}}
+.impw .run{position:absolute;height:2px}.impw .run::before{content:"";position:absolute;left:0;right:0;top:.5px;height:1px;background:var(--ink);opacity:.2}
+.impw .run i{position:absolute;left:0;top:0;width:64px;height:2px;border-radius:1px;background:var(--acc);animation:runx .8s ease-in-out infinite alternate}
+@keyframes runx{to{transform:translateX(136px)}}
+.impw{animation:fadein .3s ease-out}.impd .bi,.impd>.a{animation:buildin .55s var(--spring) backwards;animation-delay:calc(var(--i,0)*45ms)}
+@keyframes fadein{from{opacity:0}}@keyframes buildin{from{opacity:0;transform:translateY(12px);filter:blur(4px)}}
+#cl .drop{transform:translateY(24px) scale(.94);transform-origin:50% 0;opacity:0;box-shadow:var(--flat);
+ transition:transform .6s var(--spring),opacity .22s ease-out,box-shadow .5s ease-out}
+#cl.open .drop{transform:none;opacity:1;box-shadow:var(--lift)}
+#nt::placeholder{color:color-mix(in srgb,var(--ink) 40%,transparent)}
 #cl.open .rise.p{box-shadow:none}
 #cl.closing .rise{transition:transform .3s var(--close),opacity .22s ease-in .06s,box-shadow .2s ease-in}
 #cl .dimL.dark{background:color-mix(in srgb,var(--ink) 70%,transparent)}
@@ -198,7 +210,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v27 · 18 Dec 23:06).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v28 · 19 Dec 09:19).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -268,7 +280,11 @@ function workout(){
  return `<div class="scr">${hdr('Workout',ibtn('menu',337,64,40,'menu','Menu'))}${pillHTML(132)}${t('r16',16,136,'Started '+st.toTimeString().slice(0,5))}${t('m16',16,156,Math.floor(el/3600)+':'+String(Math.floor(el/60)%60).padStart(2,'0')+':'+String(el%60).padStart(2,'0'))}${line(200)}
  ${S.w.groups.length?'':t('r16',16,225,'Tap + to add an exercise.','opacity:.6')}<div class="scroll" style="left:0;top:201px;width:393px;height:651px"><div class="rel" style="top:-201px;height:${y+140}px">${body}</div></div>
  <button class="a" data-act="add" aria-label="Add exercise" style="left:297px;top:756px;width:80px;height:80px;border-radius:40px;background:var(--ink);color:var(--bg)">${icon('plus',20,20)}</button></div>`;}
-function pillHTML(top=56){return `<button class="a m32" data-act="timer" aria-label="Rest timer" style="left:201px;top:${top}px;width:176px;height:56px;border-radius:28px;background:var(--ink);color:var(--bg);${S.timerOpen?'visibility:hidden':''}"><span id="pillclock">${clockText()}</span></button>`;}
+/* pill states: not set = sage with Primary text; running = Primary; last 3 s = Accent/Primary with each beep; timed out = Accent */
+function pillState(){const l=restLeft();if(S.rest.paused!=null)return 'run';if(!S.rest.end)return 'idle';if(l<=0)return 'out';if(l<=3)return l%2?'acc':'run';return 'run';}
+const PILLC={idle:'background:var(--sage);color:var(--ink)',run:'background:var(--ink);color:var(--bg)',acc:'background:var(--acc);color:var(--bg)',out:'background:var(--acc);color:var(--bg)'};
+function pillHTML(top=56){return `<button id="pill" class="a m32" data-act="timer" aria-label="Rest timer" style="left:201px;top:${top}px;width:176px;height:56px;border-radius:28px;transition:background-color .18s ease-out,color .18s ease-out;${PILLC[pillState()]};${S.timerOpen?'visibility:hidden':''}"><span id="pillclock">${clockText()}</span></button>`;}
+let AC=null;function beep(f,d){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.connect(g);g.connect(AC.destination);const t0=AC.currentTime;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.25,t0+.01);g.gain.setValueAtTime(.25,t0+d-.04);g.gain.linearRampToValueAtTime(0,t0+d);o.start(t0);o.stop(t0+d+.02);}catch(e){}}
 function logger(){
  const g=S.w.groups[S.cur];
  const sets=g.sets.map((s,i)=>{const T=8+56*i;return `<button class="a delbtn" data-act="delset:${i}" aria-label="Delete set" style="left:305px;top:${T-4}px;width:72px;height:40px;border-radius:20px;background:var(--acc);color:var(--bg);opacity:0">${icon('delete',24,8,24)}</button><div class="sw" data-i="${i}" style="position:absolute;left:0;top:${T}px;width:393px;height:32px;background:var(--bg)"><div style="position:absolute;left:0;top:${-T}px;width:393px">${setLine(s,i,T,LCOLS,ibtn('comment-add',353,T,24,'note:'+i,'Note'))}</div></div>`;}).join('');
@@ -347,6 +363,12 @@ function confirmCard(what){const T=what==='records'?'Clear records':'Clear histo
  ${st(1,`<div class="a r16" style="left:32px;top:72px;width:297px;line-height:20px;white-space:normal">${body}<br><br>Once cleared they can’t be restored.</div>`)}
  ${st(2,`<button class="a r32" data-act="doclear:${what}" style="left:32px;top:190px;width:297px;height:64px;border-radius:16px;background:var(--ink);color:var(--bg)">Clear</button>`)}</div>
  <button class="pill r32 rise p" data-act="closeov" style="background:var(--sage);color:var(--ink)">Cancel</button></div>`;}
+/* Add notes (04 Workout done 3): sage card at y 192, ADD NOTES + X, bordered field, Save pill */
+function notesCard(){const v=(S.note||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
+ <div class="card drop" style="left:16px;top:192px;width:361px;height:288px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'ADD NOTES')+ibtn('close',301,19,40,'closeov','Close'))}
+ ${st(1,`<textarea id="nt" class="r16" placeholder="How was the session?" style="position:absolute;left:32px;top:83px;width:297px;height:93px;box-sizing:border-box;padding:16px;border:1px solid var(--ink);border-radius:16px;background:transparent;color:var(--ink);caret-color:var(--acc);resize:none;outline:none;font-size:16px;line-height:20px">${v}</textarea>`)}
+ ${st(2,`<button class="a r32" data-act="savenote" style="left:32px;top:192px;width:297px;height:64px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button>`)}</div></div>`;}
 function summary(w=S.w,detail=false){
  const done=w.groups.flatMap(g=>g.sets.filter(s=>s.done)),vol=done.reduce((a,s)=>a+s.w*s.r,0);
  const dur=Math.max(60,Math.round((w.end||now())-w.start)),durT=Math.floor(dur/3600)+'h '+String(Math.floor(dur/60)%60).padStart(2,'0')+'m';
@@ -380,13 +402,14 @@ const DETAIL={title:'Thu 22 Oct',start:1792690920,end:1792694880,note:'Felt stro
  {name:'Barbell Front Squat',cat:'Legs',up:true,sets:[{w:37.5,r:6,done:true,rec:true},{w:37.5,r:6,done:true},{w:37.5,r:5,done:true}]},
  {name:'Cable Row · Single arm',cat:'Shoulders',sets:[{w:22.5,r:10,done:true},{w:22.5,r:10,done:true},{w:22.5,r:9,done:true}]},
  {name:'Leg Extension',cat:'Legs',sets:[{w:80,r:8,done:true},{w:80,r:8,done:true},{w:80,r:8,done:true}]}]};
+const pct=b=>b.r>=20&&b.p>0?b.p+'%':'';
 function bubbles(shares){const order=shares.map((s,i)=>i).sort((a,b)=>shares[b][1]-shares[a][1]);
- return pack(shares.map(s=>s[1]),361,332).map((c,i)=>({k:shares[i][0],i:order.indexOf(i),p:shares[i][1],st:`left:${16+c.x-c.r}px;top:${336+c.y-c.r}px;width:${2*c.r}px;height:${2*c.r}px;background:${CAT[shares[i][0]]};color:var(--t-${shares[i][0].toLowerCase()},var(--ink))`}));}
+ return pack(shares.map(s=>s[1]),361,332).map((c,i)=>({k:shares[i][0],i:order.indexOf(i),p:shares[i][1],r:c.r,st:`left:${16+c.x-c.r}px;top:${336+c.y-c.r}px;width:${2*c.r}px;height:${2*c.r}px;background:${CAT[shares[i][0]]};color:var(--t-${shares[i][0].toLowerCase()},var(--ink))`}));}
 function historyShares(){const p=S.period||0;return p==1?[['Legs',40],['Back',30],['Chest',15],['Shoulders',15]]:p==2?[['Legs',22],['Back',18],['Chest',20],['Shoulders',14],['Biceps',8],['Triceps',10],['Abs',5],['Cardio',3]]:SHARE;}
 function history(){
  const per=S.period||0,periods=['Last 12 months','Last 30 days','All time'],shares=historyShares();
  let x=16,bar='';const tot=SHARE.reduce((a,b)=>a+b[1],0);SHARE.forEach(([c,v],i)=>{const w=361*v/tot;bar+=`<div class="seg" style="--i:${i};left:${x}px;width:${w+.5}px;background:${CAT[c]}"></div>`;x+=w;});
- const circ=bubbles(shares).map(b=>`<div class="bub" data-k="${b.k}" style="--i:${b.i};${b.st}"><span class="r16">${b.p}%</span></div>`).join('');
+ const circ=bubbles(shares).map(b=>`<div class="bub" data-k="${b.k}" style="--i:${b.i};${b.st}"><span class="r16">${pct(b)}</span></div>`).join('');
  let y=712,rows='';
  const months=[];if(S.log.length)months.push(['December 2026',S.log.map(l=>[l.title,l.groupsText,'wd:'+l.i])]);months.push(['October 2026',PAST.map(p=>[p[0],p[1],'wd'])]);
  months.forEach(([m,list])=>{{const n=m.startsWith('Oct')?11:list.length;rows+=t('r12',16,y,m+' · '+n+(n==1?' WORKOUT':' WORKOUTS'));}y+=36;list.forEach(([d,g,a])=>{rows+=`<button class="a" data-act="${a}" style="left:0;top:${y-8}px;width:393px;height:56px">${t('m16',16,8,d)}${t('r12',16,32,g)}${icon('arrow-right',353,4,24)}</button>`;y+=56;});y+=32;});
@@ -403,6 +426,10 @@ function settings(){
  ${t('r12',16,476,'App')}${row(504,'Appearance',tr('m16',377,8,S.appear),'appear')}${t('r12',16,528,'Day, Night, or follow the phone')}${row(572,'Version',tr('m16',377,8,'0.1 Alpha'))}</div>`;}
 const MERGE=[['Cable Single Arm Row','Cable Row (new) · Single arm'],['Leg Extension, Single Leg','Leg Extension · Single leg'],['Straight Arm Single Cable','Straight Arm Cable (new) · Single arm']];
 function importScr(){
+ if(S.imp.phase==='working')return `<div class="scr impw"><div class="hb">${HARES}</div>${t('m16',0,520,'IMPORTING','width:393px;text-align:center')}<div class="run" style="left:96px;top:560px;width:200px"><i></i></div>${t('r12',0,578,'Reading your FitNotes history','width:393px;text-align:center')}</div>`;
+ if(S.imp.phase==='done'){const rows=[['Training days','268'],['Sets','6,746'],['New exercises','87'],['Variants','20'],['Body entries','412']];
+  return `<div class="scr impd">${t('m32',16,144,'Import done')}${t('r12',16,188,'Your history is in. Records and History are up to date.','white-space:normal;width:240px')}
+  ${rows.map((r,k)=>`<div class="bi" style="--i:${k+2}">${t('r16',16,260+40*k,r[0])}${tr('m16',377,260+40*k,r[1])}</div>`).join('')}<button class="pill r32 bi" style="--i:8" data-act="impdone">Done</button></div>`;}
  const f=S.imp.file,on=S.imp.on;let h=t('m32',16,144,'Import training<br>data','line-height:32px;white-space:normal;width:361px')+t('r12',16,216,'In FitNotes 2, export your workouts and your body tracker as CSV, save them to Files, then pick them here.','white-space:normal;width:240px');
  h+=t('r12',16,272,'File')+`<button class="a" data-act="impfile" style="left:0;top:292px;width:393px;height:32px">${t('m16',16,8,f?'FitNotes-workouts-2026-10-22.csv':'Click to add a file')}</button>`;
  if(f){h+=t('r12',16,348,'Data')+t('m16',16,376,'6,746 sets, 268 days')+t('r12',16,424,`Merge into variants (<span id="mc">${on.filter(Boolean).length+20}</span> OF 23)`);
@@ -448,12 +475,13 @@ function render(){
  if(S.aimOpen)h+=aimLayer();
  if(S.editOpen)h+=editLayer();
  if(S.ov&&S.ov.startsWith('clear:'))h+=confirmCard(S.ov.slice(6));
+ if(S.ov==='notes')h+=notesCard();
  if(S.ov==='import')h+=choiceCard('Import sets',[['Aim sets','aimsets'],['Last sets','lastsets']]);
  if(S.ov==='variant'){const [c,k]=S.choose,n=LIB[c][k][0];h+=choiceCard(n,[['Standard','pick:'],[VARIANT[n],'pick:'+VARIANT[n]]],true);}
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v27 · 18 Dec 23:06</div>`;
+ h+=status(dark)+`<div id="ver">v28 · 19 Dec 09:19</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -488,35 +516,28 @@ function grpToggle(v,key='open'){
  if(!old.length){go();return;}
  old.forEach((e,i)=>e.animate([{opacity:1},{opacity:0,transform:'translateY(-6px)'}],{duration:140,delay:i*12,easing:'ease-in',fill:'forwards'}));
  clearTimeout(S.gt);S.gt=setTimeout(go,140+old.length*12);}
-/* going "deeper": workout list -> exercise logger and back. The page you leave sinks back (scale .92, fades),
-   the new one settles in from 1.06; the exercise's dot + name and the timer pill glide to their new places. */
+/* going "deeper": workout list -> exercise logger and back, as a horizontal push. Deeper: the new page
+   slides in from the right while the old one moves a third of the way left and dims. Back: the reverse. */
 function depth(dir,gi,change){
  S.animUntil=Date.now()+700;
- const sc=ph.getBoundingClientRect().width/393,P=ph.getBoundingClientRect();
  const old=ph.querySelector(':scope>.scr');if(!old){change();render();return;}
- const shared=()=>{const scr=ph.querySelector(':scope>.scr');if(!scr)return {};
-  if(S.scr==='workout'){const b=scr.querySelector(`[data-act="log:${gi}"]`);return {pill:scr.querySelector('[data-act=timer]'),dot:b&&b.querySelector('.dot'),name:b&&b.querySelector('.m16')};}
-  return {pill:scr.querySelector('[data-act=timer]'),dot:scr.querySelector(':scope>.dot'),name:scr.querySelector(':scope>.m16')};};
- const box=e=>e&&e.getBoundingClientRect();
- const a=shared(),ra={pill:box(a.pill),dot:box(a.dot),name:box(a.name)};
  const ghost=old.cloneNode(true);ghost.querySelectorAll('[data-act]').forEach(e=>e.removeAttribute('data-act'));
- ['pill','dot','name'].forEach(k=>{const id=a[k]&&[...old.querySelectorAll('*')].indexOf(a[k]);if(id>=0){const g=ghost.querySelectorAll('*')[id];if(g)g.style.visibility='hidden';}});
  change();render();
- const now=ph.querySelector(':scope>.scr');const b=shared(),rb={pill:box(b.pill),dot:box(b.dot),name:box(b.name)};
- ph.insertBefore(ghost,now);ghost.style.pointerEvents='none';ghost.style.zIndex=dir>0?0:2;now.style.zIndex=1;
- const E='cubic-bezier(.22,.95,.3,1)',C='cubic-bezier(.45,0,.25,1)';
+ const now=ph.querySelector(':scope>.scr');
+ ph.insertBefore(ghost,now);ghost.style.pointerEvents='none';
+ const E='cubic-bezier(.32,.72,0,1)',D=480,top=dir>0?now:ghost,under=dir>0?ghost:now;
+ top.style.zIndex=2;under.style.zIndex=1;top.style.boxShadow='-4px 0 16px rgba(0,0,0,.12)';
+ const dim=document.createElement('div');dim.style.cssText='position:absolute;inset:0;background:#000;pointer-events:none;z-index:1';
+ ph.insertBefore(dim,top);
  if(dir>0){
-  ghost.animate([{transform:'scale(1)',opacity:1},{transform:'scale(.92)',opacity:0}],{duration:420,easing:C,fill:'forwards'});
-  now.animate([{transform:'scale(1.06)',opacity:0,filter:'blur(4px)'},{transform:'none',opacity:1,filter:'none'}],{duration:560,delay:60,easing:E,fill:'backwards'});
+  now.animate([{transform:'translateX(393px)'},{transform:'none'}],{duration:D,easing:E});
+  ghost.animate([{transform:'none'},{transform:'translateX(-131px)'}],{duration:D,easing:E,fill:'forwards'});
+  dim.animate([{opacity:0},{opacity:.08}],{duration:D,easing:E,fill:'forwards'});
  }else{
-  ghost.animate([{transform:'none',opacity:1,filter:'none'},{transform:'scale(1.06)',opacity:0,filter:'blur(4px)'}],{duration:360,easing:C,fill:'forwards'});
-  now.animate([{transform:'scale(.92)',opacity:0},{transform:'none',opacity:1}],{duration:560,delay:40,easing:E,fill:'backwards'});}
- setTimeout(()=>ghost.remove(),640);
- // shared elements: a copy flies on top from the old spot to the new one, then hands over to the real element
- ['pill','dot','name'].forEach(k=>{const el=b[k],r0=ra[k],r1=rb[k];if(!el||!r0||!r1)return;
-  const f=el.cloneNode(true);f.removeAttribute('data-act');f.style.left=(r1.left-P.left)/sc+'px';f.style.top=(r1.top-P.top)/sc+'px';f.style.zIndex=60;f.style.pointerEvents='none';f.style.margin='0';
-  ph.appendChild(f);el.style.visibility='hidden';
-  f.animate([{transform:`translate(${(r0.left-r1.left)/sc}px,${(r0.top-r1.top)/sc}px)`},{transform:'none'}],{duration:600,easing:E}).onfinish=()=>{f.remove();el.style.visibility='';};});}
+  ghost.animate([{transform:'none'},{transform:'translateX(393px)'}],{duration:D,easing:E,fill:'forwards'});
+  now.animate([{transform:'translateX(-131px)'},{transform:'none'}],{duration:D,easing:E});
+  dim.animate([{opacity:.08},{opacity:0}],{duration:D,easing:E,fill:'forwards'});}
+ setTimeout(()=>{ghost.remove();dim.remove();now.style.boxShadow='';now.style.zIndex='';},D+20);}
 function openPicker(){S.scr='picker';S.pk='opening';render();const w=$('#pkW');w.getBoundingClientRect();requestAnimationFrame(()=>w.classList.add('open'));clearTimeout(S.pt);S.pt=setTimeout(()=>{S.pk='';render();},680);}
 function closePicker(){S.pk='closing';render();const w=$('#pkW');w.getBoundingClientRect();w.classList.add('closing');w.classList.remove('open');clearTimeout(S.pt);S.pt=setTimeout(()=>{S.pk='';S.scr='workout';render();},500);}
 function openMenu(){S.menu=true;S.menuState='';render();const el=$('#ml');el.getBoundingClientRect();requestAnimationFrame(()=>{S.menuState='open';el.classList.add('open');ph.classList.add('mo');ph.classList.remove('mc');setTimeout(()=>setStatus(true),120);});}
@@ -539,14 +560,15 @@ function act(a){
    if(!el){el=document.createElement('div');el.className='bub settled';el.dataset.k=b.k;el.innerHTML=`<span class="r16"></span>`;el.setAttribute('style',b.st+';transform:scale(0)');box.appendChild(el);el.getBoundingClientRect();
     el.setAttribute('style',b.st+`;transition-delay:${120+b.i*45}ms`);}
    else{el.classList.remove('shuf');el.getBoundingClientRect();el.setAttribute('style',b.st+`;--d:${d};transition-delay:${d}`);el.classList.add('settled','shuf');}
-   el.querySelector('span').textContent=b.p+'%';});
+   el.querySelector('span').textContent=pct(b);});
   box.querySelectorAll('.bub').forEach(el=>{if(!seen[el.dataset.k]){el.classList.remove('shuf');el.style.transition='transform .28s cubic-bezier(.45,0,.75,.4)';el.style.transform='scale(0)';setTimeout(()=>el.remove(),320);}});
   return;}
  case 'export':S.exported=true;break;
  case 'appear':{const a=['System','Day','Night'];S.appear=a[(a.indexOf(S.appear)+1)%3];try{localStorage.setItem('appear',S.appear)}catch(e){}break;}
  case 'impfile':S.imp.file=true;break;
  case 'tog':{S.imp.on[+v]=!S.imp.on[+v];const b=ph.querySelector(`[data-act="tog:${v}"] .tg`);if(b){b.classList.toggle('on',!!S.imp.on[+v]);$('#mc').textContent=S.imp.on.filter(Boolean).length+20;return;}break;}
- case 'doimport':S.imp.done=true;break;
+ case 'doimport':S.imp.phase='working';render();clearTimeout(S.it);S.it=setTimeout(()=>{S.imp.phase='done';S.imp.done=true;render();},2200);return;
+ case 'impdone':S.imp.phase=null;S.scr='settings';break;
  case 'start':S.w={start:now(),groups:[]};S.scr='picker';break;
  case 'history':case 'last':break;
  case 'add':openPicker();return;
@@ -584,7 +606,8 @@ function act(a){
  case 'tpause':S.rest=S.rest.paused!=null?{end:now()+S.rest.paused,paused:null}:{end:0,paused:restLeft()};break;
  case 'treset':S.rest={end:now()+120,paused:null};break;
  case 'tadd':{const d=+v,l=restLeft();if(S.rest.paused!=null)S.rest.paused=Math.max(0,l+d);else if(l>0)S.rest.end=now()+Math.max(0,l+d);else if(d>0)S.rest.end=now()+d;break;}
- case 'notes':S.note=S.note?'':'Felt strong, squats moved well.';break;
+ case 'notes':openOv('notes');setTimeout(()=>{const n=$('#nt');if(n)n.focus();},350);return;
+ case 'savenote':{const n=$('#nt');S.note=n?n.value.trim():S.note;closeOv();return;}
  case 'closesummary':{const w=S.w;{const cats=[...new Set(w.groups.map(g=>g.cat))];w.end=now();w.title='Fri 18 Dec';w.note=S.note;w.groupsText=cats.length>1?cats.slice(0,-1).join(', ')+' and '+cats[cats.length-1]:(cats[0]||'');w.i=S.log.length;S.log.unshift(w);S.log.forEach((l,i)=>l.i=i);}S.history={days:0,ex:w.groups.length,sets:w.groups.reduce((a,g)=>a+g.sets.filter(s=>s.done).length,0)};S.w=null;S.scr='today';S.rest={end:0,paused:null};break;}
  default:return;}
  render();
@@ -620,6 +643,8 @@ ph.addEventListener('click',e=>{const bub=e.target.closest('#bubbles .bub');if(B
  const sw=e.target.closest('.sw');if(sw&&performance.now()-(+sw.dataset.swiped||0)<300){e.stopPropagation();return;}
  const b=e.target.closest('[data-act]');if(swOpen&&!(b&&b.dataset.act.startsWith('delset'))){swClose();if(sw||!b)return;}swOpen=null;if(b)act(b.dataset.act);},true);
 setInterval(()=>{const c=$('#clock'),p=$('#pillclock');if(c)c.textContent=clockText();if(p)p.textContent=clockText();
+ {const pl=$('#pill');if(pl){const v=PILLC[pillState()].split(';');pl.style.background=v[0].split(':')[1];pl.style.color=v[1].split(':')[1];}
+  const l=restLeft(),k=S.rest.end+':'+l;if(S.rest.end&&S.rest.paused==null&&S.beeped!==k){if(l>=1&&l<=3){S.beeped=k;beep(880,.14);}else if(l===0){S.beeped=k;beep(1320,.6);}}}
  if(S.scr==='workout'&&!S.timerOpen&&!S.menu&&!S.ov&&!(S.animUntil>Date.now())){const st=ph.querySelector('.scroll');const sc=st?st.scrollTop:0;render();const s2=ph.querySelector('.scroll');if(s2)s2.scrollTop=sc;}},1000);
 function boot(){render();setTimeout(()=>{const s=$('#splash');if(s)s.style.opacity=0;setTimeout(()=>{S.scr='today';render();},400);},1200);}
 $('#restart').onclick=()=>{reset();boot();};

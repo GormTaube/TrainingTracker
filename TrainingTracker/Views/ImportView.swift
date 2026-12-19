@@ -7,6 +7,9 @@ struct ImportView: View {
     private enum FileKind { case workouts, body }
 
     @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    /// Drives the full-screen importing → done screens.
+    @State private var progress: ImportProgressView.Phase?
     @State private var setRows: [FNSetRow] = []
     @State private var bodyRows: [FNBodyRow] = []
     @State private var suggestions: [MergeSuggestion] = []
@@ -91,6 +94,17 @@ struct ImportView: View {
         .ignoresSafeArea(edges: .bottom)
         .toolbar(.hidden, for: .navigationBar)
         .figmaOverlay(setRows.isEmpty ? "import" : "import-file")
+        .overlay {
+            if let phase = progress {
+                ImportProgressView(phase: phase) {
+                    progress = nil
+                    dismiss()
+                } onRetry: {
+                    progress = nil
+                }
+                .transition(.opacity)
+            }
+        }
         .fileImporter(isPresented: $showPicker, allowedContentTypes: [.commaSeparatedText, .plainText, .data]) { result in
             load(result)
         }
@@ -155,15 +169,156 @@ struct ImportView: View {
         isImporting = true
         let sets = setRows, body = bodyRows, merges = suggestions
         let container = context.container
+        withAnimation(.easeOut(duration: 0.3)) { progress = .working }
         Task {
+            // The importing screen stays up at least this long, so it reads as a step, not a flash.
+            let shown = Task { try? await Task.sleep(for: .seconds(1.8)) }
+            let outcome: ImportProgressView.Phase
             do {
                 let summary = try await FitNotesImporter.run(sets: sets, body: body, merges: merges, container: container)
                 resultText = summary.text
                 errorText = nil
+                outcome = .done(summary)
             } catch {
                 errorText = error.localizedDescription
+                outcome = .failed(error.localizedDescription)
             }
+            await shown.value
+            withAnimation(CardMotion.open) { progress = outcome }
             isImporting = false
+        }
+    }
+}
+
+// MARK: - Importing and done screens
+
+/// Full screen over the import page. Importing: the hares breathe while a short accent line runs
+/// along a hairline. Done: what came in, in the summary's rows, and a Done pill back to Settings.
+struct ImportProgressView: View {
+    enum Phase {
+        case working
+        case done(ImportSummary)
+        case failed(String)
+
+        var isWorking: Bool { if case .working = self { true } else { false } }
+    }
+
+    let phase: Phase
+    var onDone: () -> Void
+    var onRetry: () -> Void
+
+    @State private var breathe = false
+    @State private var run = false
+    @State private var shown = false
+
+    var body: some View {
+        ZStack {
+            Theme.background.ignoresSafeArea()
+
+            if phase.isWorking {
+                working.transition(.opacity.combined(with: .scale(scale: 0.96)))
+            } else {
+                result.transition(.opacity.combined(with: .offset(y: 24)))
+            }
+        }
+        .foregroundStyle(Theme.ink)
+        .contentShape(Rectangle())
+    }
+
+    private var working: some View {
+        VStack(spacing: 0) {
+            Image("hares")
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 162, height: 202)
+                .scaleEffect(breathe ? 1.04 : 0.98)
+                .opacity(breathe ? 1 : 0.55)
+                .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: breathe)
+            Text("IMPORTING")
+                .type(.mono(16))
+                .padding(.top, 48)
+            // A 64 pt accent dash running along a hairline.
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(Theme.ink.opacity(0.2)).frame(height: 1)
+                    Capsule().fill(Theme.accent)
+                        .frame(width: 64, height: 2)
+                        .offset(x: run ? proxy.size.width - 64 : 0)
+                        .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: run)
+                }
+                .frame(maxHeight: .infinity)
+            }
+            .frame(width: 200, height: 2)
+            .padding(.top, 24)
+            Text("Reading your FitNotes history")
+                .type(.rounded(12))
+                .padding(.top, 16)
+        }
+        .onAppear {
+            breathe = true
+            run = true
+        }
+    }
+
+    @ViewBuilder private var result: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            switch phase {
+            case .done(let summary):
+                Text("Import done")
+                    .font(Theme.mono(32))
+                    .tracking(-0.64)
+                    .buildIn(0, shown: shown)
+                Text("Your history is in. Records and History are up to date.")
+                    .font(Theme.rounded(12))
+                    .frame(maxWidth: 240, alignment: .leading)
+                    .padding(.top, 12)
+                    .buildIn(1, shown: shown)
+                VStack(spacing: 24) {
+                    row("Training days", summary.workouts)
+                    row("Sets", summary.sets)
+                    row("New exercises", summary.exercises)
+                    row("Variants", summary.variants)
+                    if summary.bodyEntries > 0 { row("Body entries", summary.bodyEntries) }
+                    if summary.skippedDays > 0 { row("Days already there", summary.skippedDays) }
+                }
+                .padding(.top, 48)
+                .buildIn(2, shown: shown)
+                Spacer(minLength: 0)
+                Button("Done", action: onDone)
+                    .buttonStyle(PillButtonStyle())
+                    .buildIn(3, shown: shown)
+            case .failed(let message):
+                Text("Import failed")
+                    .font(Theme.mono(32))
+                    .tracking(-0.64)
+                    .buildIn(0, shown: shown)
+                Text(message)
+                    .font(Theme.rounded(16))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.top, 24)
+                    .buildIn(1, shown: shown)
+                Spacer(minLength: 0)
+                Button("Back", action: onRetry)
+                    .buttonStyle(PillButtonStyle())
+                    .buildIn(2, shown: shown)
+            case .working:
+                EmptyView()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Theme.margin)
+        .padding(.top, 144 - Theme.safeTop)
+        .padding(.bottom, Theme.bottomInset)
+        .ignoresSafeArea(edges: .bottom)
+        .onAppear { withAnimation(CardMotion.open) { shown = true } }
+    }
+
+    private func row(_ label: String, _ value: Int) -> some View {
+        HStack(spacing: 0) {
+            Text(label).type(.rounded(16))
+            Spacer(minLength: 0)
+            Text(value.formatted()).type(.mono(16))
         }
     }
 }

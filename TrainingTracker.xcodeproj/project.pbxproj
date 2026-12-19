@@ -188,7 +188,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Training;
+				INFOPLIST_KEY_CFBundleDisplayName = WERKS;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Reads your body weight for strength comparisons.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Saves your finished workouts to Apple Health.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -221,7 +221,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Training;
+				INFOPLIST_KEY_CFBundleDisplayName = WERKS;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Reads your body weight for strength comparisons.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Saves your finished workouts to Apple Health.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

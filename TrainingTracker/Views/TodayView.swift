@@ -35,6 +35,10 @@ struct TodayView: View {
         for set in workout.sets where !set.isDone {
             context.delete(set)
         }
+        // The added-exercise list only matters while training; groups now come from logged sets.
+        for entry in workout.entries {
+            context.delete(entry)
+        }
         restTimer.stop()
         // Nothing logged: no summary, and the empty workout isn't kept (or sent to Health).
         if !workout.sets.contains(where: \.isDone) {
@@ -216,7 +220,6 @@ struct WorkoutSummaryView: View {
     var style: Style = .summary
     @Environment(\.dismiss) private var dismiss
     @State private var editingNote = false
-    @State private var draftNote = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -315,7 +318,6 @@ struct WorkoutSummaryView: View {
                     Hairline()
                     section("Notes") {
                         Button {
-                            draftNote = workout.notes
                             editingNote = true
                         } label: {
                             HStack(spacing: 0) {
@@ -345,10 +347,10 @@ struct WorkoutSummaryView: View {
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .figmaOverlay(style == .summary ? "summary" : "workout-detail")
-        .alert("Notes", isPresented: $editingNote) {
-            TextField("How was the session?", text: $draftNote)
-            Button("Save") { workout.notes = draftNote }
-            Button("Cancel", role: .cancel) {}
+        .overlay {
+            if editingNote {
+                NotesCard(text: workout.notes) { workout.notes = $0 } onClosed: { editingNote = false }
+            }
         }
     }
 
@@ -397,5 +399,82 @@ extension Duration {
     var hoursMinutes: String {
         let minutes = Int(components.seconds / 60)
         return "\(minutes / 60)h " + String(format: "%02dm", minutes % 60)
+    }
+}
+
+// MARK: - Add notes (Figma "04 Workout done 3")
+
+/// Sage card at y 192 (361 × 288): ADD NOTES with an X, a bordered 93 pt text field and a Save
+/// pill. Opens like the other cards; the page behind fades to 30 %.
+struct NotesCard: View {
+    let text: String
+    var onSave: (String) -> Void
+    var onClosed: () -> Void
+
+    @State private var draft = ""
+    @State private var shown = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Theme.background.opacity(shown ? 0.7 : 0)
+                .ignoresSafeArea()
+                .onTapGesture { close() }
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 0) {
+                    Text("Add notes".uppercased())
+                        .type(.mono(16))
+                    Spacer(minLength: 8)
+                    // Figma: 40 pt X centred on the title, 20 pt in from the card's right edge.
+                    IconButton(.close, label: "Close") { close() }
+                        .padding(.trailing, -12)
+                }
+                .frame(height: 16)
+                .buildIn(0, shown: shown)
+
+                TextField("", text: $draft,
+                          prompt: Text("How was the session?").foregroundStyle(Theme.ink.opacity(0.4)),
+                          axis: .vertical)
+                    .font(Theme.rounded(16))
+                    .tint(Theme.accent)
+                    .lineLimit(3...)
+                    .focused($focused)
+                    .padding(16)
+                    .frame(height: 93, alignment: .topLeading)
+                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.ink, lineWidth: 1))
+                    .padding(.top, 35)
+                    .buildIn(1, shown: shown)
+
+                Button("Save") {
+                    onSave(draft)
+                    close()
+                }
+                .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                .padding(.top, 16)
+                .buildIn(2, shown: shown)
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(Theme.ink)
+            .background(Theme.sage, in: RoundedRectangle(cornerRadius: 40))
+            .cardOutline(cornerRadius: 40)
+            .cardShadow(shown)
+            .scaleEffect(shown ? 1 : 0.94, anchor: .top)
+            .offset(y: shown ? 0 : 24)
+            .opacity(shown ? 1 : 0)
+            .padding(.horizontal, Theme.margin)
+            .padding(.top, 192 - Theme.safeTop)
+        }
+        .onAppear {
+            draft = text
+            withAnimation(CardMotion.open) { shown = true }
+            focused = true
+        }
+    }
+
+    private func close() {
+        focused = false
+        withAnimation(CardMotion.close) { shown = false } completion: { onClosed() }
     }
 }

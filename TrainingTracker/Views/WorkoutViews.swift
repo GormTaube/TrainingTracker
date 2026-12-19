@@ -23,8 +23,6 @@ struct ActiveWorkoutView: View {
     @State private var showTimer = false
     @State private var confirmFinish = false
     @State private var didOpenPicker = false
-    /// Ties the exercise title and the timer pill to their places in the logger, for the "deeper" step.
-    @Namespace private var depth
 
     var body: some View {
         let start = workout.startedAt ?? workout.date
@@ -47,7 +45,6 @@ struct ActiveWorkoutView: View {
                     Spacer(minLength: 0)
                     TimerPill { showTimer = true }
                         .opacity(showTimer ? 0 : 1)
-                        .matchedGeometryEffect(id: "pill", in: depth, isSource: logging == nil)
                 }
                 .padding(.top, 12)
                 .padding(.bottom, 12)
@@ -64,12 +61,11 @@ struct ActiveWorkoutView: View {
                         }
                         ForEach(groups) { group in
                             Button {
-                                withAnimation(CardMotion.open) {
+                                withAnimation(CardMotion.push) {
                                     logging = LogTarget(exercise: group.exercise, variant: group.variant)
                                 }
                             } label: {
-                                WorkoutGroupBlock(group: group, workout: workout,
-                                                  depth: depth, isSource: logging == nil)
+                                WorkoutGroupBlock(group: group, workout: workout)
                             }
                             .buttonStyle(.plain)
                             Hairline()
@@ -96,10 +92,8 @@ struct ActiveWorkoutView: View {
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
         .figmaOverlay("workout")
-        // Going "deeper": the list sinks back as the logger settles in from 106 %; the exercise
-        // title and the timer pill glide between their places (matchedGeometryEffect).
-        .scaleEffect(logging == nil ? 1 : 0.92)
-        .opacity(logging == nil ? 1 : 0)
+        // Going "deeper": the logger slides in from the right and pushes the list to the left.
+        .pushedBack(logging != nil)
 
         if let target = logging {
             ExerciseLogView(workout: workout, exercise: target.exercise, variant: target.variant,
@@ -107,11 +101,8 @@ struct ActiveWorkoutView: View {
                                 logging = nil
                                 confirmFinish = true
                             },
-                            onBack: { withAnimation(CardMotion.open) { logging = nil } },
-                            depth: depth)
-                .transition(.asymmetric(
-                    insertion: .scale(scale: 1.06).combined(with: .opacity),
-                    removal: .scale(scale: 1.06).combined(with: .opacity)))
+                            onBack: { withAnimation(CardMotion.push) { logging = nil } })
+                .pushedIn()
                 .zIndex(1)
         }
         }
@@ -119,10 +110,13 @@ struct ActiveWorkoutView: View {
         .overlay {
             if showPicker {
                 PickerReveal(isPresented: $showPicker) { exercise, variant in
+                    // Stays in the workout even if no set gets logged (left out of the summary).
+                    workout.add(exercise, variant: variant, in: context)
+                    try? context.save()
                     picked = LogTarget(exercise: exercise, variant: variant)
                 } onClosed: {
                     // Open the logger once the picker has gone.
-                    if let picked { withAnimation(CardMotion.open) { logging = picked } }
+                    if let picked { withAnimation(CardMotion.push) { logging = picked } }
                     picked = nil
                 }
             }
@@ -134,7 +128,7 @@ struct ActiveWorkoutView: View {
         }
         .onAppear {
             // Right after START, go straight to choosing an exercise.
-            if workout.sets.isEmpty && !didOpenPicker {
+            if workout.sets.isEmpty && workout.entries.isEmpty && !didOpenPicker {
                 didOpenPicker = true
                 showPicker = true
             }
@@ -169,11 +163,15 @@ struct WorkoutGroupBlock: View {
                 }
             }
             .matched("title-\(group.title)", in: depth, isSource: isSource)
-            VStack(alignment: .leading, spacing: 24) {
-                // Planned sets (aim or last time) stay in the logger until they're logged.
-                ForEach(Array(group.sets.filter(\.isDone).enumerated()), id: \.element.persistentModelID) { index, set in
-                    SetLine(number: index + 1, set: set, columns: .workout,
-                            isRecord: set.persistentModelID == record?.persistentModelID)
+            // Planned sets (aim or last time) stay in the logger until they're logged; an exercise
+            // with nothing logged yet shows its title only.
+            let done = group.sets.filter(\.isDone)
+            if !done.isEmpty {
+                VStack(alignment: .leading, spacing: 24) {
+                    ForEach(Array(done.enumerated()), id: \.element.persistentModelID) { index, set in
+                        SetLine(number: index + 1, set: set, columns: .workout,
+                                isRecord: set.persistentModelID == record?.persistentModelID)
+                    }
                 }
             }
         }
@@ -829,7 +827,11 @@ struct PickerReveal: View {
             let spot = CGPoint(x: size.width - (393 - Self.closeSpot.x), y: top + Self.closeSpot.y - Theme.safeTop)
             let full = 2 * hypot(max(fab.x, size.width - fab.x), max(fab.y, size.height - fab.y))
             ZStack(alignment: .topLeading) {
+                // The layer is shifted up by the top inset, so the picker gets that inset back
+                // here and its header sits at the same height as every other screen.
                 ExercisePickerView(onPick: onPick, onClose: close, hideClose: !settled)
+                    .padding(.top, top)
+                    .padding(.bottom, proxy.safeAreaInsets.bottom)
                     .opacity(expanded ? 1 : 0)
                     .offset(y: expanded ? 0 : 14)
                     .blur(radius: expanded ? 0 : 3)
@@ -881,9 +883,34 @@ extension View {
     }
 }
 
+extension View {
+    /// The page underneath while going deeper: it slides a third of the way out to the left
+    /// and dims a little, like a navigation push. Both pages move together.
+    func pushedBack(_ deep: Bool) -> some View {
+        visualEffect { content, proxy in
+            content.offset(x: deep ? -proxy.size.width / 3 : 0)
+        }
+        .overlay {
+            Color.black.opacity(deep ? 0.08 : 0)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// The deeper page: slides in from the right edge, and back out to the right.
+    func pushedIn() -> some View {
+        background(Theme.background.ignoresSafeArea())
+            .compositingGroup()
+            .shadow(color: .black.opacity(0.12), radius: 12, x: -4, y: 0)
+            .transition(.move(edge: .trailing))
+    }
+}
+
 enum CardMotion {
     /// Plate, clock and page fade: critically-ish damped, a hint of overshoot.
     static let open = Animation.spring(response: 0.5, dampingFraction: 0.8)
+    /// Going deeper and back (horizontal slide): no overshoot, so the pages never bounce apart.
+    static let push = Animation.spring(response: 0.42, dampingFraction: 1)
     /// Closing: ease-in-out, 0.36 s, after the content has faded (0.05 s).
     static let close = Animation.timingCurve(0.45, 0, 0.25, 1, duration: 0.36).delay(0.05)
 
@@ -916,8 +943,11 @@ extension View {
 
     /// Floating card shadow, measured from the Figma renders: a tight dark contact shadow
     /// right under the edge, a medium one that carries most of the depth, and a faint wide one.
+    /// The card is flattened first, so only the plate's silhouette casts the shadow:
+    /// without it SwiftUI shadows every child (text, icons, the outline) on top of the plate.
     func cardShadow(_ lifted: Bool = true) -> some View {
-        shadow(color: .black.opacity(lifted ? 0.3 : 0), radius: 1.5, x: 0, y: 2.5)
+        compositingGroup()
+            .shadow(color: .black.opacity(lifted ? 0.3 : 0), radius: 1.5, x: 0, y: 2.5)
             .shadow(color: .black.opacity(lifted ? 0.18 : 0), radius: 14, x: 0, y: 18)
             .shadow(color: .black.opacity(lifted ? 0.04 : 0), radius: 40, x: 0, y: 40)
     }
@@ -1005,13 +1035,20 @@ struct TimerPill: View {
     @Environment(RestTimer.self) private var timer
 
     var body: some View {
+        // Not set: sage with Primary text. Running or paused: Primary. Last three seconds: pulses
+        // Accent / Primary with each beep. Ran out: Accent until the next rest starts.
+        let notSet = !timer.isActive && !timer.timedOut
+        let fill: Color = timer.timedOut ? Theme.accent
+            : timer.isEnding ? (timer.pulse ? Theme.accent : Theme.charcoal)
+            : notSet ? Theme.sage : Theme.charcoal
         Button(action: action) {
             TimerText(timer: timer)
                 .type(.mono(32))
                 .monospacedDigit()
-                .foregroundStyle(Theme.paper)
+                .foregroundStyle(notSet ? Theme.ink : Theme.paper)
                 .frame(width: 176, height: 56)
-                .background(Theme.charcoal, in: Capsule())
+                .background(fill, in: Capsule())
+                .animation(.easeOut(duration: 0.18), value: fill)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Rest timer")

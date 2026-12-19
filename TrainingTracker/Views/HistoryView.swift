@@ -243,7 +243,10 @@ struct BubbleChart: View {
                             .fill(Theme.color(forGroup: share.name))
                             .frame(width: c.r * 2, height: c.r * 2)
                             .overlay {
-                                Text("\(Int((share.share * 100).rounded()))%")
+                                // Only on blobs big enough to hold it (and never a "0%").
+                                let percent = Int((share.share * 100).rounded())
+                                if c.r >= 20 && percent > 0 {
+                                Text("\(percent)%")
                                     .type(.rounded(16))
                                     .foregroundStyle(Theme.ink(onGroup: share.name))
                                     .opacity(shown ? 1 : 0)
@@ -251,6 +254,7 @@ struct BubbleChart: View {
                                     // Hidden on every blob while one is lifted: the share sits in the label.
                                     .opacity(selected == nil ? 1 : 0)
                                     .animation(.easeOut(duration: 0.2), value: selected)
+                                }
                             }
                             // The others fade behind an opaque Base A veil, so nothing shows through
                             // the label; the picked one lifts: bigger, on top, with the overlay shadow.

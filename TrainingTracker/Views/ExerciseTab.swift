@@ -56,16 +56,14 @@ struct ExercisesView: View {
             .foregroundStyle(Theme.ink)
             .background(Theme.background.ignoresSafeArea())
             .figmaOverlay(openGroup == nil ? "exercises" : "exercises-open")
-            // Going deeper: the list sinks back as the detail page settles in from 106 %.
-            .scaleEffect(showing == nil ? 1 : 0.92)
-            .opacity(showing == nil ? 1 : 0)
+            // Going deeper: the detail page slides in from the right and pushes the list left.
+            .pushedBack(showing != nil)
 
             if let exercise = showing {
                 ExerciseDetailView(exercise: exercise) {
-                    withAnimation(CardMotion.open) { showing = nil }
+                    withAnimation(CardMotion.push) { showing = nil }
                 }
-                .transition(.asymmetric(insertion: .scale(scale: 1.06).combined(with: .opacity),
-                                        removal: .scale(scale: 1.06).combined(with: .opacity)))
+                .pushedIn()
                 .zIndex(1)
             }
         }
@@ -99,7 +97,7 @@ struct ExercisesView: View {
                 VStack(alignment: .leading, spacing: 32) {
                     ForEach(group.exercises) { exercise in
                         Button {
-                            withAnimation(CardMotion.open) { showing = exercise }
+                            withAnimation(CardMotion.push) { showing = exercise }
                         } label: {
                             HStack(spacing: 0) {
                                 Text(exercise.name.uppercased()).type(.mono(16)).padding(.leading, 1)

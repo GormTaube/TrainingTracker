@@ -39,7 +39,11 @@ struct RootView: View {
                 Theme.background.ignoresSafeArea()
 
                 // The page steps back to 92 % and fades a little as the menu slides over it.
+                // Pages run to the bottom edge themselves (bottom pills sit 16 pt above it, as in
+                // Figma). Ignoring the bottom inset here as well keeps that stable: without it the
+                // pill jumped up by the home-indicator inset when the menu started to open.
                 current
+                    .ignoresSafeArea(.container, edges: .bottom)
                     .environment(\.openMenu, openMenu)
                     .environment(\.showScreen, { screen = $0 })
                     .scaleEffect(menuOpen ? 0.92 : 1)

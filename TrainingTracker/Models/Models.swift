@@ -53,6 +53,8 @@ final class Exercise {
     var sets: [SetEntry] = []
     /// "Clear records" on the exercise page: Best only counts sets from this date on.
     var recordsResetAt: Date? = nil
+    @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.exercise)
+    var workoutEntries: [WorkoutExercise] = []
 
     init(name: String,
          category: ExerciseCategory? = nil,
@@ -83,6 +85,8 @@ final class Variant {
     var exercise: Exercise?
     @Relationship(deleteRule: .nullify, inverse: \SetEntry.variant)
     var sets: [SetEntry] = []
+    @Relationship(deleteRule: .nullify, inverse: \WorkoutExercise.variant)
+    var workoutEntries: [WorkoutExercise] = []
 
     init(name: String, isPerSide: Bool = true, exercise: Exercise? = nil) {
         self.name = name
@@ -106,6 +110,10 @@ final class Workout {
     var notes: String
     @Relationship(deleteRule: .cascade, inverse: \SetEntry.workout)
     var sets: [SetEntry] = []
+    /// Exercises added to a live workout, so they stay listed before any set is logged.
+    /// Cleared when the workout ends: from then on the logged sets alone make the groups.
+    @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
+    var entries: [WorkoutExercise] = []
 
     init(date: Date,
          startedAt: Date? = nil,
@@ -128,6 +136,21 @@ final class Workout {
     }
 
     var nextOrder: Int { (sets.map(\.order).max() ?? -1) + 1 }
+}
+
+/// An exercise added to a live workout (see Workout.entries).
+@Model
+final class WorkoutExercise {
+    var workout: Workout?
+    var exercise: Exercise?
+    var variant: Variant?
+    var order: Int
+
+    init(exercise: Exercise?, variant: Variant?, order: Int) {
+        self.exercise = exercise
+        self.variant = variant
+        self.order = order
+    }
 }
 
 @Model
@@ -220,17 +243,45 @@ extension Workout {
     var groups: [ExerciseGroup] {
         var order: [ExerciseGroup.Key] = []
         var buckets: [ExerciseGroup.Key: [SetEntry]] = [:]
+        var added: [ExerciseGroup.Key: (Exercise, Variant?)] = [:]
+        // Added exercises first, in the order they were added, even with no sets yet.
+        if isActive {
+            for entry in entries.sorted(by: { $0.order < $1.order }) {
+                guard let exercise = entry.exercise else { continue }
+                let key = ExerciseGroup.Key(exercise: exercise.persistentModelID,
+                                            variant: entry.variant?.persistentModelID)
+                if added[key] == nil { order.append(key) }
+                added[key] = (exercise, entry.variant)
+            }
+        }
         for set in sets.sorted(by: { $0.order < $1.order }) {
             guard let exercise = set.exercise else { continue }
             let key = ExerciseGroup.Key(exercise: exercise.persistentModelID,
                                         variant: set.variant?.persistentModelID)
-            if buckets[key] == nil { order.append(key) }
+            if buckets[key] == nil && added[key] == nil { order.append(key) }
             buckets[key, default: []].append(set)
         }
         return order.compactMap { key in
-            guard let sets = buckets[key], let first = sets.first, let exercise = first.exercise else { return nil }
-            return ExerciseGroup(id: key, exercise: exercise, variant: first.variant, sets: sets)
+            let sets = buckets[key] ?? []
+            if let first = sets.first, let exercise = first.exercise {
+                return ExerciseGroup(id: key, exercise: exercise, variant: first.variant, sets: sets)
+            }
+            guard let pair = added[key] else { return nil }
+            return ExerciseGroup(id: key, exercise: pair.0, variant: pair.1, sets: [])
         }
+    }
+
+    /// Keeps an exercise in the live workout's list (no-op if it is already there).
+    func add(_ exercise: Exercise, variant: Variant?, in context: ModelContext) {
+        let present = entries.contains {
+            $0.exercise?.persistentModelID == exercise.persistentModelID
+                && $0.variant?.persistentModelID == variant?.persistentModelID
+        }
+        guard !present else { return }
+        let entry = WorkoutExercise(exercise: exercise, variant: variant,
+                                    order: (entries.map(\.order).max() ?? -1) + 1)
+        context.insert(entry)
+        entry.workout = self
     }
 
     /// Total kg lifted (weight × reps) over done sets. Per-side sets count both sides.

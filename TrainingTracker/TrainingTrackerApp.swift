@@ -30,6 +30,7 @@ struct TrainingTrackerApp: App {
             Variant.self,
             Workout.self,
             SetEntry.self,
+            WorkoutExercise.self,
             BodyMeasurement.self,
         ])
     }
