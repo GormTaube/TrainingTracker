@@ -5,7 +5,7 @@ import SwiftData
 enum AppScreen: String, CaseIterable, Identifiable {
     case today = "Workout"
     case profile = "Profile"
-    case exercises = "Exercises"
+    case plan = "Plan"
     case history = "History"
     case settings = "Settings"
 
@@ -102,7 +102,7 @@ struct RootView: View {
         switch screen {
         case .today: TodayView()
         case .profile: ProfileView()
-        case .exercises: ExercisesView()
+        case .plan: PlanView()
         case .history: HistoryView()
         case .settings: SettingsView()
         }

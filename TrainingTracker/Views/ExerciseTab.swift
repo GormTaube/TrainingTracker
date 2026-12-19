@@ -12,6 +12,8 @@ struct ExercisesView: View {
     @State private var openGroup: String?
     @State private var showing: Exercise?
     @State private var showNew = false
+    /// Set when opened from History: the header shows a back arrow instead of the menu.
+    var onBack: (() -> Void)? = nil
 
     private struct MuscleGroup: Identifiable {
         let name: String
@@ -29,7 +31,17 @@ struct ExercisesView: View {
     var body: some View {
         ZStack {
             VStack(alignment: .leading, spacing: 0) {
-                ScreenHeader(title: "Exercises")
+                if let onBack {
+                    ScreenHeader(title: "", leading: {
+                        IconButton(.arrowLeft, label: "Back", action: onBack)
+                    }, trailing: { EmptyView() })
+                    Text("Exercises").type(.mono(32))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 23)
+                        .padding(.bottom, 8)
+                } else {
+                    ScreenHeader(title: "Exercises")
+                }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(groups) { group in
@@ -133,6 +145,8 @@ struct ExercisesView: View {
 struct ExerciseDetailView: View {
     @Bindable var exercise: Exercise
     var onBack: (() -> Void)? = nil
+    /// Variant tab to open on (from a past workout's exercise row).
+    var startVariant: String? = nil
 
     @Environment(\.dismiss) private var dismiss
     /// nil = Standard, otherwise a variant's name.
@@ -243,6 +257,7 @@ struct ExerciseDetailView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .onAppear { if variantName == nil, let startVariant { variantName = startVariant } }
     }
 
     private func tab(_ title: String, _ name: String?) -> some View {

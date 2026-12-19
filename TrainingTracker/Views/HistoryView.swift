@@ -4,6 +4,9 @@ import SwiftData
 /// Figma "07 History 1": totals with a stacked muscle-group bar, a bubble chart of the last
 /// 12 months by muscle group, then every workout by month.
 struct HistoryView: View {
+    /// The exercise library lives here for now (Gorm, 19 Dec), pushed in like the exercise detail.
+    @State private var showExercises = false
+    @Query private var allExercises: [Exercise]
     @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date, order: .reverse)
     private var workouts: [Workout]
     @State private var period: Period = .year
@@ -73,6 +76,30 @@ struct HistoryView: View {
     }
 
     var body: some View {
+        ZStack {
+            historyStack
+                .pushedBack(showExercises)
+            if showExercises {
+                ExercisesView(onBack: { withAnimation(CardMotion.push) { showExercises = false } })
+                    .edgeSwipeBack { withAnimation(CardMotion.push) { showExercises = false } }
+                    .pushedIn()
+                    .zIndex(1)
+            }
+        }
+    }
+
+    /// "Exercises" row under the totals: opens the library (records, charts, edits).
+    private var exercisesRow: some View {
+        Button { withAnimation(CardMotion.push) { showExercises = true } } label: {
+            InfoRow(label: "Exercises",
+                    value: allExercises.count == 1 ? "1 exercise" : "\(allExercises.count) exercises",
+                    detail: "Records, progress and edits")
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 32)
+    }
+
+    private var historyStack: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 ScreenHeader(title: "History")
@@ -83,12 +110,15 @@ struct HistoryView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Theme.margin)
                         .padding(.top, 24)
+                    exercisesRow
+                        .padding(.horizontal, Theme.margin)
                     Spacer()
                 } else {
                     ScrollView {
                         // Lazy: only the month rows on screen are built.
                         LazyVStack(alignment: .leading, spacing: 0) {
                             totals
+                            exercisesRow
                             bubbles
                             ForEach(months) { month in
                                 monthSection(month)

@@ -69,7 +69,7 @@ struct StartView: View {
 
     /// Sketch "01 Today - Start 2/4/6" (19 Dec): Last workout and Training streak rows under the
     /// header, then at the bottom what today is (Today · exercises · sets, the day's name in
-    /// Rounded 64) above Start now. Until Plan exists, today is a free workout.
+    /// Rounded 64) above Start now. Until a plan is set it says No plan set, which opens Plan.
     var body: some View {
         let streak = Streak(workouts: workouts)
         VStack(alignment: .leading, spacing: 0) {
@@ -106,19 +106,25 @@ struct StartView: View {
 
             Spacer(minLength: 24)
 
-            // Today: Rounded 16 row, then the name 31 pt above its first cap line (y 606 → 637).
-            HStack(spacing: 0) {
-                Text("Today").type(.rounded(16))
-                Spacer(minLength: 0)
+            // Sketch "01 Today - Start 5": with no plan, today invites setting one up.
+            Button { showScreen(.plan) } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Today").type(.rounded(16))
+                    Text("No plan set")
+                        .type(.rounded(32))
+                        .padding(.top, 16)
+                    Text("Click to setup a plan")
+                        .type(.rounded(12))
+                        .padding(.top, 8)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            Text("Free workout")
-                .type(.rounded(64))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 12)
+            .buttonStyle(.plain)
 
-            Button("Start now", action: onStart)
+            Button("Start a workout", action: onStart)
                 .buttonStyle(PillButtonStyle())
-                .padding(.top, 60)
+                .padding(.top, 68)
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, Theme.margin)
@@ -327,31 +333,16 @@ struct WorkoutSummaryView: View {
                     section("Exercises") {
                         VStack(alignment: .leading, spacing: 24) {
                             ForEach(workout.groups) { group in
-                                VStack(alignment: .leading, spacing: 8) {
-                                    HStack(spacing: 0) {
-                                        GroupDot(group: group.exercise.category?.name)
-                                        Text(group.title.uppercased())
-                                            .type(.mono(16))
-                                            .padding(.leading, 12)
-                                        Spacer(minLength: 8)
-                                        if let trend = group.trend(in: workout) {
-                                            TrendArrow(trend: trend, size: 16)
-                                        }
+                                // In a past workout each exercise opens its info page (Gorm, 19 Dec).
+                                if style == .detail {
+                                    NavigationLink {
+                                        ExerciseDetailView(exercise: group.exercise, startVariant: group.variant?.name)
+                                    } label: {
+                                        groupRow(group)
                                     }
-                                    let done = group.sets.filter(\.isDone)
-                                    Text(done.map(\.summary).joined(separator: ", "))
-                                        .type(.rounded(12))
-                                        .padding(.leading, 25)
-                                    // Set notes (sketch "04 Workout done 4"): "1. Pain in left shoulder",
-                                    // numbered by the set they were added on.
-                                    ForEach(Array(done.enumerated()), id: \.element.persistentModelID) { index, set in
-                                        if !set.notes.isEmpty {
-                                            Text("\(index + 1). \(set.notes)")
-                                                .type(.rounded(12))
-                                                .padding(.leading, 25)
-                                                .padding(.top, 3)
-                                        }
-                                    }
+                                    .buttonStyle(.plain)
+                                } else {
+                                    groupRow(group)
                                 }
                             }
                         }
@@ -408,6 +399,38 @@ struct WorkoutSummaryView: View {
     }
 
     /// Rounded 12 section label 15.5 pt under the line, with an optional 16 pt icon on the right.
+    /// One exercise: name with trend arrow, its sets, then numbered set notes.
+    private func groupRow(_ group: ExerciseGroup) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                GroupDot(group: group.exercise.category?.name)
+                Text(group.title.uppercased())
+                    .type(.mono(16))
+                    .padding(.leading, 12)
+                Spacer(minLength: 8)
+                if let trend = group.trend(in: workout) {
+                    TrendArrow(trend: trend, size: 16)
+                }
+            }
+            let done = group.sets.filter(\.isDone)
+            Text(done.map(\.summary).joined(separator: ", "))
+                .type(.rounded(12))
+                .padding(.leading, 25)
+            // Set notes (sketch "04 Workout done 4"): "1. Pain in left shoulder",
+            // numbered by the set they were added on.
+            ForEach(Array(done.enumerated()), id: \.element.persistentModelID) { index, set in
+                if !set.notes.isEmpty {
+                    Text("\(index + 1). \(set.notes)")
+                        .type(.rounded(12))
+                        .padding(.leading, 25)
+                        .padding(.top, 3)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
     private func section<Content: View>(_ title: String, icon: AppIcon? = nil,
                                         @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
