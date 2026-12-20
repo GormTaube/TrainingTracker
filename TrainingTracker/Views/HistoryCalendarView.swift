@@ -141,6 +141,7 @@ struct HistoryCalendarView: View {
 
     /// Until plans name workouts: the day's muscle groups, at most two ("Legs & Back").
     static func name(of workout: Workout) -> String {
+        if let planned = workout.planWorkoutName { return planned }
         var names: [String] = []
         for group in workout.groups {
             if let name = group.exercise.category?.name, !names.contains(name) { names.append(name) }

@@ -55,6 +55,8 @@ final class Exercise {
     var recordsResetAt: Date? = nil
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.exercise)
     var workoutEntries: [WorkoutExercise] = []
+    @Relationship(deleteRule: .cascade, inverse: \PlanItem.exercise)
+    var planItems: [PlanItem] = []
 
     init(name: String,
          category: ExerciseCategory? = nil,
@@ -87,6 +89,8 @@ final class Variant {
     var sets: [SetEntry] = []
     @Relationship(deleteRule: .nullify, inverse: \WorkoutExercise.variant)
     var workoutEntries: [WorkoutExercise] = []
+    @Relationship(deleteRule: .nullify, inverse: \PlanItem.variant)
+    var planItems: [PlanItem] = []
 
     init(name: String, isPerSide: Bool = true, exercise: Exercise? = nil) {
         self.name = name
@@ -108,6 +112,8 @@ final class Workout {
     var isImported: Bool
     /// When the import that brought this day in ran (for "Delete last import").
     var importedAt: Date? = nil
+    /// The plan workout it was started from ("Push A"); names the day in History.
+    var planWorkoutName: String? = nil
     var savedToHealth: Bool
     var notes: String
     @Relationship(deleteRule: .cascade, inverse: \SetEntry.workout)

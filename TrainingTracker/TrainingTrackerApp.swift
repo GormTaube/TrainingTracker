@@ -44,6 +44,9 @@ struct TrainingTrackerApp: App {
             SetEntry.self,
             WorkoutExercise.self,
             BodyMeasurement.self,
+            Plan.self,
+            PlanWorkout.self,
+            PlanItem.self,
         ])
     }
 }

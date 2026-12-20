@@ -26,9 +26,12 @@ struct TodayView: View {
         }
     }
 
-    private func start() {
+    /// Starts a workout; from a plan it comes filled with the planned exercises and sets.
+    private func start(_ planned: PlanWorkout?) {
         let now = Date()
-        context.insert(Workout(date: now, startedAt: now, isActive: true))
+        let workout = Workout(date: now, startedAt: now, isActive: true)
+        context.insert(workout)
+        if let planned { workout.fill(from: planned, in: context) }
         try? context.save()
     }
 
@@ -52,6 +55,11 @@ struct TodayView: View {
             try? context.save()
             return
         }
+        // A planned workout that was trained passes the turn to the plan's next workout.
+        if let name = workout.planWorkoutName {
+            let plans = (try? context.fetch(FetchDescriptor<Plan>(predicate: #Predicate { $0.isCurrent }))) ?? []
+            plans.first?.advance(past: name)
+        }
         try? context.save()
         summary = workout
 
@@ -67,11 +75,13 @@ struct TodayView: View {
 // MARK: - Before START
 
 struct StartView: View {
-    var onStart: () -> Void
+    var onStart: (PlanWorkout?) -> Void
 
     @Environment(\.showScreen) private var showScreen
     @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date, order: .reverse)
     private var workouts: [Workout]
+    @Query(filter: #Predicate<Plan> { $0.isCurrent }, sort: \Plan.createdAt, order: .reverse)
+    private var plans: [Plan]
 
     /// Sketch "01 Today - Start 2/4/6" (19 Dec): Last workout and Training streak rows under the
     /// header, then at the bottom what today is (Today · exercises · sets, the day's name in
@@ -112,25 +122,29 @@ struct StartView: View {
 
             Spacer(minLength: 24)
 
-            // Sketch "01 Today - Start 5": with no plan, today invites setting one up.
-            Button { showScreen(.plan) } label: {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Today").type(.rounded(16))
-                    Text("No plan set")
-                        .type(.rounded(32))
-                        .padding(.top, 16)
-                    Text("Click to setup a plan")
-                        .type(.rounded(12))
-                        .padding(.top, 8)
+            if let plan = plans.first, let next = plan.next {
+                planned(plan: plan, next: next)
+            } else {
+                // Sketch "01 Today - Start 5": with no plan, today invites setting one up.
+                Button { showScreen(.plan) } label: {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Today").type(.rounded(16))
+                        Text("No plan set")
+                            .type(.rounded(32))
+                            .padding(.top, 16)
+                        Text("Click to setup a plan")
+                            .type(.rounded(12))
+                            .padding(.top, 8)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+                .buttonStyle(.plain)
 
-            Button("Start a workout", action: onStart)
-                .buttonStyle(PillButtonStyle())
-                .padding(.top, 68)
+                Button("Start a workout") { onStart(nil) }
+                    .buttonStyle(PillButtonStyle())
+                    .padding(.top, 68)
+            }
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, Theme.margin)
@@ -138,6 +152,37 @@ struct StartView: View {
         .ignoresSafeArea(edges: .bottom)
         .background(Theme.background.ignoresSafeArea())
         .figmaOverlay("today")
+    }
+
+    /// Sketches "01 Today - Start 2/4/6": Today with the workout's exercises (x 139) and sets
+    /// (right), its name in Rounded 64 (long names wrap), Start now. On a rest day by the plan's
+    /// cadence: "Rest day" and "Workout anyway", which starts the next workout all the same.
+    @ViewBuilder private func planned(plan: Plan, next: PlanWorkout) -> some View {
+        let rest = plan.cadence.isRestDay(workouts: workouts.map(\.date))
+        Button { showScreen(.plan) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                ZStack(alignment: .topLeading) {
+                    Text("Today").type(.rounded(16))
+                    if !rest {
+                        Text("\(next.items.count) exercises").type(.rounded(16))
+                            .padding(.leading, 123)
+                        Text("\(next.setCount) sets").type(.rounded(16))
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                }
+                Text(rest ? "Rest day" : next.name)
+                    .type(.rounded(64))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+
+        Button(rest ? "Workout anyway" : "Start now") { onStart(next) }
+            .buttonStyle(PillButtonStyle())
+            .padding(.top, 60)
     }
 
     /// "6 exercises, 24 sets, 53min"
