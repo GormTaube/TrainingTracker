@@ -33,7 +33,7 @@ struct SettingsView: View {
                                 editingRest = true
                             }
                         }
-                        SettingsSection("Apple Health", top: 32) {
+                        SettingsSection("Connections", top: 32) {
                             SettingsRow("Apple Health",
                                         value: healthConnected ? "Connected" : "Connect",
                                         note: healthConnected ? "Finished workouts are saved to Health." : "Save finished workouts to Health.") {
