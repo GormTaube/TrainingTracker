@@ -16,7 +16,7 @@ body{margin:0;background:#1d1e1d;display:flex;flex-direction:column;align-items:
 .phone{position:absolute;left:0;top:0;width:393px;height:852px;background:var(--bg);color:var(--ink);overflow:hidden;border-radius:48px;box-shadow:0 0 0 10px #000;transform-origin:0 0}
 @media(max-width:430px){body{justify-content:flex-start}.note{display:none}.phone{border-radius:0;box-shadow:none}}
 .a{position:absolute;white-space:nowrap}
-.sw{touch-action:pan-y}.dimable{transition:opacity .25s}.renaming .dimable{opacity:.3;pointer-events:none}.pname::placeholder{color:var(--ink);opacity:.3}@keyframes fadein{from{opacity:0}to{opacity:1}}.fadein{animation:fadein .3s ease}.prow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.sw{touch-action:pan-y}.prow.lifted{left:5px!important;width:383px!important;border-radius:22px}.prow.lifted>*{margin-left:-5px}.prow.lifted.it{margin-top:-6px;height:44px!important}.prow.lifted.it>*{margin-top:6px}.dimable{transition:opacity .25s}.renaming .dimable{opacity:.3;pointer-events:none}.pname::placeholder{color:var(--ink);opacity:.3}@keyframes fadein{from{opacity:0}to{opacity:1}}.fadein{animation:fadein .3s ease}.prow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .m16,.m32,.m64,.m96{font-family:var(--mono);font-weight:500}
 .m16{font-size:16px;line-height:16px;letter-spacing:-.32px}
 .m32{font-size:32px;line-height:32px;letter-spacing:-.64px}
@@ -216,7 +216,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v49 · 20 Dec 22:54).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v50 · 20 Dec 23:02).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -462,7 +462,7 @@ function pworkScr(){const P=S.ptgt==='draft'?S.draft:S.plan,w=P.w[S.pw];let y=22
   if(open){const rng=x.m&&x.m>x.r,top=rng?x.m:x.r;
    const unit=(lab,lx,ty,val,dim,minus,plus)=>t('r16',lx+2,ty,lab)+ibtn('minus',lx,ty+27,32,minus,'Fewer '+lab)+tr('m32',lx+102,ty+29,val,dim?'opacity:.4':'')+ibtn('plus',lx+106,ty+27,32,plus,'More '+lab);
    inner+=(w.it.length>1?ibtn('delete',349,4,24,'pdel:'+k,'Remove exercise'):'')+unit('Sets',30,47,x.s,false,'pis-:'+k,'pis+:'+k)+unit('Reps',30,130,x.r,false,'pir-:'+k,'pir+:'+k)+unit('up to',221,130,top,!rng,'pim-:'+k,'pim+:'+k)+t('r12',32,213,'Weight increases once every set reaches '+top+' reps.','white-space:normal;width:170px;line-height:12px');}
-  h+=`<div class="prow" data-i="${k}" style="position:absolute;left:0;top:${y}px;width:393px;height:${H}px;background:var(--bg)">${inner}</div>`;y+=H;});
+  const many=w.it.length>1;h+=`${many?`<button class="a delbtn" data-act="pdel:${k}" aria-label="Remove exercise" style="left:263px;top:${y-4}px;width:114px;height:40px;border-radius:20px;background:var(--acc);color:var(--bg);opacity:0;z-index:3;pointer-events:none">${icon('delete',45,8,24)}</button>`:''}<div class="${many&&!open?'sw ':''}prow it" data-i="${k}" style="position:absolute;left:0;top:${y}px;width:393px;height:${H}px;background:var(--bg)">${inner}</div>`;y+=H;});
  h+=`<button class="a" data-act="padex" style="left:0;top:${y+14}px;width:200px;height:24px">${icon('plus',16,2,16)}${t('r12',40,4,'Add exercise')}</button></div>`;y+=60;
  return `<div class="scr">${ibtn('arrow-left',16,64,40,S.ptgt==='draft'?'back:split':'back:pedit','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60}px">${h}</div></div></div>`;}
 function makePlan(){const D=S.draft;S.wday=null;S.plan={started:false,n:D.n,split:D.split,c:D.c,next:0,w:dcopy(D.w)};S.draft=null;}
@@ -702,7 +702,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v49 · 20 Dec 22:54</div>`;
+ h+=status(dark)+`<div id="ver">v50 · 20 Dec 23:02</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -895,9 +895,14 @@ ph.addEventListener('pointerup',e=>{if(!SW)return;const s=SW;SW=null;if(!s.h)ret
 let DR={on:false,end:0,timer:0};
 ph.addEventListener('pointerdown',e=>{const el=e.target.closest('.prow');if(!el||el===swOpen)return;const sc=ph.getBoundingClientRect().width/393;clearTimeout(DR.timer);
  DR={on:false,end:DR.end,el,x0:e.clientX,y0:e.clientY,sc,timer:setTimeout(()=>{if(!DR.el)return;SW=null;DR.on=true;const rows=[...ph.querySelectorAll('.prow')];DR.rows=rows.filter(r=>r.dataset.list===el.dataset.list).map(r=>({r,top:r.offsetTop,h:r.offsetHeight}));DR.i=DR.rows.findIndex(o=>o.r===el);DR.to=DR.i;if(el.dataset.list==='w'){DR.noTrash=el.dataset.many!=='1';const scr=el.closest('.scr'),r=el.getBoundingClientRect(),pr=scr.getBoundingClientRect();DR.ptop=(r.top-pr.top)/sc;el.style.top=DR.ptop+'px';scr.appendChild(el);}
-  ph.querySelectorAll('.delbtn').forEach(b=>b.style.visibility='hidden');el.style.zIndex=5;el.style.transition='transform .25s cubic-bezier(.2,.9,.3,1),box-shadow .25s';el.style.transform='scale(1.03)';el.style.boxShadow='0 3px 3px -1px rgba(0,0,0,.25),0 16px 28px -6px rgba(0,0,0,.18)'+(el.dataset.list==='w'?',0 0 0 1px var(--bg)':'');if(el.dataset.list==='w'&&!DR.noTrash){const tb=$('#trash');if(tb){tb.style.opacity=.35;tb.style.zIndex=4;}ph.querySelectorAll('.pill[data-act="pstop"],.pill[data-act="pundo"]').forEach(x=>{x.style.transition='opacity .2s';x.style.opacity=0;});}if(navigator.vibrate)navigator.vibrate(10);},450)};},true);
+  ph.querySelectorAll('.delbtn').forEach(b=>b.style.visibility='hidden');el.style.zIndex=5;el.classList.add('lifted');el.style.transition='transform .25s cubic-bezier(.2,.9,.3,1),box-shadow .25s';el.style.transform='scale(1.02)';el.style.boxShadow='0 3px 3px -1px rgba(0,0,0,.25),0 16px 28px -6px rgba(0,0,0,.18),0 0 0 1px var(--bg)';if(el.dataset.list==='w'&&!DR.noTrash){const tb=$('#trash');if(tb){tb.style.opacity=.35;tb.style.zIndex=4;}ph.querySelectorAll('.pill[data-act="pstop"],.pill[data-act="pundo"]').forEach(x=>{x.style.transition='opacity .2s';x.style.opacity=0;});}if(navigator.vibrate)navigator.vibrate(10);},450)};},true);
 ph.addEventListener('pointermove',e=>{if(!DR.el)return;const dy=(e.clientY-DR.y0)/DR.sc;if(!DR.on){if(Math.hypot(e.clientX-DR.x0,e.clientY-DR.y0)/DR.sc>8){clearTimeout(DR.timer);DR.el=null;}return;}
- e.preventDefault();const me=DR.rows[DR.i];DR.el.style.transition='box-shadow .25s';DR.el.style.transform=`translateY(${dy}px) scale(1.03)`;if(DR.el.dataset.list==='w'&&!DR.noTrash){const R=ph.getBoundingClientRect(),px=(e.clientX-R.left)/DR.sc,cy=DR.ptop+22+dy,over=cy>712,onIt=cy>770,tb=$('#trash'),gh=$('#ghost');if(over!==!!DR.over&&over&&navigator.vibrate)navigator.vibrate(15);DR.over=over;if(tb)tb.style.opacity=over?1:.35;DR.el.style.opacity=onIt?0:1;if(gh){gh.style.display=onIt?'block':'none';gh.style.left=(px-22)+'px';gh.style.top=(cy-22)+'px';}if(over)return;}const mid=me.top+dy+me.h/2;let to=0;DR.rows.forEach((o,j)=>{if(j!==DR.i&&mid>o.top+o.h/2)to++;});
+ e.preventDefault();const me=DR.rows[DR.i];DR.el.style.transition='box-shadow .25s';DR.el.style.transform=`translateY(${dy}px) scale(1.02)`;if(DR.el.dataset.list==='w'&&!DR.noTrash){const R=ph.getBoundingClientRect(),px=(e.clientX-R.left)/DR.sc,cy=DR.ptop+22+dy,over=cy>712,onIt=cy>770,tb=$('#trash'),gh=$('#ghost');if(over!==!!DR.over&&over&&navigator.vibrate)navigator.vibrate(15);DR.over=over;if(tb)tb.style.opacity=over?1:.35;
+  if(gh&&onIt!==!!DR.onIt){DR.onIt=onIt;clearTimeout(DR.gt);const E='cubic-bezier(.3,1.25,.5,1)';
+   if(onIt){gh.style.transition='none';Object.assign(gh.style,{display:'block',left:'5px',width:'383px',top:(cy-22)+'px',borderRadius:'22px'});gh.offsetWidth;gh.style.transition=`left .32s ${E},width .32s ${E},top .1s linear`;DR.el.style.transition='opacity .12s';DR.el.style.opacity=0;gh.style.left=(px-22)+'px';gh.style.width='44px';}
+   else{gh.style.transition=`left .26s ${E},width .26s ${E},top .1s linear`;gh.style.left='5px';gh.style.width='383px';DR.gt=setTimeout(()=>{gh.style.display='none';if(DR.el){DR.el.style.transition='opacity .1s';DR.el.style.opacity=1;}},230);}}
+  if(gh&&DR.onIt){gh.style.left=(px-22)+'px';gh.style.top=(cy-22)+'px';}else if(gh&&gh.style.display==='block')gh.style.top=(cy-22)+'px';
+  if(over)return;}const mid=me.top+dy+me.h/2;let to=0;DR.rows.forEach((o,j)=>{if(j!==DR.i&&mid>o.top+o.h/2)to++;});
  if(to!==DR.to){DR.to=to;DR.rows.forEach((o,j)=>{if(j===DR.i)return;let off=0;if(DR.i<to&&j>DR.i&&j<=to)off=-me.h;if(DR.i>to&&j>=to&&j<DR.i)off=me.h;o.r.style.transition='transform .3s cubic-bezier(.2,.9,.3,1)';o.r.style.transform=off?`translateY(${off}px)`:'';});}},true);
 const drEnd=()=>{clearTimeout(DR.timer);if(!DR.on){DR.el=null;return;}if(DR.over){const k=+DR.el.dataset.i;DR={on:false,end:performance.now(),timer:0};pdeleteW(k);return;}const isW=DR.el.dataset.list==='w',P=isW?S.plan:S.ptgt==='draft'?S.draft:S.plan,it=isW?P.w:P.w[S.pw].it,{i,to,rows,el}=DR;const nextW=isW?P.w[P.next%P.w.length]:null;const me=rows[i];let target=rows[0].top;rows.forEach((o,j)=>{if(j===i)return;const k=j<i?j:j-1;if(k<to)target+=o.h;});
  el.style.transition='transform .3s cubic-bezier(.2,.9,.3,1),box-shadow .3s';el.style.transform=`translateY(${target-me.top}px)`;el.style.boxShadow='';DR={on:false,end:performance.now(),timer:0};

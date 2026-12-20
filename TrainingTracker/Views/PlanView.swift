@@ -666,21 +666,20 @@ struct PlanEditView: View {
             // The lifted row floats above the list and the pills (sketch "11 Plan - Plan edit"):
             // a pill under the finger; on the trash it folds into a 44 pt plate.
             if let id = dragging, let workout = plan.workouts.first(where: { $0.persistentModelID == id }) {
-                Group {
-                    if onTrash {
-                        Circle().fill(Theme.background)
-                            .frame(width: 44, height: 44)
-                            .cardOutline(cornerRadius: 22)
-                            .position(dragPoint)
-                    } else {
-                        row(workout)
-                            .padding(.horizontal, 10)
-                            .frame(width: liftedWidth)
-                            .background(Capsule().fill(Theme.background).cardOutline(cornerRadius: 22))
-                            .position(x: liftedWidth / 2 + Theme.margin - 10, y: dragPoint.y - grabOffset)
-                    }
+                // One shape that springs from the row's pill into the plate and back.
+                ZStack {
+                    Capsule().fill(Theme.background).cardOutline(cornerRadius: 22)
+                    row(workout)
+                        .padding(.horizontal, 10)
+                        .frame(width: liftedWidth)
+                        .opacity(onTrash ? 0 : 1)
                 }
+                .frame(width: onTrash ? 44 : liftedWidth, height: 44)
+                .clipShape(Capsule())
                 .shadow(color: .black.opacity(0.16), radius: 16, y: 10)
+                .position(x: onTrash ? dragPoint.x : liftedWidth / 2 + Theme.margin - 10,
+                          y: dragPoint.y - grabOffset)
+                .animation(.spring(response: 0.32, dampingFraction: 0.68), value: onTrash)
                 .allowsHitTesting(false)
             }
         }
@@ -890,6 +889,7 @@ struct PlanWorkoutView: View {
 
     @Environment(\.modelContext) private var context
     @State private var expanded: PersistentIdentifier?
+    @State private var swiped: PersistentIdentifier?
     @State private var showPicker = false
     @State private var dragging: PersistentIdentifier?
     @State private var dragOffset: CGFloat = 0
@@ -915,8 +915,25 @@ struct PlanWorkoutView: View {
                             ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { index, item in
                                 let lifted = dragging == item.persistentModelID
                                 itemRow(item)
-                                    .scaleEffect(lifted ? 1.03 : 1)
-                                    .shadow(color: .black.opacity(lifted ? 0.18 : 0), radius: lifted ? 14 : 0, y: lifted ? 8 : 0)
+                                    .swipeToDelete(id: item.persistentModelID, open: $swiped,
+                                                   enabled: items.count > 1 && expanded != item.persistentModelID) {
+                                        withAnimation(CardMotion.open) {
+                                            context.delete(item)
+                                            try? context.save()
+                                        }
+                                    }
+                                    // Lifted: the same pill as a lifted workout (10 pt past the margins, 44 pt high).
+                                    .padding(.horizontal, lifted ? 10 : 0)
+                                    .padding(.vertical, lifted ? 6 : 0)
+                                    .background {
+                                        Capsule().fill(Theme.background)
+                                            .cardOutline(cornerRadius: 22)
+                                            .opacity(lifted ? 1 : 0)
+                                    }
+                                    .padding(.horizontal, lifted ? -10 : 0)
+                                    .padding(.vertical, lifted ? -6 : 0)
+                                    .scaleEffect(lifted ? 1.02 : 1)
+                                    .shadow(color: .black.opacity(lifted ? 0.16 : 0), radius: lifted ? 16 : 0, y: lifted ? 10 : 0)
                                     .offset(y: rowOffset(index: index, lifted: lifted, items: items))
                                     .zIndex(lifted ? 1 : 0)
                                     .simultaneousGesture(reorder(item, index: index, count: items.count))
@@ -986,6 +1003,7 @@ struct PlanWorkoutView: View {
                 if dragging == nil {
                     withAnimation(CardMotion.open) {
                         expanded = nil
+                        swiped = nil
                         dragging = item.persistentModelID
                     }
                 }
