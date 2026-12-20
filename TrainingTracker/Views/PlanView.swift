@@ -461,6 +461,8 @@ struct PlanEditView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmStop = false
     @State private var opened: PlanWorkout?
+    @State private var dragging: PersistentIdentifier?
+    @State private var dragOffset: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -487,7 +489,9 @@ struct PlanEditView: View {
                     }
                     PlanField(label: "Workouts") {
                         VStack(alignment: .leading, spacing: 16) {
-                            ForEach(plan.orderedWorkouts) { workout in
+                            let list = plan.orderedWorkouts
+                            ForEach(Array(list.enumerated()), id: \.element.persistentModelID) { index, workout in
+                                let lifted = dragging == workout.persistentModelID
                                 NavigationLink {
                                     PlanWorkoutView(workout: workout)
                                 } label: {
@@ -507,6 +511,12 @@ struct PlanEditView: View {
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                .background(Theme.background.padding(-8))
+                                .scaleEffect(lifted ? 1.03 : 1)
+                                .shadow(color: .black.opacity(lifted ? 0.18 : 0), radius: lifted ? 14 : 0, y: lifted ? 8 : 0)
+                                .offset(y: workoutOffset(index: index, lifted: lifted, list: list))
+                                .zIndex(lifted ? 1 : 0)
+                                .simultaneousGesture(reorderWorkout(workout, index: index, count: list.count))
                             }
                             Button(action: addWorkout) {
                                 HStack(spacing: 8) {
@@ -548,6 +558,50 @@ struct PlanEditView: View {
                 } onCancel: { confirmStop = false }
             }
         }
+    }
+
+    /// Long press a workout to lift it, drag to change the rotation; "Next" stays on the
+    /// same workout.
+    private let pitch: CGFloat = 32
+
+    private func workoutTarget(from: Int, count: Int) -> Int {
+        min(max(from + Int((dragOffset / pitch).rounded()), 0), count - 1)
+    }
+
+    private func workoutOffset(index: Int, lifted: Bool, list: [PlanWorkout]) -> CGFloat {
+        if lifted { return dragOffset }
+        guard let dragging, let from = list.firstIndex(where: { $0.persistentModelID == dragging }) else { return 0 }
+        let to = workoutTarget(from: from, count: list.count)
+        if from < to, index > from, index <= to { return -pitch }
+        if from > to, index >= to, index < from { return pitch }
+        return 0
+    }
+
+    private func reorderWorkout(_ workout: PlanWorkout, index: Int, count: Int) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.45)
+            .sequenced(before: DragGesture(minimumDistance: 0))
+            .onChanged { value in
+                guard case .second(true, let drag) = value else { return }
+                if dragging == nil {
+                    withAnimation(CardMotion.open) { dragging = workout.persistentModelID }
+                }
+                dragOffset = drag?.translation.height ?? 0
+            }
+            .onEnded { _ in
+                guard dragging == workout.persistentModelID else { return }
+                let to = workoutTarget(from: index, count: count)
+                let nextID = plan.next?.persistentModelID
+                withAnimation(CardMotion.open) {
+                    var list = plan.orderedWorkouts
+                    let moved = list.remove(at: index)
+                    list.insert(moved, at: to)
+                    for (order, entry) in list.enumerated() { entry.order = order }
+                    if let i = list.firstIndex(where: { $0.persistentModelID == nextID }) { plan.nextIndex = i }
+                    dragging = nil
+                    dragOffset = 0
+                }
+                try? context.save()
+            }
     }
 
     private func addWorkout() {
@@ -606,7 +660,7 @@ struct PlanWorkoutView: View {
                                 .shadow(color: .black.opacity(lifted ? 0.18 : 0), radius: lifted ? 14 : 0, y: lifted ? 8 : 0)
                                 .offset(y: rowOffset(index: index, lifted: lifted, items: items))
                                 .zIndex(lifted ? 1 : 0)
-                                .gesture(reorder(item, index: index, count: items.count))
+                                .simultaneousGesture(reorder(item, index: index, count: items.count))
                         }
                     }
                     .padding(.top, 24)
