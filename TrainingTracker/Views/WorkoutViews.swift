@@ -73,16 +73,13 @@ struct ActiveWorkoutView: View {
                                     logging = LogTarget(exercise: group.exercise, variant: group.variant)
                                 }
                             } label: {
-                                WorkoutGroupBlock(group: group, workout: workout)
+                                // Swipe the title row left: Swap it for today (the plan stays), or take
+                                // it (and its sets) out of the workout (sketch "14 Workout - Swipe").
+                                WorkoutGroupBlock(group: group, workout: workout,
+                                                  swipe: .init(open: $swipedGroup, onSwap: { swapping = group },
+                                                               onDelete: { withAnimation(.snappy(duration: 0.3)) { remove(group) } }))
                             }
                             .buttonStyle(.plain)
-                            // Swipe left: Swap it for today (the plan stays), or take it (and its
-                            // sets) out of the workout.
-                            .swipeActions(id: group.id, open: $swipedGroup) {
-                                swapping = group
-                            } onDelete: {
-                                withAnimation(.snappy(duration: 0.3)) { remove(group) }
-                            }
                             Hairline()
                         }
                     }
@@ -147,7 +144,7 @@ struct ActiveWorkoutView: View {
                     }
                     try? context.save()
                 } onClosed: {}
-                .title("Swap")
+                .swapping(group.exercise)
             }
         }
         .overlay {
@@ -185,15 +182,22 @@ struct WorkoutGroupBlock: View {
     let workout: Workout
     var depth: Namespace.ID? = nil
     var isSource = true
+    /// Swap and Delete behind the title row (workout list only).
+    var swipe: GroupSwipe? = nil
+
+    struct GroupSwipe {
+        var open: Binding<ExerciseGroup.ID?>
+        var onSwap: () -> Void
+        var onDelete: () -> Void
+    }
 
     var body: some View {
         let record = group.recordSet(in: workout)
-        VStack(alignment: .leading, spacing: 16) {
+        // 24 pt from the title row to the first set (Gorm, 20 Dec: a bit more room under the name).
+        VStack(alignment: .leading, spacing: 24) {
             // The arrow says the row opens the exercise (Gorm, 20 Dec: no trend arrows).
-            ExerciseTitleRow(title: group.title, category: group.exercise.category?.name) {
-                IconView(.arrowRight, size: 24)
-            }
-            .matched("title-\(group.title)", in: depth, isSource: isSource)
+            titleRow
+                .matched("title-\(group.title)", in: depth, isSource: isSource)
             // Planned sets (aim or last time) stay in the logger until they're logged; an exercise
             // with nothing logged yet shows its title only.
             let done = group.sets.filter(\.isDone)
@@ -215,6 +219,17 @@ struct WorkoutGroupBlock: View {
         .padding(.bottom, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var titleRow: some View {
+        let row = ExerciseTitleRow(title: group.title, category: group.exercise.category?.name) {
+            IconView(.arrowRight, size: 24)
+        }
+        if let swipe {
+            row.swipeActions(id: group.id, open: swipe.open, onSwap: swipe.onSwap, onDelete: swipe.onDelete)
+        } else {
+            row
+        }
     }
 }
 
@@ -1130,9 +1145,12 @@ private struct SwipeToDelete<ID: Hashable>: ViewModifier {
     @State private var drag: CGFloat = 0
 
     /// Sketch "02 Logger - Delete": the row slides 84 pt left and a 114 × 40 Accent pill with
-    /// the bin covers its right end, flush with the margin.
-    private var buttonWidth: CGFloat { onSwap == nil ? 84 : 84 + pillWidth + 8 }
-    private let pillWidth: CGFloat = 114
+    /// the bin covers its right end, flush with the margin. With Swap (sketch "14 Workout - Swipe"):
+    /// two 84 × 34 pills 9 pt apart (swap icon on sage, bin on Accent) cover the row's end, which
+    /// slides 50 pt.
+    private var buttonWidth: CGFloat { onSwap == nil ? 84 : 50 }
+    private var pillWidth: CGFloat { onSwap == nil ? 114 : 84 }
+    private var pillHeight: CGFloat { onSwap == nil ? 40 : 34 }
 
     func body(content: Content) -> some View {
         let isOpen = open == id
@@ -1159,7 +1177,7 @@ private struct SwipeToDelete<ID: Hashable>: ViewModifier {
             Button(action: onDelete) {
                 IconView(.delete, size: 24)
                     .foregroundStyle(Theme.paper)
-                    .frame(width: pillWidth, height: 40)
+                    .frame(width: pillWidth, height: pillHeight)
                     .background(Theme.accent, in: Capsule())
             }
             .buttonStyle(.plain)
@@ -1173,14 +1191,14 @@ private struct SwipeToDelete<ID: Hashable>: ViewModifier {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { open = nil }
                     onSwap()
                 } label: {
-                    Text("Swap").type(.rounded(16))
+                    IconView(.swap, size: 24)
                         .foregroundStyle(Theme.ink)
-                        .frame(width: pillWidth, height: 40)
+                        .frame(width: pillWidth, height: pillHeight)
                         .background(Theme.sage, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Swap for today")
-                .padding(.trailing, pillWidth + 8)
+                .padding(.trailing, pillWidth + 9)
                 .opacity(Double(reveal))
                 .scaleEffect(0.85 + 0.15 * reveal, anchor: .trailing)
                 .allowsHitTesting(isOpen)

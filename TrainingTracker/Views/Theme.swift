@@ -172,7 +172,7 @@ enum AppIcon: String {
     case adjust, arrowLeft = "arrow-left", arrowRight = "arrow-right", arrowUpRight = "arrow-up-right"
     case calendar, chevronLeft = "chevron-left", chevronRight = "chevron-right"
     case close, comment, commentAdd = "comment-add", delete, download, edit, `import`, menu
-    case minus, pause, plus, reset, search, star, starShine = "star-shine", stop, target, upload
+    case minus, pause, plus, reset, search, star, starShine = "star-shine", stop, swap, target, upload
 }
 
 /// An icon at a Figma size: 40, 56, 24 or 16.

@@ -10,8 +10,10 @@ struct AddExerciseSheet: View {
     @Binding var isPresented: Bool
     var onPick: (Exercise, Variant?) -> Void
     var onClosed: () -> Void
-    /// "Add exercise", or "Swap" when picking a stand-in for today.
+    /// "Add exercise", or "Swap exercise" when picking a stand-in for today.
     var title = "Add exercise"
+    /// The exercise being swapped out: the sheet opens on its muscle group, closest matches first.
+    var replacing: Exercise? = nil
 
     @Query(sort: \ExerciseCategory.sortOrder) private var categories: [ExerciseCategory]
     @Query(sort: \Exercise.name) private var all: [Exercise]
@@ -75,7 +77,10 @@ struct AddExerciseSheet: View {
             .padding(.top, Self.top - Theme.safeTop)
             .offset(y: shown ? 0 : 900)
         }
-        .onAppear { withAnimation(CardMotion.open) { shown = true } }
+        .onAppear {
+            if let group = replacing?.category?.name { filter = group }
+            withAnimation(CardMotion.open) { shown = true }
+        }
         .sheet(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
     }
 
@@ -116,13 +121,20 @@ struct AddExerciseSheet: View {
 
     /// Unfiltered: every exercise A to Z (sketch "Add Excersise - Unfiltered"). Filtered: only
     /// the picked group, most used first (by logged sets), then by name.
+    /// Swapping: the exercise itself is left out, and the closest matches lead (same movement,
+    /// then same equipment; see `Exercise.likeness`), then most used.
     private var exercises: [Exercise] {
-        guard filter != nil else { return all.sorted { $0.name < $1.name } }
-        return all.filter { $0.category?.name == filter }
+        let pool = all.filter { $0.persistentModelID != replacing?.persistentModelID }
+        guard filter != nil else { return pool.sorted { $0.name < $1.name } }
+        let target = replacing?.name
+        return pool.filter { $0.category?.name == filter }
+            .map { (exercise: $0, score: target.map($0.likeness(to:)) ?? 0, used: $0.sets.count) }
             .sorted { a, b in
-                let (ca, cb) = (a.sets.count, b.sets.count)
-                return ca != cb ? ca > cb : a.name < b.name
+                if a.score != b.score { return a.score > b.score }
+                if a.used != b.used { return a.used > b.used }
+                return a.exercise.name < b.exercise.name
             }
+            .map(\.exercise)
     }
 
     /// 40 pt rows: 12 pt dot at x 32, Mono 16 name in capitals at x 52. Variants open below.
@@ -235,5 +247,32 @@ extension AddExerciseSheet {
         var copy = self
         copy.title = text
         return copy
+    }
+}
+
+extension AddExerciseSheet {
+    /// "Swap exercise", opened on the swapped exercise's group with the closest matches first.
+    func swapping(_ exercise: Exercise) -> AddExerciseSheet {
+        var copy = self
+        copy.title = "Swap exercise"
+        copy.replacing = exercise
+        return copy
+    }
+}
+
+extension Exercise {
+    private static let movements: Set<String> = ["press", "row", "curl", "squat", "deadlift", "raise", "fly",
+                                                 "flies", "pulldown", "pull", "extension", "lunge", "push",
+                                                 "pushdown", "crunch", "shrug", "dip", "chin", "calf", "bench"]
+
+    /// How alike two exercise names are: 3 per shared movement word ("press", "row" …), 1 per
+    /// other shared word ("barbell", "incline" …). Flat Barbell Bench Press vs Incline Dumbbell
+    /// Bench Press = 6.
+    func likeness(to other: String) -> Int {
+        func words(_ text: String) -> Set<String> {
+            Set(text.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init))
+        }
+        return words(name).intersection(words(other))
+            .reduce(0) { $0 + (Self.movements.contains($1) ? 3 : 1) }
     }
 }

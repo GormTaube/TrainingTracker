@@ -216,7 +216,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v50 · 20 Dec 23:02).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v51 · 20 Dec 23:12).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -233,6 +233,7 @@ const ph=$('#phone');
 const fmt1=n=>n.toFixed(1);
 const ms=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const icon=(n,x,y,s=40,extra='')=>`<span class="ic" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;${extra}"><svg viewBox="0 0 40 40">${ICONS[n].map(d=>`<path d="${d}"/>`).join('')}</svg></span>`;
+ICONS.swap=['M10.793 21.293C11.1835 20.9025 11.8165 20.9025 12.207 21.293C12.5975 21.6835 12.5975 22.3166 12.207 22.7071L7.91406 27L12.207 31.293C12.5975 31.6835 12.5975 32.3166 12.207 32.7071C11.8165 33.0976 11.1835 33.0976 10.793 32.7071L5.08594 27L10.793 21.293Z','M34 26C34.5523 26 35 26.4478 35 27C34.9999 27.5523 34.5523 28 34 28H11.7422L10.7422 27L11.7422 26H34Z','M29.793 7.29302C30.1835 6.90249 30.8165 6.90249 31.207 7.29302L36.9141 13L31.207 18.7071C30.8165 19.0976 30.8165 19.0976 29.793 18.7071C29.4025 18.3166 29.4025 17.6835 29.793 17.293L34.0859 13L29.793 8.70708C29.4025 8.31656 29.4025 7.68354 29.793 7.29302Z','M31.2578 13L30.2578 14H8C7.44775 14 7.00005 13.5523 7 13C7 12.4478 7.44772 12 8 12H30.2578L31.2578 13Z'];
 const ibtn=(n,x,y,s,act,label,extra='')=>`<button class="a" aria-label="${label}" data-act="${act}" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;${extra}">${icon(n,0,0,s)}</button>`;
 const t=(cls,x,y,txt,extra='')=>`<div class="a ${cls}" style="left:${x}px;top:${y}px;${extra}">${txt}</div>`;
 const tr=(cls,right,y,txt,extra='',W=393)=>`<div class="a ${cls} tr" style="right:${W-right}px;top:${y}px;${extra}">${txt}</div>`;
@@ -297,11 +298,11 @@ function workout(){
  const st=new Date(S.w.start*1000),el=Math.max(0,Math.round(now()-S.w.start));
  let y=200,body='';
  S.w.groups.forEach((g,gi)=>{
-  const D=y;let h=`${dot(g.cat,18,18)}${t('m16',42,16,g.name.toUpperCase())}${icon('arrow-right',353,12,24)}`;
+  const D=y;const title=`${dot(g.cat,18,18)}${t('m16',42,16,g.name.toUpperCase())}${icon('arrow-right',353,12,24)}`;let h='';
   const done=g.sets.filter(x=>x.done);
-  done.forEach((s,i)=>h+=setLine(s,i,48+56*i,WCOLS,s.note?icon('comment',353,48+56*i,24):''));
-  const end=D+48+56*Math.max(0,done.length-1)+(done.length?32:0)+16;
-  const mid=D+4;body+=`<div class="delbtn" style="position:absolute;left:0;top:${mid}px;width:393px;height:40px;opacity:0;z-index:3;pointer-events:none"><button class="a r16" data-act="gswap:${gi}" style="left:141px;top:0;width:114px;height:40px;border-radius:20px;background:var(--sage);color:var(--ink)">Swap</button><button class="a" data-act="gdel:${gi}" aria-label="Delete exercise" style="left:263px;top:0;width:114px;height:40px;border-radius:20px;background:var(--acc);color:var(--bg)">${icon('delete',45,8,24)}</button></div><div class="sw" data-ow="206" style="position:absolute;left:0;top:${D}px;width:393px;height:${end-D}px;background:var(--bg)"><button class="a" data-act="log:${gi}" style="left:0;top:0;width:393px;height:${end-D}px">${h}</button></div>${line(end)}`;y=end;});
+  done.forEach((s,i)=>h+=setLine(s,i,56+56*i,WCOLS,s.note?icon('comment',353,56+56*i,24):''));
+  const end=D+56+56*Math.max(0,done.length-1)+(done.length?32:0)+16;
+  body+=`<button class="a" data-act="log:${gi}" style="left:0;top:${D}px;width:393px;height:${end-D}px">${h}</button><div class="delbtn" style="position:absolute;left:0;top:${D+7}px;width:393px;height:34px;opacity:0;z-index:3;pointer-events:none"><button class="a" data-act="gswap:${gi}" aria-label="Swap exercise" style="left:201px;top:0;width:84px;height:34px;border-radius:17px;background:var(--sage);color:var(--ink)">${icon('swap',30,5,24)}</button><button class="a" data-act="gdel:${gi}" aria-label="Delete exercise" style="left:293px;top:0;width:84px;height:34px;border-radius:17px;background:var(--acc);color:var(--bg)">${icon('delete',30,5,24)}</button></div><div class="sw" data-ow="50" style="position:absolute;left:0;top:${D}px;width:393px;height:48px;background:var(--bg)"><button class="a" data-act="log:${gi}" style="left:0;top:0;width:393px;height:48px">${title}</button></div>${line(end)}`;y=end;});
  return `<div class="scr">${hdr('Workout',ibtn('menu',337,64,40,'menu','Menu'))}${pillHTML(132)}${t('r16',16,136,'Started '+st.toTimeString().slice(0,5))}${t('m16',16,156,Math.floor(el/3600)+':'+String(Math.floor(el/60)%60).padStart(2,'0')+':'+String(el%60).padStart(2,'0'))}${line(200)}
  ${S.w.groups.length?'':t('r16',16,225,'Tap + to add an exercise.','opacity:.6')}<div class="scroll" style="left:0;top:201px;width:393px;height:651px"><div class="rel" style="top:-201px;height:${y+140}px">${body}</div></div>
  <button class="a" data-act="add" aria-label="Add exercise" style="left:297px;top:756px;width:80px;height:80px;border-radius:40px;background:var(--ink);color:var(--bg)">${icon('plus',20,20)}</button></div>`;}
@@ -355,16 +356,20 @@ function groupList(px,openKey){
   if(open){y+=36;LIB[c].forEach(([n,v],k)=>{h+=`<button class="a" data-act="${px}ex:${c}:${k}" style="left:0;top:${y-8}px;width:393px;height:32px">${t('m16',17,8,n.toUpperCase())}${v?tr('r12',337,12,'1 variant'):''}${icon('arrow-right',353,4,24)}</button>`;y+=k<LIB[c].length-1?48:16;});y+=52-16;}
   h+=line(y);y+=.5;});
  return {h,y};}
+const MOVES=['press','row','curl','squat','deadlift','raise','fly','flies','pulldown','pull','extension','lunge','push','pushdown','crunch','shrug','dip','chin','calf','bench'],EQUIP=['barbell','dumbbell','cable','machine','smith','kettlebell','ez','rope','band'];
+/* Swap ordering: shared movement words weigh 3, shared equipment or other words 1 */
+function simScore(a,b){const tb=new Set(b.toLowerCase().split(/[^a-z]+/));let s=0;new Set(a.toLowerCase().split(/[^a-z]+/)).forEach(w=>{if(w&&tb.has(w))s+=MOVES.includes(w)?3:1;});return s;}
 function picker(){
  const cats=Object.keys(LIB),f=S.pf||null;let x=32,y=92,ch='';
  cats.forEach(c=>{const w=Math.round(9+12+10+c.length*9.6+9);if(x+w>361){x=32;y+=38;}ch+=`<button class="chip m16 ${f?(c===f?'on':'off'):''}" data-act="pf:${c}" style="left:${x}px;top:${y}px"><span class="dot" style="width:12px;height:12px;background:${CAT[c]}"></span>${c}</button>`;x+=w+4;});
  const top=y+32+23;let ly=0,rows='';
- const items=f?LIB[f].map(([n],k)=>({c:f,k,n})):cats.flatMap(c=>LIB[c].map(([n],k)=>({c,k,n}))).sort((a,b)=>a.n.localeCompare(b.n));
+ const sw=S.pkFor==='swap'&&S.w&&S.w.groups[S.swapG]?S.w.groups[S.swapG].name.split(' · ')[0]:null;
+ const items=f?LIB[f].map(([n],k)=>({c:f,k,n})).filter(x=>x.n!==sw).map((x,i)=>({...x,sc:sw?simScore(sw,x.n):0,i})).sort((a,b)=>b.sc-a.sc||a.i-b.i):cats.flatMap(c=>LIB[c].map(([n],k)=>({c,k,n}))).sort((a,b)=>a.n.localeCompare(b.n));
  items.forEach(({c,k,n})=>{const key=c+':'+k,ex=S.pv===key,dim=S.pv!=null&&!ex;
   rows+=`<button class="a pkrow" data-act="pex:${c}:${k}" style="left:0;top:${ly}px;width:393px;height:40px;opacity:${dim?.4:1}">${dot(c,32,14)}${t('m16',52,12,n.toUpperCase())}</button>`;ly+=40;
   if(ex){[['Standard',''],[VARIANT[n],VARIANT[n]]].forEach(([lab,val],j)=>{rows+=`<button class="a pkrow pkv" data-act="pick:${val}" style="left:0;top:${ly}px;width:393px;height:40px;animation:pkin .42s var(--spring) ${60+j*50}ms backwards">${t('m16',52,12,lab.toUpperCase())}${icon('arrow-right',52+lab.length*9.6+12,8,24)}</button>`;ly+=40;});}});
  rows+=`<button class="a pkrow" data-act="noop" style="left:0;top:${ly+8}px;width:393px;height:40px;opacity:${S.pv!=null?.4:.6}">${icon('plus',26,8,24)}${t('m16',52,12,'NEW EXERCISE')}</button>`;ly+=60;
- return `<div class="dimL" data-act="closepicker"></div><div class="sheet">${t('m16',32,32,S.pkFor==='swap'?'Swap':'Add exercise')}${ibtn('close',321,20,40,'closepicker','Close')}${ch}<div class="scroll" style="left:0;top:${top}px;width:393px;height:${720-top}px"><div class="rel" style="height:${ly+40}px">${rows}</div></div></div>`;}
+ return `<div class="dimL" data-act="closepicker"></div><div class="sheet">${t('m16',32,32,S.pkFor==='swap'?'Swap exercise':'Add exercise')}${ibtn('close',321,20,40,'closepicker','Close')}${ch}<div class="scroll" style="left:0;top:${top}px;width:393px;height:${720-top}px"><div class="rel" style="height:${ly+40}px">${rows}</div></div></div>`;}
 const hm=d=>new Date(d*1000).toTimeString().slice(0,5);
 // ---------- Exercises tab (Figma 05 Exercises 1, 05b Muscle group 1, 06 Exercise detail 1)
 
@@ -702,7 +707,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v50 · 20 Dec 23:02</div>`;
+ h+=status(dark)+`<div id="ver">v51 · 20 Dec 23:12</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -759,7 +764,7 @@ function depth(dir,gi,change){
   now.animate([{transform:'translateX(-131px)'},{transform:'none'}],{duration:D,easing:E});
   dim.animate([{opacity:.08},{opacity:0}],{duration:D,easing:E,fill:'forwards'});}
  setTimeout(()=>{ghost.remove();dim.remove();now.style.boxShadow='';now.style.zIndex='';},D+20);}
-function openPicker(){S.scr='picker';S.pk='opening';S.pv=null;S.pf=null;render();const w=$('#pkW');w.getBoundingClientRect();requestAnimationFrame(()=>{w.classList.add('open');S.pk='';});}
+function openPicker(pf){S.scr='picker';S.pk='opening';S.pv=null;S.pf=pf||null;render();const w=$('#pkW');w.getBoundingClientRect();requestAnimationFrame(()=>{w.classList.add('open');S.pk='';});}
 function closePicker(then){const w=$('#pkW');if(!w){S.scr='workout';then&&then();render();return;}S.pk='closing';w.classList.add('closing');w.classList.remove('open');clearTimeout(S.pt);S.pt=setTimeout(()=>{S.pk='';S.scr='workout';if(then)then();else render();},380);}
 function openMenu(){S.menu=true;S.menuState='';render();const el=$('#ml');el.getBoundingClientRect();requestAnimationFrame(()=>{S.menuState='open';el.classList.add('open');ph.classList.add('mo');ph.classList.remove('mc');setTimeout(()=>setStatus(true),120);});}
 function closeMenu(){const el=$('#ml');S.menuState='closing';if(el){el.getBoundingClientRect();el.classList.remove('open');el.classList.add('closing');}setStatus(false);ph.classList.add('mc');const pg=ph.querySelector(':scope>.scr');if(pg)pg.getBoundingClientRect();ph.classList.remove('mo');
@@ -810,7 +815,7 @@ function act(a){
   if(S.nameThen==='use'){closeOv(()=>setTimeout(goUse,0));}else closeOv(()=>render());return;}
  case 'dmdel':S.mine.splice(S.draft.k,1);S.draft=null;depth(-1,0,()=>{S.scr='plan';});return;
  case 'padex':S.pkFor=true;openPicker();return;
- case 'gswap':S.swapG=+v;S.pkFor='swap';openPicker();return;
+ case 'gswap':S.swapG=+v;S.pkFor='swap';openPicker(S.w.groups[+v].cat);return;
  case 'gdel':{const row=ph.querySelectorAll('.sw')[+v];if(row){row.style.transition='opacity .2s,transform .3s cubic-bezier(.2,.9,.3,1)';row.style.transform='translateX(-393px)';row.style.opacity=0;}setTimeout(()=>{S.w.groups.splice(+v,1);render();},260);return;}
  case 'strength':depth(1,0,()=>{S.scr='strength';});return;
  case 'gymbar':{const L=[20,15,10];GYM.bar=L[(L.indexOf(GYM.bar)+1)%L.length];render();return;}
