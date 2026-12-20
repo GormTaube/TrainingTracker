@@ -185,6 +185,8 @@ struct ExercisePickerView: View {
 struct ChoiceCard: View {
     struct Option: Identifiable {
         let title: String
+        /// Set when the option can't be used right now: it shows dimmed, with this line under it.
+        var note: String? = nil
         let action: () -> Void
         var id: String { title }
     }
@@ -216,15 +218,23 @@ struct ChoiceCard: View {
                     VStack(alignment: .leading, spacing: 48) {
                         ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
                             Button { close(then: option.action) } label: {
-                                HStack(spacing: 0) {
-                                    Text(option.title).type(.mono(32))
-                                    Spacer(minLength: 8)
-                                    IconView(.arrowRight, size: 48)
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack(spacing: 0) {
+                                        Text(option.title).type(.mono(32))
+                                        Spacer(minLength: 8)
+                                        IconView(.arrowRight, size: 48)
+                                    }
+                                    .frame(height: 32)
+                                    .opacity(option.note == nil ? 1 : 0.4)
+                                    if let note = option.note {
+                                        Text(note).type(.rounded(12))
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
                                 }
-                                .frame(height: 32)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .disabled(option.note != nil)
                             .buildIn(index + 1, shown: shown)
                         }
                     }

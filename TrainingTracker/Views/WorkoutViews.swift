@@ -692,7 +692,13 @@ struct ExerciseLogView: View {
         }
         let group = workout.group(exercise, variant)
         if kind.usesWeight, !group.sets.contains(where: \.isWarmup) {
-            options.append(ChoiceCard.Option(title: "Warm-up sets") {
+            // Nothing lighter to ramp up with (the empty bar, or no weight yet): say why.
+            let note: String? = warmUpRamp().isEmpty
+                ? (exercise.equipment == .barbell
+                    ? "Set a working weight above the empty bar (\(GymSettings.barKg.formatted(.number.locale(.werks))) kg) first."
+                    : "Set a working weight first.")
+                : nil
+            options.append(ChoiceCard.Option(title: "Warm-up sets", note: note) {
                 addWarmUps()
                 showImport = false
             })
@@ -702,10 +708,15 @@ struct ExerciseLogView: View {
 
     /// Adds warm-up sets (W) before the working sets, ramping up to the weight in the stepper
     /// (or the heaviest planned set).
-    private func addWarmUps() {
+    private func warmUpRamp() -> [(weightKg: Double, reps: Int)] {
         let sets = workout.group(exercise, variant).sets
         let working = max(weight, sets.filter { !$0.isDone }.map(\.weightKg).max() ?? 0)
-        let ramp = WarmUp.sets(working: working, equipment: exercise.equipment, step: weightStep)
+        return WarmUp.sets(working: working, equipment: exercise.equipment, step: weightStep)
+    }
+
+    private func addWarmUps() {
+        let sets = workout.group(exercise, variant).sets
+        let ramp = warmUpRamp()
         guard !ramp.isEmpty else { return }
         let first = sets.map(\.order).min() ?? workout.nextOrder
         for (index, warm) in ramp.enumerated() {

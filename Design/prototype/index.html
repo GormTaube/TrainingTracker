@@ -216,7 +216,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v54 · 20 Dec 23:32).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v55 · 20 Dec 23:36).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -342,10 +342,12 @@ function plateCard(){const kg=S.weight,L=plateLoad(kg),exact=Math.abs(L.total-kg
  ${extra?st(3,t('r12',32,274,"Your plates can't make "+fmt1(kg)+'kg. Closest under it is '+fmt1(L.total)+'kg.','width:297px;white-space:normal;line-height:14px;color:var(--acc)')+`<button class="a r32" data-act="useplates" style="left:32px;top:310px;width:297px;height:64px;border-radius:16px;background:var(--ink);color:var(--bg)">Use ${fmt1(L.total)}kg</button>`):''}</div>
  <button class="pill r32 rise p" data-act="closeov" style="background:var(--sage);color:var(--ink)">Done</button></div>`;}
 function choiceCard(title,opts,dark){
- const h=32+16+48+opts.length*32+(opts.length-1)*48+32,top=740-h;
+ /* o[2]: a note when the option can't be used now (dimmed, note in Rounded 12 under it). */
+ const ys=[];let yy=96;opts.forEach(o=>{ys.push(yy);yy+=80+(o[2]?24:0);});
+ const h=yy-48+32,top=740-h;
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL${dark?' dark':''}" data-act="closeov"></div>
  <div class="card rise" style="left:16px;top:${top}px;width:361px;height:${h}px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,title.toUpperCase()))}
- ${opts.map((o,k)=>st(k+1,`<button class="a" data-act="${o[1]}" style="left:32px;top:${96+80*k}px;width:297px;height:32px">${t('m32',0,0,o[0])}${icon('arrow-right',249,-8,48)}</button>`)).join('')}</div>
+ ${opts.map((o,k)=>st(k+1,o[2]?`<div class="a" style="left:32px;top:${ys[k]}px;width:297px;height:56px"><div style="opacity:.4">${t('m32',0,0,o[0])}${icon('arrow-right',249,-8,48)}</div>${t('r12',0,40,o[2],'width:297px;white-space:normal;line-height:14px')}</div>`:`<button class="a" data-act="${o[1]}" style="left:32px;top:${ys[k]}px;width:297px;height:32px">${t('m32',0,0,o[0])}${icon('arrow-right',249,-8,48)}</button>`)).join('')}</div>
  <button class="pill r32 rise p" data-act="closeov" style="background:var(--sage);color:var(--ink)">Cancel</button></div>`;}
 function groupList(px,openKey){
  let y=121,h='';
@@ -702,12 +704,12 @@ function render(){
  if(S.ov==='checkin')h+=checkinCard();
  if(S.ov==='plates')h+=plateCard();
  if(S.ov==='swapdone')h+='';
- if(S.ov==='import'){const g=S.w.groups[S.cur],o=LAST[g.name]?[['Aim sets','aimsets'],['Last sets','lastsets']]:[];if(!g.sets.some(s=>s.wu))o.push(['Warm-up sets','warmups']);h+=choiceCard('Import sets',o);}
+ if(S.ov==='import'){const g=S.w.groups[S.cur],o=LAST[g.name]?[['Aim sets','aimsets'],['Last sets','lastsets']]:[];if(!g.sets.some(s=>s.wu)){const bar=BARBELL(g.name),wk=Math.max(S.weight,...g.sets.filter(s=>!s.done).map(s=>s.w),0);o.push(['Warm-up sets','warmups',warmups(wk,bar).length?'':(bar?'Set a working weight above the empty bar ('+GYM.bar+' kg) first.':'Set a working weight first.')]);}h+=choiceCard('Import sets',o);}
  if(S.ov==='variant'){const [c,k]=S.choose,n=LIB[c][k][0];h+=choiceCard(n,[['Standard','pick:'],[VARIANT[n],'pick:'+VARIANT[n]]],true);}
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v54 · 20 Dec 23:32</div>`;
+ h+=status(dark)+`<div id="ver">v55 · 20 Dec 23:36</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
