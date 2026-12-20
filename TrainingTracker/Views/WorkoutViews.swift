@@ -668,8 +668,9 @@ struct ExerciseLogView: View {
 
     /// Importing replaces the sets still planned, so a second import doesn't pile up sets.
     /// Logged sets stay.
+    /// Planned working sets go; planned warm-ups stay in front of the imported sets.
     private func removePlannedSets() {
-        for set in workout.group(exercise, variant).sets where !set.isDone {
+        for set in workout.group(exercise, variant).sets where !set.isDone && !set.isWarmup {
             context.delete(set)
         }
     }

@@ -16,7 +16,7 @@ body{margin:0;background:#1d1e1d;display:flex;flex-direction:column;align-items:
 .phone{position:absolute;left:0;top:0;width:393px;height:852px;background:var(--bg);color:var(--ink);overflow:hidden;border-radius:48px;box-shadow:0 0 0 10px #000;transform-origin:0 0}
 @media(max-width:430px){body{justify-content:flex-start}.note{display:none}.phone{border-radius:0;box-shadow:none}}
 .a{position:absolute;white-space:nowrap}
-.sw{touch-action:pan-y}.prow.lifted{left:5px!important;width:383px!important;border-radius:22px}.prow.lifted>*{margin-left:-5px}.prow.lifted.it{margin-top:-6px;height:44px!important}.prow.lifted.it>*{margin-top:6px}.dimable{transition:opacity .25s}.renaming .dimable{opacity:.3;pointer-events:none}.pname::placeholder{color:var(--ink);opacity:.3}@keyframes fadein{from{opacity:0}to{opacity:1}}.fadein{animation:fadein .3s ease}.prow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.sw{touch-action:pan-y}.prow.lifted{left:5px!important;width:383px!important;border-radius:22px}.prow.lifted>*{margin-left:-5px}.prow.lifted.it{margin-top:-6px;height:44px!important}.prow.lifted.it>*{margin-top:6px}/* Planned sets: each piece at 40 % (iOS Safari can drop a wrapper's opacity after a re-render). */.pl>*{opacity:.4}.dimable{transition:opacity .25s}.renaming .dimable{opacity:.3;pointer-events:none}.pname::placeholder{color:var(--ink);opacity:.3}@keyframes fadein{from{opacity:0}to{opacity:1}}.fadein{animation:fadein .3s ease}.prow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .m16,.m32,.m64,.m96{font-family:var(--mono);font-weight:500}
 .m16{font-size:16px;line-height:16px;letter-spacing:-.32px}
 .m32{font-size:32px;line-height:32px;letter-spacing:-.64px}
@@ -216,7 +216,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v53 · 20 Dec 23:24).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v54 · 20 Dec 23:32).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -292,7 +292,7 @@ function strengthScr(){const B={squat:S.noSquat?0:145,bench:110,deadlift:190},T=
  ${t('r12',16,228,'Sex')+t('m16',16,248,'Male')+t('r12',139,228,'Born')+t('m16',139,248,'1985')+t('r12',262,228,'Weight')+t('m16',262,248,'78.2kg')}${line(296)}${h}${t('r12',16,y+16,'Data: OpenPowerlifting, OpenIPF raw results to 2026-12-19, public domain. Best estimated 1RM from your sets in the last 12 months.','width:361px;white-space:normal;line-height:14px;opacity:.6')}</div></div></div>`;}
 function setLine(s,i,T,cols,trail=''){
  const [nr,sx,st,wr,rr]=cols;
- return `<div style="opacity:${s.done?1:.4}">${tr('r12',nr,T,s.wu?'W':(s.n||i+1),s.wu?'color:var(--acc)':'')}${s.rec?icon('star',sx,T+st,24):''}${tr('m32',wr,T,fmt1(s.w))}${t('r12',wr+4,T+2,'kg')}${tr('m32',rr,T,s.r)}${t('r12',rr+4,T+2,'reps')}${trail}</div>`;}
+ return `<div class="${s.done?'':'pl'}">${tr('r12',nr,T,s.wu?'W':(s.n||i+1),s.wu?'color:var(--acc)':'')}${s.rec?icon('star',sx,T+st,24):''}${tr('m32',wr,T,fmt1(s.w))}${t('r12',wr+4,T+2,'kg')}${tr('m32',rr,T,s.r)}${t('r12',rr+4,T+2,'reps')}${trail}</div>`;}
 const WCOLS=[24,42,4,187,260],LCOLS=[21,42,0,186,259];
 function workout(){
  const st=new Date(S.w.start*1000),el=Math.max(0,Math.round(now()-S.w.start));
@@ -707,7 +707,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v53 · 20 Dec 23:24</div>`;
+ h+=status(dark)+`<div id="ver">v54 · 20 Dec 23:32</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -719,7 +719,7 @@ function newGroup(c,name,v){
  if(gi<0){S.w.groups.push({name:full,cat:c,sets:[],up:false});gi=S.w.groups.length-1;}
  S.cur=gi;const l=LAST[full];if(l){S.weight=l[0][0];S.reps=l[0][1];}else{S.weight=20;S.reps=8;}
  S.scr='logger';S.ov=null;S.open=null;}
-function plan(list){const g=S.w.groups[S.cur];g.sets=g.sets.filter(s=>s.done);list.forEach(([w,r])=>g.sets.push({w,r,done:false}));const f=g.sets.find(s=>!s.done);if(f){S.weight=f.w;S.reps=f.r;}S.ov=null;}
+function plan(list){const g=S.w.groups[S.cur];g.sets=g.sets.filter(s=>s.done||s.wu);list.forEach(([w,r])=>g.sets.push({w,r,done:false}));const f=g.sets.find(s=>!s.done);if(f){S.weight=f.w;S.reps=f.r;}S.ov=null;}
 function openLayer(flag){S[flag]=true;S.layerState='';render();
  const el=$('.layer');el.getBoundingClientRect();requestAnimationFrame(()=>{S.layerState='open';el.classList.add('open');});}
 function closeLayer(flag,then){const el=flag==='ov'?$('#cl'):$('.layer');S.layerState='open closing';if(el)el.classList.add('closing');
