@@ -39,6 +39,13 @@ struct ProfileView: View {
                         .padding(.top, 29.5)
                         Hairline()
                             .padding(.top, 34)
+                        NavigationLink {
+                            StrengthView()
+                        } label: {
+                            InfoRow(label: "Compare", value: "Strength", detail: "Squat, bench and deadlift against other lifters")
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 24)
                     }
                     .padding(.horizontal, Theme.margin)
                 }
