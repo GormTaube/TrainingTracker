@@ -40,6 +40,29 @@ enum Cadence: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+extension Cadence {
+    /// The first day from tomorrow on that is not a rest day (at most two weeks ahead).
+    func nextTrainingDay(workouts: [Date], now: Date = .now, calendar: Calendar = .current) -> Date {
+        var day = calendar.startOfDay(for: now)
+        for _ in 0..<14 {
+            day = calendar.date(byAdding: .day, value: 1, to: day) ?? day
+            if !isRestDay(workouts: workouts, now: day.addingTimeInterval(12 * 3600), calendar: calendar) {
+                return day
+            }
+        }
+        return day
+    }
+
+    /// "tomorrow", or the weekday ("on Tuesday") for a later day this week, else "on 5 Jan".
+    static func dayText(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
+                                           to: calendar.startOfDay(for: day)).day ?? 1
+        if days <= 1 { return "tomorrow" }
+        if days < 7 { return "on " + day.formatted(.dateTime.weekday(.wide).locale(.werks)) }
+        return "on " + day.formatted(.dateTime.day().month(.abbreviated).locale(.werks))
+    }
+}
+
 /// A training plan: workouts done in turn at a cadence. Made from a split template and then
 /// the user's own to change. One plan is current at a time.
 @Model

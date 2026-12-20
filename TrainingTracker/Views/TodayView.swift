@@ -158,27 +158,30 @@ struct StartView: View {
     /// (right), its name in Rounded 64 (long names wrap), Start now. On a rest day by the plan's
     /// cadence: "Rest day" and "Workout anyway", which starts the next workout all the same.
     @ViewBuilder private func planned(plan: Plan, next: PlanWorkout) -> some View {
-        let rest = plan.cadence.isRestDay(workouts: workouts.map(\.date))
-        Button { showScreen(.plan) } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                ZStack(alignment: .topLeading) {
-                    Text("Today").type(.rounded(16))
-                    if !rest {
-                        Text("\(next.items.count) exercises").type(.rounded(16))
-                            .padding(.leading, 123)
-                        Text("\(next.setCount) sets").type(.rounded(16))
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
+        let dates = workouts.map(\.date)
+        let rest = plan.cadence.isRestDay(workouts: dates)
+        // With a plan the block is plain text (Gorm, 20 Dec); on a rest day it says when the
+        // next workout is due.
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .topLeading) {
+                Text("Today").type(.rounded(16))
+                if rest {
+                    Text("Next workout \(Cadence.dayText(plan.cadence.nextTrainingDay(workouts: dates)))")
+                        .type(.rounded(16))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                } else {
+                    Text("\(next.items.count) exercises").type(.rounded(16))
+                        .padding(.leading, 123)
+                    Text("\(next.setCount) sets").type(.rounded(16))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                Text(rest ? "Rest day" : next.name)
-                    .type(.rounded(64))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 12)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            Text(rest ? "Rest day" : next.name)
+                .type(.rounded(64))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 12)
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
 
         Button(rest ? "Workout anyway" : "Start now") { onStart(next) }
             .buttonStyle(PillButtonStyle())

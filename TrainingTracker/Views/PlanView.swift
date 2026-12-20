@@ -77,15 +77,12 @@ struct PlanView: View {
         }
     }
 
-    /// Split name (Mono 16) with the arrow that marks a row opening a page.
+    /// Split name (Mono 16), no arrow (Gorm, 20 Dec: only the current setup row has one).
     private func splitRow(_ name: String) -> some View {
-        HStack(spacing: 0) {
-            Text(name).type(.mono(16))
-            Spacer(minLength: 8)
-            IconView(.arrowRight, size: 24)
-        }
-        .frame(height: 16)
-        .contentShape(Rectangle())
+        Text(name).type(.mono(16))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 16)
+            .contentShape(Rectangle())
     }
 }
 
@@ -119,6 +116,7 @@ struct SplitPreviewView: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.showScreen) private var showScreen
     @Query(filter: #Predicate<Plan> { $0.isCurrent }) private var current: [Plan]
     @State private var draft: Plan?
     @State private var original = ""
@@ -174,8 +172,8 @@ struct SplitPreviewView: View {
         .overlay {
             if confirmReplace, let plan = current.first {
                 ConfirmCard(title: "Replace current plan",
-                            message: "\(plan.name) stops being your plan and \(draft?.name ?? "this split") takes its place. Logged workouts stay.",
-                            action: "Replace") {
+                            message: "\(plan.name) stops being your plan. \(draft?.name ?? "This split") starts today with \(draft?.orderedWorkouts.first?.name ?? "its first workout"). Logged workouts stay.",
+                            action: "Replace and start") {
                     confirmReplace = false
                     use()
                 } onCancel: { confirmReplace = false }
@@ -316,11 +314,14 @@ struct SplitPreviewView: View {
         if StartingWeights.needsWizard(in: context) { showWizard = true } else { make() }
     }
 
+    /// The split becomes the plan and starts right away: back to the Plan page's root and
+    /// over to the Workout page, where its first workout is Today.
     private func make() {
         guard let draft else { return }
         draft.makeCurrent(in: context)
         self.draft = nil
         dismiss()
+        showScreen(.today)
     }
 }
 
@@ -504,7 +505,8 @@ struct PlanEditView: View {
 // MARK: - Plan workout
 
 /// One workout of a plan: its name, then the base exercises with sets × reps. Tap a row for
-/// steppers, swipe it left to remove it, + to add an exercise from the add-exercise sheet.
+/// steppers, swipe it left to remove it, long press and drag it to reorder, + to add an
+/// exercise from the add-exercise sheet.
 struct PlanWorkoutView: View {
     @Bindable var workout: PlanWorkout
 
@@ -512,6 +514,11 @@ struct PlanWorkoutView: View {
     @State private var expanded: PersistentIdentifier?
     @State private var swiped: PersistentIdentifier?
     @State private var showPicker = false
+    /// Row lifted by a long press, and how far it has been dragged.
+    @State private var dragging: PersistentIdentifier?
+    @State private var dragOffset: CGFloat = 0
+
+    private let rowHeight: CGFloat = 48
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -527,7 +534,9 @@ struct PlanWorkoutView: View {
                         .type(.rounded(12))
                         .padding(.top, 12)
                     VStack(alignment: .leading, spacing: 0) {
-                        ForEach(workout.orderedItems) { item in
+                        let items = workout.orderedItems
+                        ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { index, item in
+                            let lifted = dragging == item.persistentModelID
                             itemRow(item)
                                 .swipeToDelete(id: item.persistentModelID, open: $swiped) {
                                     withAnimation(CardMotion.open) {
@@ -535,6 +544,11 @@ struct PlanWorkoutView: View {
                                         try? context.save()
                                     }
                                 }
+                                .scaleEffect(lifted ? 1.03 : 1)
+                                .shadow(color: .black.opacity(lifted ? 0.18 : 0), radius: lifted ? 14 : 0, y: lifted ? 8 : 0)
+                                .offset(y: rowOffset(index: index, lifted: lifted, items: items))
+                                .zIndex(lifted ? 1 : 0)
+                                .gesture(reorder(item, index: index, count: items.count))
                         }
                     }
                     .padding(.top, 24)
@@ -552,6 +566,7 @@ struct PlanWorkoutView: View {
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .sensoryFeedback(.impact, trigger: dragging) { _, new in new != nil }
         .onDisappear { try? context.save() }
         .overlay {
             if showPicker {
@@ -565,6 +580,50 @@ struct PlanWorkoutView: View {
                 } onClosed: {}
             }
         }
+    }
+
+    /// The lifted row follows the finger; the rows it passes slide one row the other way.
+    private func rowOffset(index: Int, lifted: Bool, items: [PlanItem]) -> CGFloat {
+        if lifted { return dragOffset }
+        guard let dragging, let from = items.firstIndex(where: { $0.persistentModelID == dragging }) else { return 0 }
+        let to = target(from: from, count: items.count)
+        if from < to, index > from, index <= to { return -rowHeight }
+        if from > to, index >= to, index < from { return rowHeight }
+        return 0
+    }
+
+    private func target(from: Int, count: Int) -> Int {
+        min(max(from + Int((dragOffset / rowHeight).rounded()), 0), count - 1)
+    }
+
+    /// Long press (0.45 s) lifts the row, then a drag moves it; letting go drops it in place.
+    private func reorder(_ item: PlanItem, index: Int, count: Int) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.45)
+            .sequenced(before: DragGesture(minimumDistance: 0))
+            .onChanged { value in
+                guard case .second(true, let drag) = value else { return }
+                if dragging == nil {
+                    withAnimation(CardMotion.open) {
+                        expanded = nil
+                        swiped = nil
+                        dragging = item.persistentModelID
+                    }
+                }
+                dragOffset = drag?.translation.height ?? 0
+            }
+            .onEnded { _ in
+                guard dragging == item.persistentModelID else { return }
+                let to = target(from: index, count: count)
+                withAnimation(CardMotion.open) {
+                    var list = workout.orderedItems
+                    let moved = list.remove(at: index)
+                    list.insert(moved, at: to)
+                    for (order, entry) in list.enumerated() { entry.order = order }
+                    dragging = nil
+                    dragOffset = 0
+                }
+                try? context.save()
+            }
     }
 
     /// Dot, name in capitals and "3 × 10" (Mono 16); open: sets and reps steppers below.
