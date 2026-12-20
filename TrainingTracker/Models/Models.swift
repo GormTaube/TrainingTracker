@@ -294,6 +294,41 @@ extension Workout {
         entry.workout = self
     }
 
+    /// Swaps an exercise for today only (the plan stays as it is): the new one takes the old
+    /// one's place in the list and its unlogged sets, with weights worked out again. Sets
+    /// already logged stay with the old exercise, which then stays in the list too.
+    func swap(_ old: Exercise, variant oldVariant: Variant?, to exercise: Exercise, variant: Variant?,
+              in context: ModelContext) {
+        let same: (Exercise?, Variant?) -> Bool = { e, v in
+            e?.persistentModelID == old.persistentModelID && v?.persistentModelID == oldVariant?.persistentModelID
+        }
+        let oldSets = sets.filter { same($0.exercise, $0.variant) }
+        let pending = oldSets.filter { !$0.isDone }
+        let keepsOld = oldSets.contains(where: \.isDone)
+        let entry = entries.first { same($0.exercise, $0.variant) }
+        let present = entries.contains {
+            $0.exercise?.persistentModelID == exercise.persistentModelID
+                && $0.variant?.persistentModelID == variant?.persistentModelID
+        }
+        if let entry, !keepsOld, !present {
+            entry.exercise = exercise
+            entry.variant = variant
+        } else if !present {
+            let at = (entry?.order ?? (entries.map(\.order).max() ?? -1)) + 1
+            for other in entries where other.order >= at { other.order += 1 }
+            let added = WorkoutExercise(exercise: exercise, variant: variant, order: at)
+            context.insert(added)
+            added.workout = self
+        }
+        if let entry, !keepsOld, present { context.delete(entry) }
+        for set in pending {
+            set.exercise = exercise
+            set.variant = variant
+            set.weightKg = exercise.kind.usesWeight
+                ? StartingWeights.weight(for: exercise, variant: variant, reps: set.reps) : 0
+        }
+    }
+
     /// Total kg lifted (weight × reps) over done sets. Per-side sets count both sides.
     var volume: Double {
         sets.filter(\.isDone).reduce(0) { total, set in

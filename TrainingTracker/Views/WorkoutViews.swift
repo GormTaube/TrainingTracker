@@ -25,6 +25,8 @@ struct ActiveWorkoutView: View {
     /// Workouts that already opened the add-exercise list on start.
     @MainActor static var pickerShown: Set<PersistentIdentifier> = []
     @State private var swipedGroup: ExerciseGroup.Key?
+    /// The exercise being swapped for today, while the add-exercise sheet picks its stand-in.
+    @State private var swapping: ExerciseGroup?
 
     var body: some View {
         let start = workout.startedAt ?? workout.date
@@ -74,8 +76,11 @@ struct ActiveWorkoutView: View {
                                 WorkoutGroupBlock(group: group, workout: workout)
                             }
                             .buttonStyle(.plain)
-                            // Swipe left to take an exercise (and its sets) out of the workout.
-                            .swipeToDelete(id: group.id, open: $swipedGroup) {
+                            // Swipe left: Swap it for today (the plan stays), or take it (and its
+                            // sets) out of the workout.
+                            .swipeActions(id: group.id, open: $swipedGroup) {
+                                swapping = group
+                            } onDelete: {
                                 withAnimation(.snappy(duration: 0.3)) { remove(group) }
                             }
                             Hairline()
@@ -130,6 +135,18 @@ struct ActiveWorkoutView: View {
                     if let picked { withAnimation(CardMotion.push) { logging = picked } }
                     picked = nil
                 }
+            }
+        }
+        .overlay {
+            if let group = swapping {
+                AddExerciseSheet(isPresented: Binding(get: { swapping != nil },
+                                                      set: { if !$0 { swapping = nil } })) { exercise, variant in
+                    withAnimation(.snappy(duration: 0.3)) {
+                        workout.swap(group.exercise, variant: group.variant, to: exercise, variant: variant,
+                                     in: context)
+                    }
+                    try? context.save()
+                } onClosed: {}
             }
         }
         .overlay {
@@ -1049,11 +1066,13 @@ private struct SwipeToDelete<ID: Hashable>: ViewModifier {
     let id: ID
     @Binding var open: ID?
     let onDelete: () -> Void
+    /// When set, a sage "Swap" pill sits left of Delete and the row slides further.
+    var onSwap: (() -> Void)? = nil
     @State private var drag: CGFloat = 0
 
     /// Sketch "02 Logger - Delete": the row slides 84 pt left and a 114 × 40 Accent pill with
     /// the bin covers its right end, flush with the margin.
-    private let buttonWidth: CGFloat = 84
+    private var buttonWidth: CGFloat { onSwap == nil ? 84 : 84 + pillWidth + 8 }
     private let pillWidth: CGFloat = 114
 
     func body(content: Content) -> some View {
@@ -1089,6 +1108,24 @@ private struct SwipeToDelete<ID: Hashable>: ViewModifier {
             .opacity(Double(reveal))
             .scaleEffect(0.85 + 0.15 * reveal, anchor: .trailing)
             .allowsHitTesting(isOpen)
+
+            if let onSwap {
+                Button {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { open = nil }
+                    onSwap()
+                } label: {
+                    Text("Swap").type(.rounded(16))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: pillWidth, height: 40)
+                        .background(Theme.sage, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Swap for today")
+                .padding(.trailing, pillWidth + 8)
+                .opacity(Double(reveal))
+                .scaleEffect(0.85 + 0.15 * reveal, anchor: .trailing)
+                .allowsHitTesting(isOpen)
+            }
         }
         .onChange(of: open) { _, _ in drag = 0 }
     }
@@ -1097,6 +1134,12 @@ private struct SwipeToDelete<ID: Hashable>: ViewModifier {
 extension View {
     func swipeToDelete<ID: Hashable>(id: ID, open: Binding<ID?>, onDelete: @escaping () -> Void) -> some View {
         modifier(SwipeToDelete(id: id, open: open, onDelete: onDelete))
+    }
+
+    /// Swipe left for Swap (sage) and Delete (accent).
+    func swipeActions<ID: Hashable>(id: ID, open: Binding<ID?>, onSwap: @escaping () -> Void,
+                                    onDelete: @escaping () -> Void) -> some View {
+        modifier(SwipeToDelete(id: id, open: open, onDelete: onDelete, onSwap: onSwap))
     }
 }
 
