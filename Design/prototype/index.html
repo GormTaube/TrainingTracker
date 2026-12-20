@@ -216,7 +216,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v44 · 20 Dec 12:47).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v45 · 20 Dec 13:11).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -364,7 +364,7 @@ function picker(){
   rows+=`<button class="a pkrow" data-act="pex:${c}:${k}" style="left:0;top:${ly}px;width:393px;height:40px;opacity:${dim?.4:1}">${dot(c,32,14)}${t('m16',52,12,n.toUpperCase())}</button>`;ly+=40;
   if(ex){[['Standard',''],[VARIANT[n],VARIANT[n]]].forEach(([lab,val],j)=>{rows+=`<button class="a pkrow pkv" data-act="pick:${val}" style="left:0;top:${ly}px;width:393px;height:40px;animation:pkin .42s var(--spring) ${60+j*50}ms backwards">${t('m16',52,12,lab.toUpperCase())}${icon('arrow-right',52+lab.length*9.6+12,8,24)}</button>`;ly+=40;});}});
  rows+=`<button class="a pkrow" data-act="noop" style="left:0;top:${ly+8}px;width:393px;height:40px;opacity:${S.pv!=null?.4:.6}">${icon('plus',26,8,24)}${t('m16',52,12,'NEW EXERCISE')}</button>`;ly+=60;
- return `<div class="dimL" data-act="closepicker"></div><div class="sheet">${t('m16',32,32,'Add exercise')}${ibtn('close',321,20,40,'closepicker','Close')}${ch}<div class="scroll" style="left:0;top:${top}px;width:393px;height:${720-top}px"><div class="rel" style="height:${ly+40}px">${rows}</div></div></div>`;}
+ return `<div class="dimL" data-act="closepicker"></div><div class="sheet">${t('m16',32,32,S.pkFor==='swap'?'Swap':'Add exercise')}${ibtn('close',321,20,40,'closepicker','Close')}${ch}<div class="scroll" style="left:0;top:${top}px;width:393px;height:${720-top}px"><div class="rel" style="height:${ly+40}px">${rows}</div></div></div>`;}
 const hm=d=>new Date(d*1000).toTimeString().slice(0,5);
 // ---------- Exercises tab (Figma 05 Exercises 1, 05b Muscle group 1, 06 Exercise detail 1)
 
@@ -426,7 +426,7 @@ function peditScr(){const P=S.plan;let h=pfield(144,'Split',P.split)+`<button cl
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:plan','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60}px">${h}</div></div></div>`;}
 function pworkScr(){const P=S.ptgt==='draft'?S.draft:S.plan,w=P.w[S.pw];let y=212,h=t('m32',16,144,w.n)+t('r12',16,188,w.it.length+' exercises, '+w.it.reduce((a,x)=>a+x.s,0)+' sets');
  w.it.forEach((x,k)=>{const open=S.pix===k,H=open?176:48;let inner=`<button class="a" data-act="pix:${k}" style="left:0;top:0;width:393px;height:48px">${dot(x.c,16,18)}${t('m16',40,16,x.e.toUpperCase(),'max-width:250px;overflow:hidden;white-space:nowrap')}${tr('m16',377,16,x.s+' × '+repsTxt(x))}</button>`;
-  if(open)inner+=t('r12',40,62,'Sets')+ibtn('minus',80,48,40,'pis-:'+k,'Fewer sets')+t('m16',124,60,x.s)+ibtn('plus',144,48,40,'pis+:'+k,'More sets')+t('r12',40,106,'Reps')+ibtn('minus',80,92,40,'pir-:'+k,'Fewer reps')+t('m16',124,104,x.r)+ibtn('plus',144,92,40,'pir+:'+k,'More reps')+t('r12',208,106,'Up to')+ibtn('minus',249,92,40,'pim-:'+k,'Lower top')+t('m16',293,104,x.m&&x.m>x.r?x.m:'–')+ibtn('plus',313,92,40,'pim+:'+k,'Higher top')+t('r12',40,144,'Weight goes up once every set reaches '+(x.m&&x.m>x.r?x.m:x.r)+' reps.','opacity:.6');
+  if(open)inner+=t('r12',40,62,'Sets')+ibtn('minus',80,52,32,'pis-:'+k,'Fewer sets')+t('m16',120,60,x.s)+ibtn('plus',140,52,32,'pis+:'+k,'More sets')+t('r12',40,106,'Reps')+ibtn('minus',80,96,32,'pir-:'+k,'Fewer reps')+t('m16',120,104,x.r)+ibtn('plus',140,96,32,'pir+:'+k,'More reps')+t('r12',208,106,'Up to')+ibtn('minus',249,96,32,'pim-:'+k,'Lower top')+t('m16',289,104,x.m&&x.m>x.r?x.m:'–')+ibtn('plus',309,96,32,'pim+:'+k,'Higher top')+t('r12',40,144,'Weight goes up once every set reaches '+(x.m&&x.m>x.r?x.m:x.r)+' reps.','opacity:.6');
   h+=`<button class="a delbtn" data-act="pdel:${k}" aria-label="Remove exercise" style="left:263px;top:${y+4}px;width:114px;height:40px;border-radius:20px;background:var(--acc);color:var(--bg);opacity:0;z-index:3;pointer-events:none">${icon('delete',45,8,24)}</button><div class="sw prow" data-i="${k}" style="position:absolute;left:0;top:${y}px;width:393px;height:${H}px;background:var(--bg)">${inner}</div>`;y+=H;});
  if(!w.it.length){h+=t('r16',16,y+12,'No exercises yet. Tap + to add one.','opacity:.6');}
  return `<div class="scr">${ibtn('arrow-left',16,64,40,S.ptgt==='draft'?'back:split':'back:pedit','Back')}${ibtn('plus',337,64,40,'padex','Add exercise')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60}px">${h}</div></div></div>`;}
@@ -666,7 +666,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v44 · 20 Dec 12:47</div>`;
+ h+=status(dark)+`<div id="ver">v45 · 20 Dec 13:11</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }

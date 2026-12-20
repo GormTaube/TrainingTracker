@@ -10,6 +10,8 @@ struct AddExerciseSheet: View {
     @Binding var isPresented: Bool
     var onPick: (Exercise, Variant?) -> Void
     var onClosed: () -> Void
+    /// "Add exercise", or "Swap" when picking a stand-in for today.
+    var title = "Add exercise"
 
     @Query(sort: \ExerciseCategory.sortOrder) private var categories: [ExerciseCategory]
     @Query(sort: \Exercise.name) private var all: [Exercise]
@@ -29,7 +31,7 @@ struct AddExerciseSheet: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {
-                    Text("Add exercise").type(.mono(16))
+                    Text(title).type(.mono(16))
                     Spacer(minLength: 8)
                     IconButton(.close, label: "Close") { close() }
                         .padding(.trailing, -12)
@@ -224,5 +226,14 @@ struct FlowRows: Layout {
             rows[rows.count - 1].height = max(rows[rows.count - 1].height, size.height)
         }
         return rows
+    }
+}
+
+extension AddExerciseSheet {
+    /// The same sheet with another title ("Swap").
+    func title(_ text: String) -> AddExerciseSheet {
+        var copy = self
+        copy.title = text
+        return copy
     }
 }

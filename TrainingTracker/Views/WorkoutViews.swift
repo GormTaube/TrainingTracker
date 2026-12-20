@@ -147,6 +147,7 @@ struct ActiveWorkoutView: View {
                     }
                     try? context.save()
                 } onClosed: {}
+                .title("Swap")
             }
         }
         .overlay {

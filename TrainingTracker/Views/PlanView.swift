@@ -790,9 +790,9 @@ struct PlanWorkoutView: View {
     private func stepper(_ label: String, value: String, change: @escaping (Int) -> Void) -> some View {
         HStack(spacing: 8) {
             Text(label).type(.rounded(12)).frame(minWidth: 32, alignment: .leading)
-            IconButton(.minus, size: 40, label: "Fewer \(label.lowercased())") { change(-1) }
+            IconButton(.minus, size: 32, label: "Fewer \(label.lowercased())") { change(-1) }
             Text(value).type(.mono(16)).frame(minWidth: 24)
-            IconButton(.plus, size: 40, label: "More \(label.lowercased())") { change(1) }
+            IconButton(.plus, size: 32, label: "More \(label.lowercased())") { change(1) }
         }
     }
 }
