@@ -171,10 +171,9 @@ struct WorkoutGroupBlock: View {
     var body: some View {
         let record = group.recordSet(in: workout)
         VStack(alignment: .leading, spacing: 16) {
+            // The arrow says the row opens the exercise (Gorm, 20 Dec: no trend arrows).
             ExerciseTitleRow(title: group.title, category: group.exercise.category?.name) {
-                if let trend = group.trend(in: workout) {
-                    TrendArrow(trend: trend)
-                }
+                IconView(.arrowRight, size: 24)
             }
             .matched("title-\(group.title)", in: depth, isSource: isSource)
             // Planned sets (aim or last time) stay in the logger until they're logged; an exercise

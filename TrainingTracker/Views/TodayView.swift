@@ -17,7 +17,13 @@ struct TodayView: View {
                     .toolbar(.hidden, for: .navigationBar)
             }
         }
-        .fullScreenCover(item: $summary) { WorkoutSummaryView(workout: $0) }
+        .fullScreenCover(item: $summary) { workout in
+            // In a stack so an exercise row can open its info page.
+            NavigationStack {
+                WorkoutSummaryView(workout: workout)
+                    .toolbar(.hidden, for: .navigationBar)
+            }
+        }
     }
 
     private func start() {
@@ -333,17 +339,13 @@ struct WorkoutSummaryView: View {
                     section("Exercises") {
                         VStack(alignment: .leading, spacing: 24) {
                             ForEach(workout.groups) { group in
-                                // In a past workout each exercise opens its info page (Gorm, 19 Dec).
-                                if style == .detail {
-                                    NavigationLink {
-                                        ExerciseDetailView(exercise: group.exercise, startVariant: group.variant?.name)
-                                    } label: {
-                                        groupRow(group)
-                                    }
-                                    .buttonStyle(.plain)
-                                } else {
+                                // Each exercise opens its info page (Gorm, 19/20 Dec), in the summary too.
+                                NavigationLink {
+                                    ExerciseDetailView(exercise: group.exercise, startVariant: group.variant?.name)
+                                } label: {
                                     groupRow(group)
                                 }
+                                .buttonStyle(.plain)
                             }
                         }
                         .padding(.top, 30)
@@ -408,9 +410,8 @@ struct WorkoutSummaryView: View {
                     .type(.mono(16))
                     .padding(.leading, 12)
                 Spacer(minLength: 8)
-                if let trend = group.trend(in: workout) {
-                    TrendArrow(trend: trend, size: 16)
-                }
+                // Opens the exercise's info page (Gorm, 20 Dec: no trend arrows).
+                IconView(.arrowRight, size: 16)
             }
             let done = group.sets.filter(\.isDone)
             Text(done.map(\.summary).joined(separator: ", "))
