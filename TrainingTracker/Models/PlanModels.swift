@@ -187,7 +187,10 @@ final class PlanItem {
     var variant: Variant?
     var order: Int
     var sets: Int
+    /// Reps, or the bottom of the range when `repsMax` is above it.
     var reps: Int
+    /// Top of a rep range ("3 × 8–12"); 0 or not above `reps` means a fixed count.
+    var repsMax: Int = 0
 
     init(exercise: Exercise?, variant: Variant? = nil, order: Int, sets: Int, reps: Int) {
         self.exercise = exercise
@@ -196,6 +199,10 @@ final class PlanItem {
         self.sets = sets
         self.reps = reps
     }
+
+    var hasRange: Bool { repsMax > reps }
+    /// "10" or "8–12".
+    var repsText: String { hasRange ? "\(reps)–\(repsMax)" : "\(reps)" }
 
     var title: String {
         guard let exercise else { return "Removed exercise" }

@@ -270,7 +270,7 @@ struct SplitPreviewView: View {
                     GroupDot(group: item.exercise?.category?.name)
                     Text(item.title).type(.rounded(12)).padding(.leading, 12)
                     Spacer(minLength: 8)
-                    Text("\(item.sets) × \(item.reps)").type(.rounded(12))
+                    Text("\(item.sets) × \(item.repsText)").type(.rounded(12))
                 }
             }
         }
@@ -640,17 +640,32 @@ struct PlanWorkoutView: View {
                         .lineLimit(1)
                         .padding(.leading, 12)
                     Spacer(minLength: 8)
-                    Text("\(item.sets) × \(item.reps)").type(.mono(16))
+                    Text("\(item.sets) × \(item.repsText)").type(.mono(16))
                 }
                 .frame(height: 48)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             if isOpen {
-                HStack(spacing: 0) {
-                    stepper("Sets", value: item.sets) { item.sets = max(1, item.sets + $0) }
-                    Spacer(minLength: 16)
-                    stepper("Reps", value: item.reps) { item.reps = max(1, item.reps + $0) }
+                // Sets on one line; reps and the top of an optional range ("Up to") on the next.
+                VStack(alignment: .leading, spacing: 4) {
+                    stepper("Sets", value: "\(item.sets)") { item.sets = max(1, item.sets + $0) }
+                    HStack(spacing: 0) {
+                        stepper("Reps", value: "\(item.reps)") { item.reps = max(1, item.reps + $0) }
+                        Spacer(minLength: 16)
+                        stepper("Up to", value: item.hasRange ? "\(item.repsMax)" : "–") { change in
+                            if change > 0 {
+                                item.repsMax = max(item.repsMax, item.reps) + 1
+                            } else {
+                                item.repsMax = item.repsMax - 1 <= item.reps ? 0 : item.repsMax - 1
+                            }
+                        }
+                    }
+                    Text(item.hasRange
+                         ? "Weight goes up once every set reaches \(item.repsMax) reps."
+                         : "Weight goes up once every set reaches \(item.reps) reps.")
+                        .type(.rounded(12))
+                        .opacity(0.6)
                 }
                 .padding(.leading, 24)
                 .padding(.bottom, 16)
@@ -660,11 +675,11 @@ struct PlanWorkoutView: View {
         .background(Theme.background)
     }
 
-    private func stepper(_ label: String, value: Int, change: @escaping (Int) -> Void) -> some View {
+    private func stepper(_ label: String, value: String, change: @escaping (Int) -> Void) -> some View {
         HStack(spacing: 8) {
-            Text(label).type(.rounded(12))
+            Text(label).type(.rounded(12)).frame(minWidth: 32, alignment: .leading)
             IconButton(.minus, size: 40, label: "Fewer \(label.lowercased())") { change(-1) }
-            Text("\(value)").type(.mono(16)).frame(minWidth: 24)
+            Text(value).type(.mono(16)).frame(minWidth: 24)
             IconButton(.plus, size: 40, label: "More \(label.lowercased())") { change(1) }
         }
     }

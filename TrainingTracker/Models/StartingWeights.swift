@@ -38,6 +38,20 @@ enum StartingWeights {
         return Swift.max(2.5, (working / 2.5).rounded(.down) * 2.5)
     }
 
+    /// Weight and reps for a plan item's sets today: progression from the last session of the
+    /// exercise (step = the exercise's weight step, halved per side), else the starting weight.
+    static func planned(_ item: PlanItem, exercise: Exercise, before workout: Workout) -> (Double, Int) {
+        let last = exercise.previousSets(variant: item.variant, before: workout)
+            .filter { $0.isDone && !$0.isWarmup }
+        let step = (item.variant?.isPerSide ?? false) ? exercise.weightIncrement / 2 : exercise.weightIncrement
+        if exercise.kind.usesWeight,
+           let next = Progression.planned(last: last.map { (weightKg: $0.weightKg, reps: $0.reps) },
+                                          minReps: item.reps, maxReps: item.repsMax, step: step) {
+            return (next.weightKg, next.reps)
+        }
+        return (weight(for: exercise, variant: item.variant, reps: item.reps), item.reps)
+    }
+
     /// Which max an exercise follows, and what share of it.
     private static func estimate(_ n: String) -> (Double, Double)? {
         let rules: [(Bool, Double, Double)] = [
@@ -67,10 +81,10 @@ extension Workout {
         for item in planned.orderedItems {
             guard let exercise = item.exercise else { continue }
             add(exercise, variant: item.variant, in: context)
-            let kg = StartingWeights.weight(for: exercise, variant: item.variant, reps: item.reps)
+            let (kg, reps) = StartingWeights.planned(item, exercise: exercise, before: self)
             for _ in 0..<max(item.sets, 1) {
                 let set = SetEntry(workout: self, exercise: exercise, variant: item.variant,
-                                   order: order, weightKg: kg, reps: item.reps)
+                                   order: order, weightKg: kg, reps: reps)
                 context.insert(set)
                 order += 1
             }

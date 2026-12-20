@@ -396,7 +396,9 @@ struct ExerciseEditCard: View {
     @State private var expanded = false
     @State private var showNewVariant = false
 
-    private let height: CGFloat = 538
+    private let height: CGFloat = 610
+    /// Weight steps to pick from (kg); 1.25 for micro plates.
+    private let steps: [Double] = [0.5, 1, 1.25, 2, 2.5, 5, 10]
 
     var body: some View {
         GeometryReader { proxy in
@@ -438,21 +440,38 @@ struct ExerciseEditCard: View {
                     .padding(.trailing, 32)
                     .buildIn(2, shown: expanded)
 
+                    // Weight step: what a planned weight goes up by (per side halves it).
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Weight step").type(.rounded(12))
+                        HStack(spacing: 0) {
+                            Text(exercise.weightIncrement.formatted(.number.locale(.werks).precision(.fractionLength(0...2))) + "kg")
+                                .type(.mono(16))
+                                .contentTransition(.numericText())
+                            Spacer(minLength: 8)
+                            IconButton(.minus, label: "Smaller step") { stepBy(-1) }
+                            IconButton(.plus, label: "Bigger step") { stepBy(1) }
+                                .padding(.leading, 16)
+                        }
+                    }
+                    .at(32, 253)
+                    .padding(.trailing, 20)
+                    .buildIn(3, shown: expanded)
+
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Best").type(.rounded(12))
                         row("Clear records", icon: .reset) { close { onClear(.records) } }
                         Text("History").type(.rounded(12)).padding(.top, 24)
                         row("Clear history", icon: .reset) { close { onClear(.history) } }
                     }
-                    .at(32, 261)
+                    .at(32, 333)
                     .padding(.trailing, 32)
-                    .buildIn(3, shown: expanded)
+                    .buildIn(4, shown: expanded)
 
                     Button("Save") { try? context.save(); close() }
                         .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
                         .padding(.horizontal, 32)
-                        .padding(.top, 443)
-                        .buildIn(4, shown: expanded)
+                        .padding(.top, 515)
+                        .buildIn(5, shown: expanded)
                 }
                 .frame(width: width, height: height, alignment: .topLeading)
                 // The plate: the pencil's 40 pt circle → the card, anchored at its top-right corner.
@@ -470,6 +489,12 @@ struct ExerciseEditCard: View {
         }
         .onAppear { withAnimation(CardMotion.open) { expanded = true } }
         .sheet(isPresented: $showNewVariant) { VariantEditView(exercise: exercise) }
+    }
+
+    private func stepBy(_ direction: Int) {
+        let index = steps.firstIndex { $0 >= exercise.weightIncrement } ?? steps.count - 1
+        let next = min(max(index + direction, 0), steps.count - 1)
+        withAnimation(.snappy) { exercise.weightIncrement = steps[next] }
     }
 
     /// Mono 16 label with a 24 pt icon on the right edge.
