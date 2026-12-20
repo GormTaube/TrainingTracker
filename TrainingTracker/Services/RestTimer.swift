@@ -53,6 +53,7 @@ final class RestTimer {
         let remaining = max(0, Int(endDate.timeIntervalSinceNow.rounded()))
         cancel()
         pausedSeconds = remaining
+        Task { @MainActor in RestActivity.show(endDate: nil, pausedSeconds: remaining, totalSeconds: totalSeconds) }
     }
 
     func resume() {
@@ -68,6 +69,7 @@ final class RestTimer {
 
     func stop() {
         cancel()
+        Task { @MainActor in RestActivity.end() }
     }
 
     private func run(seconds: Int) {
@@ -79,6 +81,8 @@ final class RestTimer {
         isEnding = false
         scheduleNotification(at: end)
         scheduleBeeps(until: end)
+        let total = max(totalSeconds, seconds)
+        Task { @MainActor in RestActivity.show(endDate: end, pausedSeconds: nil, totalSeconds: total) }
 
         task?.cancel()
         task = Task { @MainActor [weak self] in
@@ -87,6 +91,7 @@ final class RestTimer {
             self.endDate = nil
             self.isEnding = false
             self.timedOut = true
+            RestActivity.end()
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         }
     }

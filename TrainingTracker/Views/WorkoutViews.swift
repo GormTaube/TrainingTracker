@@ -625,6 +625,7 @@ struct ExerciseLogView: View {
             context.insert(set)
         }
         try? context.save()
+        RestActivity.exercise = exercise.name.uppercased()
         restTimer.start(seconds: exercise.defaultRestSeconds)
 
         // Move on to the next planned set's numbers, if there is one.
