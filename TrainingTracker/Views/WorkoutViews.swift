@@ -507,11 +507,14 @@ struct ExerciseLogView: View {
                                 edit(set)
                             }
                         }
-                        .swipeToDelete(id: set.persistentModelID, open: $swipedSet) {
+                        // The last set stays (Gorm, 20 Dec: no dead end with an empty exercise).
+                        .swipeToDelete(id: set.persistentModelID, open: $swipedSet, enabled: group.sets.count > 1) {
                             withAnimation(.snappy(duration: 0.3)) { delete(set) }
                         }
                         .contextMenu {
-                            Button("Delete set", systemImage: "trash", role: .destructive) { delete(set) }
+                            if group.sets.count > 1 {
+                                Button("Delete set", systemImage: "trash", role: .destructive) { delete(set) }
+                            }
                         }
                     }
                 }
@@ -1188,8 +1191,15 @@ private struct SwipeToDelete<ID: Hashable>: ViewModifier {
 }
 
 extension View {
-    func swipeToDelete<ID: Hashable>(id: ID, open: Binding<ID?>, onDelete: @escaping () -> Void) -> some View {
-        modifier(SwipeToDelete(id: id, open: open, onDelete: onDelete))
+    /// enabled false: no swipe at all (the last set of an exercise, the last workout of a plan).
+    @ViewBuilder
+    func swipeToDelete<ID: Hashable>(id: ID, open: Binding<ID?>, enabled: Bool = true,
+                                     onDelete: @escaping () -> Void) -> some View {
+        if enabled {
+            modifier(SwipeToDelete(id: id, open: open, onDelete: onDelete))
+        } else {
+            self
+        }
     }
 
     /// Swipe left for Swap (sage) and Delete (accent).

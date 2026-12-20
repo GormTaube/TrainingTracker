@@ -251,6 +251,22 @@ struct PlanLines: View {
     }
 }
 
+/// Mono size for a name in the 361 pt title line: 32, smaller for long names (down to 18).
+func titleSize(_ name: String) -> CGFloat {
+    max(18, min(32, (361 / (CGFloat(max(name.count, 1)) * 0.62)).rounded(.down)))
+}
+
+/// Background fade over the last 66 pt of a list, so rows slide "under" the bottom pills.
+struct BottomFade: View {
+    var body: some View {
+        LinearGradient(stops: [.init(color: Theme.background.opacity(0), location: 0),
+                               .init(color: Theme.background, location: 0.85)],
+                       startPoint: .top, endPoint: .bottom)
+            .frame(height: 66)
+            .allowsHitTesting(false)
+    }
+}
+
 /// Label (Rounded 12) with its value 19 pt below.
 struct PlanField<Content: View>: View {
     let label: String
@@ -341,6 +357,7 @@ struct SplitPreviewView: View {
             ScrollView {
                 if let draft { content(draft) }
             }
+            .overlay(alignment: .bottom) { BottomFade() }
 
             if edited {
                 Button("Save") { ask(thenUse: false) }
@@ -404,7 +421,8 @@ struct SplitPreviewView: View {
     /// workouts 32 pt apart; "Add workout" 32 pt under the last.
     private func content(_ draft: Plan) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(draft.name).type(.mono(32))
+            Text(draft.name).type(.mono(titleSize(draft.name)))
+                .frame(height: 32, alignment: .leading)
                 .padding(.top, 24)
             PlanField(label: "Cadence") {
                 CadenceMenu(raw: Bindable(draft).cadenceRaw)
@@ -594,6 +612,9 @@ struct PlanEditView: View {
     @State private var dragOffset: CGFloat = 0
     @State private var dragPoint: CGPoint = .zero
     @State private var trashFrame: CGRect = .zero
+    /// The lifted pill sits centred under the finger; its width.
+    private let grabOffset: CGFloat = 0
+    @State private var liftedWidth: CGFloat = 381
     /// Deleted by a drop on the trash; removed for good when the Undo pill goes.
     @State private var removed: PlanWorkout?
     @State private var undoTask: Task<Void, Never>?
@@ -603,7 +624,12 @@ struct PlanEditView: View {
     private let pitch: CGFloat = 44
     private let space = "planEdit"
 
-    private var overTrash: Bool { dragging != nil && trashFrame.insetBy(dx: 0, dy: -8).contains(dragPoint) }
+    /// More than one workout: the last one can't be deleted (no dead end).
+    private var canDelete: Bool { plan.workouts.count - (removed == nil ? 0 : 1) > 1 }
+    /// The lifted row reaches the trash: it turns solid.
+    private var overTrash: Bool { dragging != nil && canDelete && dragPoint.y - grabOffset + 22 > trashFrame.minY - 8 }
+    /// The finger is on the trash: the row folds into a plate.
+    private var onTrash: Bool { overTrash && trashFrame.contains(dragPoint) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -611,7 +637,8 @@ struct PlanEditView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     TextField("Name", text: $plan.name)
-                        .font(Theme.mono(32))
+                        .font(Theme.mono(titleSize(plan.name)))
+                        .frame(height: 32)
                         .focused($renaming)
                         .submitLabel(.done)
                         .padding(.top, 24)
@@ -626,6 +653,7 @@ struct PlanEditView: View {
                 .padding(.bottom, 60)
             }
             .scrollDisabled(dragging != nil)
+            .overlay(alignment: .bottom) { BottomFade() }
             bottomPill
                 .padding(.bottom, Theme.bottomInset)
         }
@@ -635,18 +663,30 @@ struct PlanEditView: View {
         .ignoresSafeArea(edges: .bottom)
         .coordinateSpace(name: space)
         .overlay(alignment: .topLeading) {
-            // Over the trash the lifted row folds into a 44 pt plate under the finger.
-            if overTrash {
-                Circle().fill(Theme.background)
-                    .frame(width: 44, height: 44)
-                    .cardOutline(cornerRadius: 22)
-                    .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
-                    .position(dragPoint)
-                    .transition(.scale.combined(with: .opacity))
-                    .allowsHitTesting(false)
+            // The lifted row floats above the list and the pills (sketch "11 Plan - Plan edit"):
+            // a pill under the finger; on the trash it folds into a 44 pt plate.
+            if let id = dragging, let workout = plan.workouts.first(where: { $0.persistentModelID == id }) {
+                Group {
+                    if onTrash {
+                        Circle().fill(Theme.background)
+                            .frame(width: 44, height: 44)
+                            .cardOutline(cornerRadius: 22)
+                            .position(dragPoint)
+                    } else {
+                        row(workout)
+                            .padding(.horizontal, 10)
+                            .frame(width: liftedWidth)
+                            .background(Capsule().fill(Theme.background).cardOutline(cornerRadius: 22))
+                            .position(x: liftedWidth / 2 + Theme.margin - 10, y: dragPoint.y - grabOffset)
+                    }
+                }
+                .shadow(color: .black.opacity(0.16), radius: 16, y: 10)
+                .allowsHitTesting(false)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { liftedWidth = $0 - 2 * Theme.margin + 20 }
         .animation(CardMotion.open, value: overTrash)
+        .animation(CardMotion.open, value: onTrash)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(item: $opened) { PlanWorkoutView(workout: $0, isNew: true) }
         .sensoryFeedback(.impact, trigger: dragging) { _, new in new != nil }
@@ -677,7 +717,7 @@ struct PlanEditView: View {
     /// full when the row is over it); after a drop, "Undo" (sage) for 4 s.
     @ViewBuilder
     private var bottomPill: some View {
-        if dragging != nil {
+        if dragging != nil && canDelete {
             IconView(.delete, size: 40)
                 .foregroundStyle(Theme.background)
                 .frame(maxWidth: .infinity, minHeight: 80, maxHeight: 80)
@@ -704,19 +744,9 @@ struct PlanEditView: View {
                 let lifted = dragging == workout.persistentModelID
                 Button { opened = workout } label: { row(workout) }
                     .buttonStyle(.plain)
-                    .swipeToDelete(id: workout.persistentModelID, open: $swiped) { remove(workout) }
-                    .padding(.horizontal, lifted ? 10 : 0)
-                    .background {
-                        Capsule().fill(Theme.background)
-                            .cardOutline(cornerRadius: 22)
-                            .opacity(lifted ? 1 : 0)
-                    }
-                    .padding(.horizontal, lifted ? -10 : 0)
-                    .shadow(color: .black.opacity(lifted ? 0.16 : 0), radius: lifted ? 16 : 0, y: lifted ? 10 : 0)
-                    .scaleEffect(lifted ? 1.02 : 1)
-                    .opacity(lifted && overTrash ? 0 : 1)
+                    .swipeToDelete(id: workout.persistentModelID, open: $swiped, enabled: canDelete) { remove(workout) }
+                    .opacity(lifted ? 0 : 1)
                     .offset(y: offset(index: index, lifted: lifted, list: list))
-                    .zIndex(lifted ? 1 : 0)
                     .simultaneousGesture(lift(workout, index: index, count: list.count))
             }
             AddRow(title: "Add workout", action: addWorkout)
@@ -873,7 +903,8 @@ struct PlanWorkoutView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     TextField("Name", text: $workout.name)
-                        .font(Theme.mono(32))
+                        .font(Theme.mono(titleSize(workout.name)))
+                        .frame(height: 32)
                         .focused($renaming)
                         .submitLabel(.done)
                         .padding(.top, 24)
@@ -908,7 +939,12 @@ struct PlanWorkoutView: View {
         .toolbar(.hidden, for: .navigationBar)
         .animation(CardMotion.open, value: renaming)
         .sensoryFeedback(.impact, trigger: dragging) { _, new in new != nil }
-        .onAppear { if isNew && workout.name.isEmpty { renaming = true } }
+        .task {
+            // A new workout opens with its name being typed (after the push settles).
+            guard isNew && workout.name.isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            renaming = true
+        }
         .onDisappear {
             if workout.name.trimmingCharacters(in: .whitespaces).isEmpty {
                 workout.name = "Workout \((workout.plan?.workouts.count ?? 1))"
@@ -994,7 +1030,8 @@ struct PlanWorkoutView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                if isOpen {
+                // The last exercise stays (Gorm, 20 Dec: no empty workout).
+                if isOpen && workout.items.count > 1 {
                     IconButton(.delete, size: 24, label: "Remove \(item.title)") {
                         withAnimation(CardMotion.open) {
                             expanded = nil
