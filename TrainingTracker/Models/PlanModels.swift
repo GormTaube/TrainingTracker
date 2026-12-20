@@ -155,7 +155,7 @@ final class Plan {
     var signature: String {
         cadenceRaw + "|" + orderedWorkouts.map { workout in
             workout.name + ":" + workout.orderedItems.map {
-                "\($0.exercise?.name ?? "")/\($0.variant?.name ?? "")/\($0.sets)x\($0.reps)"
+                "\($0.exercise?.name ?? "")/\($0.variant?.name ?? "")/\($0.sets)x\($0.reps)-\($0.repsMax)"
             }.joined(separator: ",")
         }.joined(separator: ";")
     }
@@ -173,6 +173,7 @@ final class Plan {
             for item in workout.orderedItems {
                 let i = PlanItem(exercise: item.exercise, variant: item.variant,
                                  order: item.order, sets: item.sets, reps: item.reps)
+                i.repsMax = item.repsMax
                 context.insert(i)
                 i.workout = w
             }
