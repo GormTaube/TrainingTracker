@@ -1144,20 +1144,21 @@ private struct SwipeToDelete<ID: Hashable>: ViewModifier {
     var onSwap: (() -> Void)? = nil
     @State private var drag: CGFloat = 0
 
-    /// Sketch "02 Logger - Delete": the row slides 84 pt left and a 114 × 40 Accent pill with
-    /// the bin covers its right end, flush with the margin. With Swap (sketch "14 Workout - Swipe"):
-    /// two 84 × 34 pills 9 pt apart (swap icon on sage, bin on Accent) cover the row's end, which
-    /// slides 50 pt.
-    private var buttonWidth: CGFloat { onSwap == nil ? 84 : 50 }
+    /// Sketch "02 Logger - Delete": a 114 × 40 Accent pill with the bin, flush with the margin.
+    /// With Swap (sketch "14 Workout - Swipe"): two 84 × 34 pills 9 pt apart (swap icon on sage,
+    /// bin on Accent). Gorm (20 Dec): the row slides the full width of the pills plus an 8 pt gap
+    /// (122 / 185) and dims to 30 %.
+    private var buttonWidth: CGFloat { onSwap == nil ? 114 + 8 : 84 + 9 + 84 + 8 }
     private var pillWidth: CGFloat { onSwap == nil ? 114 : 84 }
     private var pillHeight: CGFloat { onSwap == nil ? 40 : 34 }
 
     func body(content: Content) -> some View {
         let isOpen = open == id
-        let offset = min(0, max(-buttonWidth * 1.4, (isOpen ? -buttonWidth : 0) + drag))
+        let offset = min(0, max(-buttonWidth - 40, (isOpen ? -buttonWidth : 0) + drag))
         let reveal = min(1, -offset / buttonWidth)
         ZStack(alignment: .trailing) {
             content
+                .opacity(1 - 0.7 * Double(reveal))
                 .offset(x: offset)
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 16)

@@ -893,9 +893,20 @@ struct PlanWorkoutView: View {
     @State private var showPicker = false
     @State private var dragging: PersistentIdentifier?
     @State private var dragOffset: CGFloat = 0
+    @State private var dragPoint: CGPoint = .zero
+    @State private var trashFrame: CGRect = .zero
+    @State private var liftedWidth: CGFloat = 381
     @FocusState private var renaming: Bool
 
     private let rowHeight: CGFloat = 32
+    private let space = "planWorkout"
+
+    /// The last exercise stays (no empty workout).
+    private var canDelete: Bool { workout.items.count > 1 }
+    /// The lifted row reaches the trash pill at the bottom: it turns solid.
+    private var overTrash: Bool { dragging != nil && canDelete && dragPoint.y + 22 > trashFrame.minY - 8 }
+    /// The finger is on the trash: the row folds into a plate.
+    private var onTrash: Bool { overTrash && trashFrame.contains(dragPoint) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -922,20 +933,9 @@ struct PlanWorkoutView: View {
                                             try? context.save()
                                         }
                                     }
-                                    // Lifted: the same pill as a lifted workout (10 pt past the margins, 44 pt high).
-                                    .padding(.horizontal, lifted ? 10 : 0)
-                                    .padding(.vertical, lifted ? 6 : 0)
-                                    .background {
-                                        Capsule().fill(Theme.background)
-                                            .cardOutline(cornerRadius: 22)
-                                            .opacity(lifted ? 1 : 0)
-                                    }
-                                    .padding(.horizontal, lifted ? -10 : 0)
-                                    .padding(.vertical, lifted ? -6 : 0)
-                                    .scaleEffect(lifted ? 1.02 : 1)
-                                    .shadow(color: .black.opacity(lifted ? 0.16 : 0), radius: lifted ? 16 : 0, y: lifted ? 10 : 0)
+                                    // Lifted: the row floats above everything as a pill (overlay below).
+                                    .opacity(lifted ? 0 : 1)
                                     .offset(y: rowOffset(index: index, lifted: lifted, items: items))
-                                    .zIndex(lifted ? 1 : 0)
                                     .simultaneousGesture(reorder(item, index: index, count: items.count))
                             }
                         }
@@ -949,10 +949,55 @@ struct PlanWorkoutView: View {
                 }
                 .padding(.bottom, 60)
             }
+            .scrollDisabled(dragging != nil)
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
+        .overlay(alignment: .bottom) {
+            // While a row is lifted: the list fades out above a trash pill (Accent at 35 %,
+            // full when the row is over it), as on the plan page.
+            if dragging != nil && canDelete {
+                VStack(spacing: 0) {
+                    BottomFade()
+                    IconView(.delete, size: 40)
+                        .foregroundStyle(Theme.background)
+                        .frame(maxWidth: .infinity, minHeight: 80, maxHeight: 80)
+                        .background(Theme.accent.opacity(overTrash ? 1 : 0.35), in: Capsule())
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { trashFrame = $0 }
+                        .background(Theme.background)
+                }
+                .padding(.horizontal, Theme.margin)
+                .padding(.bottom, Theme.bottomInset)
+                .ignoresSafeArea(edges: .bottom)
+                .transition(.opacity)
+                .allowsHitTesting(false)
+            }
+        }
+        .coordinateSpace(name: space)
+        .overlay(alignment: .topLeading) {
+            // The lifted row: a pill under the finger; on the trash it folds into a 44 pt plate.
+            if let id = dragging, let item = workout.items.first(where: { $0.persistentModelID == id }) {
+                ZStack {
+                    Capsule().fill(Theme.background).cardOutline(cornerRadius: 22)
+                    itemLabel(item, counts: true)
+                        .padding(.horizontal, 10)
+                        .frame(width: liftedWidth)
+                        .opacity(onTrash ? 0 : 1)
+                }
+                .frame(width: onTrash ? 44 : liftedWidth, height: 44)
+                .clipShape(Capsule())
+                .shadow(color: .black.opacity(0.16), radius: 16, y: 10)
+                .position(x: onTrash ? dragPoint.x : liftedWidth / 2 + Theme.margin - 10, y: dragPoint.y)
+                .animation(.spring(response: 0.32, dampingFraction: 0.68), value: onTrash)
+                .allowsHitTesting(false)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { liftedWidth = $0 - 2 * Theme.margin + 20 }
+        .animation(CardMotion.open, value: overTrash)
+        .animation(CardMotion.open, value: onTrash)
+        .animation(CardMotion.open, value: dragging)
+        .sensoryFeedback(.impact(weight: .heavy), trigger: overTrash) { _, new in new }
         .toolbar(.hidden, for: .navigationBar)
         .animation(CardMotion.open, value: renaming)
         .sensoryFeedback(.impact, trigger: dragging) { _, new in new != nil }
@@ -984,7 +1029,7 @@ struct PlanWorkoutView: View {
 
     private func rowOffset(index: Int, lifted: Bool, items: [PlanItem]) -> CGFloat {
         if lifted { return dragOffset }
-        guard let dragging, let from = items.firstIndex(where: { $0.persistentModelID == dragging }) else { return 0 }
+        guard let dragging, !overTrash, let from = items.firstIndex(where: { $0.persistentModelID == dragging }) else { return 0 }
         let to = target(from: from, count: items.count)
         if from < to, index > from, index <= to { return -rowHeight }
         if from > to, index >= to, index < from { return rowHeight }
@@ -997,20 +1042,34 @@ struct PlanWorkoutView: View {
 
     private func reorder(_ item: PlanItem, index: Int, count: Int) -> some Gesture {
         LongPressGesture(minimumDuration: 0.45)
-            .sequenced(before: DragGesture(minimumDistance: 0))
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(space)))
             .onChanged { value in
                 guard case .second(true, let drag) = value else { return }
                 if dragging == nil {
+                    renaming = false
                     withAnimation(CardMotion.open) {
                         expanded = nil
                         swiped = nil
                         dragging = item.persistentModelID
                     }
                 }
-                dragOffset = drag?.translation.height ?? 0
+                if let drag {
+                    dragOffset = drag.translation.height
+                    dragPoint = drag.location
+                }
             }
             .onEnded { _ in
                 guard dragging == item.persistentModelID else { return }
+                if overTrash {
+                    // Dropped on the trash: gone (the plate shrinks away with the pill).
+                    withAnimation(CardMotion.open) {
+                        dragging = nil
+                        dragOffset = 0
+                        context.delete(item)
+                        try? context.save()
+                    }
+                    return
+                }
                 let to = target(from: index, count: count)
                 withAnimation(CardMotion.open) {
                     var list = workout.orderedItems
@@ -1034,18 +1093,7 @@ struct PlanWorkoutView: View {
                 Button {
                     withAnimation(CardMotion.open) { expanded = isOpen ? nil : id }
                 } label: {
-                    HStack(spacing: 0) {
-                        GroupDot(group: item.exercise?.category?.name)
-                        Text(item.title.uppercased()).type(.mono(16))
-                            .lineLimit(1)
-                            .padding(.leading, 12)
-                        Spacer(minLength: 8)
-                        if !isOpen {
-                            Text("\(item.sets) X \(item.repsText)").type(.mono(16))
-                        }
-                    }
-                    .frame(height: rowHeight)
-                    .contentShape(Rectangle())
+                    itemLabel(item, counts: !isOpen)
                 }
                 .buttonStyle(.plain)
                 // The last exercise stays (Gorm, 20 Dec: no empty workout).
@@ -1090,6 +1138,22 @@ struct PlanWorkoutView: View {
             }
         }
         .background(Theme.background)
+    }
+
+    /// Dot, name in capitals and (closed) "4 X 10", Mono 16, 32 pt high.
+    private func itemLabel(_ item: PlanItem, counts: Bool) -> some View {
+        HStack(spacing: 0) {
+            GroupDot(group: item.exercise?.category?.name)
+            Text(item.title.uppercased()).type(.mono(16))
+                .lineLimit(1)
+                .padding(.leading, 12)
+            Spacer(minLength: 8)
+            if counts {
+                Text("\(item.sets) X \(item.repsText)").type(.mono(16))
+            }
+        }
+        .frame(height: rowHeight)
+        .contentShape(Rectangle())
     }
 
     /// Label (Rounded 16) 11 pt over −, the value (Mono 32, right-aligned in 70 pt) and +.
