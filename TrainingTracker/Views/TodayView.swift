@@ -82,6 +82,8 @@ struct StartView: View {
     private var workouts: [Workout]
     @Query(filter: #Predicate<Plan> { $0.isCurrent }, sort: \Plan.createdAt, order: .reverse)
     private var plans: [Plan]
+    /// Weekly check-in (was "Check-ins" on the plan sketch): last week's numbers, once a week.
+    @State private var checkIn: WeekReport?
 
     /// Sketch "01 Today - Start 2/4/6" (19 Dec): Last workout and Training streak rows under the
     /// header, then at the bottom what today is (Today · exercises · sets, the day's name in
@@ -152,6 +154,19 @@ struct StartView: View {
         .ignoresSafeArea(edges: .bottom)
         .background(Theme.background.ignoresSafeArea())
         .figmaOverlay("today")
+        .overlay {
+            if let report = checkIn {
+                CheckInCard(report: report) { checkIn = nil }
+            }
+        }
+        .onAppear {
+            guard checkIn == nil, CheckIn.isDue() else { return }
+            if let report = WeekReport.lastWeek(workouts: workouts, plan: plans.first) {
+                checkIn = report
+            } else {
+                CheckIn.markSeen()
+            }
+        }
     }
 
     /// Sketches "01 Today - Start 2/4/6": Today with the workout's exercises (x 139) and sets
