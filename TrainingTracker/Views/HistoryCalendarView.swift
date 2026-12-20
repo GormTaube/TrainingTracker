@@ -1,0 +1,210 @@
+import SwiftUI
+import SwiftData
+
+// MARK: - History total and calendar (sketches "07 History 6 - Calendar", "07 History 7", 20 Dec)
+
+/// Opened from the Total row on History. Totals as a list, then the picked day's workouts
+/// (today to begin with) and a month calendar: one 44 pt dot per day, Primary on days with a
+/// workout, sage on the others, Accent on the picked day.
+struct HistoryCalendarView: View {
+    let workoutCount: Int
+    let setCount: Int
+    let reps: Int
+    let volume: Double
+    var onBack: () -> Void
+
+    @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date)
+    private var workouts: [Workout]
+
+    @State private var day = Calendar.current.startOfDay(for: .now)
+    @State private var month = Calendar.current.dateInterval(of: .month, for: .now)?.start ?? .now
+
+    private var calendar: Calendar {
+        var c = Calendar.current
+        c.firstWeekday = 2 // Weeks start on Monday, as in the sketches.
+        return c
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(leading: {
+                    IconButton(.arrowLeft, label: "Back", action: onBack)
+                }, trailing: { EmptyView() })
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        totals
+                        dayWorkouts
+                        monthBar
+                        grid
+                    }
+                    .padding(.bottom, 40)
+                }
+            }
+            .padding(.horizontal, Theme.margin)
+            .foregroundStyle(Theme.ink)
+            .background(Theme.background.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Workout.self) { WorkoutSummaryView(workout: $0, style: .detail) }
+        }
+    }
+
+    // MARK: Totals
+
+    /// "Total" (Rounded 12, y 142), workouts (Mono 16, y 170), then sets, reps and kg in
+    /// Rounded 12, 20 pt apart from y 194.
+    private var totals: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Total").type(.rounded(12))
+            Text("\(workoutCount.formatted(.number.locale(.werks))) workouts")
+                .type(.mono(16))
+                .padding(.top, 16)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(setCount.formatted(.number.locale(.werks))) sets").type(.rounded(12))
+                Text("\(reps.formatted(.number.locale(.werks))) reps").type(.rounded(12))
+                Text("\(volume.formatted(.number.locale(.werks).precision(.fractionLength(0)))) kg").type(.rounded(12))
+            }
+            .padding(.top, 8)
+        }
+        .padding(.top, 21.5)
+    }
+
+    // MARK: Picked day
+
+    private var picked: [Workout] {
+        workouts.filter { calendar.isDate($0.date, inSameDayAs: day) }
+    }
+
+    /// "Today" or "Thu 22 Oct" (Rounded 12), then each workout: name in Mono 32 with a 40 pt
+    /// arrow, duration, exercises and sets in Rounded 12 20 pt apart, the note beside the
+    /// duration at x 139. Workouts are 32 pt apart.
+    private var dayWorkouts: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(calendar.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                .type(.rounded(12))
+            if picked.isEmpty {
+                Text("Rest day")
+                    .type(.mono(32))
+                    .opacity(0.4)
+                    .padding(.top, 16)
+                    .frame(height: 92, alignment: .topLeading)
+            } else {
+                VStack(alignment: .leading, spacing: 32) {
+                    ForEach(picked) { workout in
+                        NavigationLink(value: workout) {
+                            entry(workout)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.top, 16)
+            }
+        }
+        .padding(.top, 32)
+    }
+
+    private func entry(_ workout: Workout) -> some View {
+        let sets = workout.sets.filter(\.isDone).count
+        let exercises = workout.groups.count
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Text(Self.name(of: workout))
+                    .type(.mono(32))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Spacer(minLength: 8)
+                IconView(.arrowRight)
+            }
+            .frame(height: 32)
+            ZStack(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let d = workout.duration {
+                        Text(Self.duration(d)).type(.rounded(12))
+                    }
+                    Text("\(exercises) \(exercises == 1 ? "exercise" : "exercises")").type(.rounded(12))
+                    Text("\(sets) \(sets == 1 ? "set" : "sets")").type(.rounded(12))
+                }
+                if !workout.notes.isEmpty {
+                    Text(workout.notes)
+                        .type(.rounded(12))
+                        .lineLimit(3)
+                        .padding(.leading, 123)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    /// Until plans name workouts: the day's muscle groups, at most two ("Legs & Back").
+    static func name(of workout: Workout) -> String {
+        var names: [String] = []
+        for group in workout.groups {
+            if let name = group.exercise.category?.name, !names.contains(name) { names.append(name) }
+        }
+        return names.prefix(2).joined(separator: " & ").nilIfEmpty ?? "Workout"
+    }
+
+    static func duration(_ seconds: TimeInterval) -> String {
+        let minutes = Int(seconds / 60)
+        return minutes >= 60 ? "\(minutes / 60)h \(String(format: "%02d", minutes % 60))min" : "\(minutes)min"
+    }
+
+    // MARK: Month
+
+    /// Chevrons (24 pt) at the edges, month name (Rounded 12) centred, 49 pt under the day.
+    private var monthBar: some View {
+        HStack(spacing: 0) {
+            IconButton(.chevronLeft, size: 24, label: "Previous month") { step(-1) }
+            Spacer(minLength: 0)
+            Text(month.formatted(.dateTime.month(.wide)) + (calendar.isDate(month, equalTo: .now, toGranularity: .year) ? "" : " \(calendar.component(.year, from: month))"))
+                .type(.rounded(12))
+            Spacer(minLength: 0)
+            IconButton(.chevronRight, size: 24, label: "Next month") { step(1) }
+        }
+        .padding(.top, 49)
+    }
+
+    private func step(_ by: Int) {
+        guard let next = calendar.date(byAdding: .month, value: by, to: month) else { return }
+        withAnimation(CardMotion.open) { month = next }
+    }
+
+    /// 7 columns of 44 pt dots, 9 pt between rows, 9 pt under the month bar.
+    private var grid: some View {
+        let days = calendar.range(of: .day, in: .month, for: month)?.count ?? 30
+        let lead = (calendar.component(.weekday, from: month) - calendar.firstWeekday + 7) % 7
+        let trained = Set(workouts.map { calendar.startOfDay(for: $0.date) })
+        let cells: [Date?] = Array(repeating: nil, count: lead)
+            + (0..<days).map { calendar.date(byAdding: .day, value: $0, to: month) }
+        // 7 columns spread over the full 361 pt width: 8.83 pt between dots.
+        let gap = (361 - 7 * 44) / 6.0
+        let columns = (0..<7).map { GridItem(.fixed(44), spacing: $0 < 6 ? gap : 0) }
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: 9) {
+            ForEach(Array(cells.enumerated()), id: \.offset) { _, date in
+                if let date {
+                    let isPicked = calendar.isDate(date, inSameDayAs: day)
+                    Button {
+                        withAnimation(CardMotion.open) { day = calendar.startOfDay(for: date) }
+                    } label: {
+                        Circle()
+                            .fill(isPicked ? Theme.accent : trained.contains(date) ? Theme.ink : Theme.sage)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
+                } else {
+                    Color.clear.frame(width: 44, height: 44)
+                }
+            }
+        }
+        .padding(.top, 9)
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}

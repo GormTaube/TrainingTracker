@@ -14,6 +14,9 @@ struct ExercisesView: View {
     @State private var showNew = false
     /// Set when opened from History: the header shows a back arrow instead of the menu.
     var onBack: (() -> Void)? = nil
+    @State private var searching = false
+    @State private var query = ""
+    @FocusState private var searchFocused: Bool
 
     private struct MuscleGroup: Identifiable {
         let name: String
@@ -32,35 +35,65 @@ struct ExercisesView: View {
         ZStack {
             VStack(alignment: .leading, spacing: 0) {
                 if let onBack {
+                    // Sketch "07 History 6 - Excercises - List": back, search and + in the header,
+                    // then "Exercises" (Rounded 12) and the count (Mono 16) over a 0.5 pt line at y 220.
                     ScreenHeader(title: "", leading: {
                         IconButton(.arrowLeft, label: "Back", action: onBack)
-                    }, trailing: { EmptyView() })
-                    Text("Exercises").type(.mono(32))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 23)
-                        .padding(.bottom, 8)
+                    }, trailing: {
+                        HStack(spacing: 8) {
+                            IconButton(.search, label: "Search") {
+                                withAnimation(CardMotion.open) { searching.toggle() }
+                                if !searching { query = "" }
+                            }
+                            IconButton(.plus, label: "New exercise") { showNew = true }
+                        }
+                    })
+                    if searching {
+                        TextField("Search exercises", text: $query)
+                            .font(Theme.mono(16))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .focused($searchFocused)
+                            .frame(height: 64)
+                            .onAppear { searchFocused = true }
+                        Hairline()
+                    } else {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Exercises").type(.rounded(12))
+                            Text(all.count == 1 ? "1 exercise" : "\(all.count) exercises")
+                                .type(.mono(16))
+                                .padding(.top, 16)
+                        }
+                        .padding(.top, 21.5)
+                        .padding(.bottom, 34)
+                        Hairline()
+                    }
                 } else {
                     ScreenHeader(title: "Exercises")
                 }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(groups) { group in
-                            groupRow(group)
-                            Hairline()
+                if searching && !query.isEmpty {
+                    searchResults
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(groups) { group in
+                                groupRow(group)
+                                Hairline()
+                            }
                         }
+                        .padding(.bottom, 40)
                     }
-                    .padding(.bottom, 40)
-                }
-                .overlay {
-                    if all.isEmpty {
-                        VStack(spacing: 16) {
-                            Text("No exercises yet. Import from FitNotes 2 in Settings, or make one.")
-                                .font(Theme.rounded(16))
-                                .multilineTextAlignment(.center)
-                            Button("New exercise") { showNew = true }
-                                .font(Theme.mono(16))
+                    .overlay {
+                        if all.isEmpty {
+                            VStack(spacing: 16) {
+                                Text("No exercises yet. Import from FitNotes 2 in Settings, or make one.")
+                                    .font(Theme.rounded(16))
+                                    .multilineTextAlignment(.center)
+                                Button("New exercise") { showNew = true }
+                                    .font(Theme.mono(16))
+                            }
+                            .padding(32)
                         }
-                        .padding(32)
                     }
                 }
             }
@@ -81,6 +114,36 @@ struct ExercisesView: View {
             }
         }
         .sheet(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
+    }
+
+    /// Every exercise whose name holds the search text, A to Z, in the open-group row style.
+    private var searchResults: some View {
+        let hits = all.filter { $0.name.localizedCaseInsensitiveContains(query) }
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                ForEach(hits) { exercise in
+                    Button {
+                        withAnimation(CardMotion.push) { showing = exercise }
+                    } label: {
+                        HStack(spacing: 0) {
+                            GroupDot(group: exercise.category?.name)
+                            Text(exercise.name.uppercased()).type(.mono(16)).padding(.leading, 12)
+                            Spacer(minLength: 8)
+                            IconView(.arrowRight, size: 24)
+                        }
+                        .frame(height: 16)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                if hits.isEmpty {
+                    Text("No exercise called \u{201C}\(query)\u{201D}").type(.rounded(16)).opacity(0.6)
+                }
+            }
+            .padding(.top, 32)
+            .padding(.bottom, 40)
+        }
+        .scrollDismissesKeyboard(.immediately)
     }
 
     /// Same measures as the add-exercise list: Mono 32 name 22 pt under the line, Rounded 12

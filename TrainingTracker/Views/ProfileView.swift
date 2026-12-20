@@ -1,7 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// Name and body measurements, newest value with the change since the one before.
+/// Tracking (was Profile, renamed 20 Dec): body measurements, newest value with the change
+/// since the one before.
 struct ProfileView: View {
     @AppStorage("profileName") private var name = ""
     @Query(sort: \BodyMeasurement.date, order: .reverse) private var measurements: [BodyMeasurement]
@@ -22,37 +23,10 @@ struct ProfileView: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
-                ScreenHeader(title: "Profile")
+                ScreenHeader(title: "Tracking")
                     .padding(.horizontal, Theme.margin)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        Button {
-                            draftName = name
-                            editingName = true
-                        } label: {
-                            // Figma "11 Profile 1": 196 pt circle at y 144; name in Mono 32 at x 139,
-                            // one word per line, the last line ending at the circle's bottom (y 340).
-                            ZStack(alignment: .bottomLeading) {
-                                Circle()
-                                    .fill(Theme.sage)
-                                    .frame(width: 196, height: 196)
-                                VStack(alignment: .leading, spacing: 0) {
-                                    ForEach(Array(nameLines.enumerated()), id: \.offset) { _, line in
-                                        Text(line).type(.mono(32))
-                                    }
-                                }
-                                .opacity(name.isEmpty ? 0.5 : 1)
-                                .padding(.leading, 123)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.top, 23)
-                        .padding(.bottom, 32)
-
-                        Hairline()
-
                         VStack(alignment: .leading, spacing: 32) {
                             ForEach(Self.rows, id: \.kind) { row in
                                 MeasurementRow(title: row.kind,
@@ -60,14 +34,18 @@ struct ProfileView: View {
                                                values: values(of: row.kind))
                             }
                         }
-                        .padding(.top, 23.5)
+                        // Sketch "11 Tracking 1": first label 30 pt under the header line, 0.5 pt line
+                        // 34 pt under the last value.
+                        .padding(.top, 29.5)
+                        Hairline()
+                            .padding(.top, 34)
                     }
                     .padding(.horizontal, Theme.margin)
                 }
             }
             .foregroundStyle(Theme.ink)
             .background(Theme.background.ignoresSafeArea())
-            .figmaOverlay("profile")
+            .figmaOverlay("tracking")
             .toolbar(.hidden, for: .navigationBar)
             .alert("Your name", isPresented: $editingName) {
                 TextField("Name", text: $draftName)

@@ -4,7 +4,7 @@ import SwiftData
 /// The screens reachable from the menu.
 enum AppScreen: String, CaseIterable, Identifiable {
     case today = "Workout"
-    case profile = "Profile"
+    case tracking = "Tracking"
     case plan = "Plan"
     case history = "History"
     case settings = "Settings"
@@ -101,7 +101,7 @@ struct RootView: View {
     @ViewBuilder private var current: some View {
         switch screen {
         case .today: TodayView()
-        case .profile: ProfileView()
+        case .tracking: ProfileView()
         case .plan: PlanView()
         case .history: HistoryView()
         case .settings: SettingsView()

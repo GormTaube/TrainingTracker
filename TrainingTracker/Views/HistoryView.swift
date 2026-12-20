@@ -6,6 +6,7 @@ import SwiftData
 struct HistoryView: View {
     /// The exercise library lives here for now (Gorm, 19 Dec), pushed in like the exercise detail.
     @State private var showExercises = false
+    @State private var showCalendar = false
     @Query private var allExercises: [Exercise]
     @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date, order: .reverse)
     private var workouts: [Workout]
@@ -78,7 +79,16 @@ struct HistoryView: View {
     var body: some View {
         ZStack {
             historyStack
-                .pushedBack(showExercises)
+                .pushedBack(showExercises || showCalendar)
+            if showCalendar {
+                let stats = self.stats
+                HistoryCalendarView(workoutCount: workouts.count, setCount: stats.setCount,
+                                    reps: stats.reps, volume: stats.volume,
+                                    onBack: { withAnimation(CardMotion.push) { showCalendar = false } })
+                    .edgeSwipeBack { withAnimation(CardMotion.push) { showCalendar = false } }
+                    .pushedIn()
+                    .zIndex(1)
+            }
             if showExercises {
                 ExercisesView(onBack: { withAnimation(CardMotion.push) { showExercises = false } })
                     .edgeSwipeBack { withAnimation(CardMotion.push) { showExercises = false } }
@@ -144,10 +154,22 @@ struct HistoryView: View {
     private var totals: some View {
         let stats = self.stats
         return VStack(alignment: .leading, spacing: 0) {
-            Text("Total").type(.rounded(12))
-                .padding(.top, 23)
-            Text("\(workouts.count) workouts").type(.mono(16))
-                .padding(.top, 16)
+            // Total opens the totals and calendar page (sketch "07 History 6").
+            Button { withAnimation(CardMotion.push) { showCalendar = true } } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Total").type(.rounded(12))
+                    HStack(spacing: 0) {
+                        Text("\(workouts.count) workouts").type(.mono(16))
+                        Spacer(minLength: 8)
+                        IconView(.arrowRight, size: 24)
+                    }
+                    .frame(height: 16)
+                    .padding(.top, 16)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 23)
             GroupBar(shares: stats.allShares)
                 .frame(height: 24)
                 .padding(.top, 16)
@@ -184,7 +206,8 @@ struct HistoryView: View {
                 .accessibilityLabel("Period")
             }
             .frame(height: 12)
-            .padding(.top, 44)
+            // 35 pt under the Exercises row (sketch "07 History 6": label at y 385).
+            .padding(.top, 35)
             BubbleChart(shares: shares)
                 .frame(height: 332)
                 .padding(.top, 24)

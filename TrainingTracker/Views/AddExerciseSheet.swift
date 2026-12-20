@@ -112,9 +112,11 @@ struct AddExerciseSheet: View {
 
     // MARK: Rows
 
-    /// Most used first (by logged sets), then by name; only the picked group when filtered.
+    /// Unfiltered: every exercise A to Z (sketch "Add Excersise - Unfiltered"). Filtered: only
+    /// the picked group, most used first (by logged sets), then by name.
     private var exercises: [Exercise] {
-        all.filter { filter == nil || $0.category?.name == filter }
+        guard filter != nil else { return all.sorted { $0.name < $1.name } }
+        return all.filter { $0.category?.name == filter }
             .sorted { a, b in
                 let (ca, cb) = (a.sets.count, b.sets.count)
                 return ca != cb ? ca > cb : a.name < b.name

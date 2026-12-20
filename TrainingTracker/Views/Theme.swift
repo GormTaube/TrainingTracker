@@ -170,6 +170,7 @@ extension View {
 /// They are template images, so they take the foreground colour and scale cleanly.
 enum AppIcon: String {
     case adjust, arrowLeft = "arrow-left", arrowRight = "arrow-right", arrowUpRight = "arrow-up-right"
+    case calendar, chevronLeft = "chevron-left", chevronRight = "chevron-right"
     case close, comment, commentAdd = "comment-add", delete, download, edit, `import`, menu
     case minus, pause, plus, reset, search, star, starShine = "star-shine", stop, target, upload
 }

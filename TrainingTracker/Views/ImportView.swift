@@ -100,7 +100,9 @@ struct ImportView: View {
 
             Button(isImporting ? "Importing…" : "Import") { runImport() }
                 .buttonStyle(PillButtonStyle())
-                .opacity(canImport ? 1 : 0.35)
+                // Sketch "09 Settings 2": no pill until a file is picked.
+                .opacity(canImport || isImporting ? 1 : 0)
+                .animation(CardMotion.open, value: canImport)
                 .disabled(!canImport)
                 .padding(.horizontal, Theme.margin)
                 .padding(.bottom, Theme.bottomInset)
