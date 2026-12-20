@@ -47,6 +47,9 @@ final class Exercise {
     var kindRaw: String
     var defaultRestSeconds: Int
     var weightIncrement: Double
+    /// True once the step was set on the exercise's edit card; until then it follows the gym
+    /// settings for its kit (barbell, dumbbell, machine).
+    var customStep: Bool = false
     @Relationship(deleteRule: .cascade, inverse: \Variant.exercise)
     var variants: [Variant] = []
     @Relationship(deleteRule: .cascade, inverse: \SetEntry.exercise)
@@ -69,6 +72,11 @@ final class Exercise {
         self.defaultRestSeconds = defaultRestSeconds
         self.weightIncrement = weightIncrement
     }
+
+    /// Weight step for steppers and progression: its own, or the gym's for its kit.
+    var step: Double { customStep ? weightIncrement : GymSettings.step(for: name) }
+
+    var equipment: GymSettings.Equipment { GymSettings.equipment(for: name) }
 
     var kind: TrackingKind {
         get { TrackingKind(rawValue: kindRaw) ?? .weightReps }
@@ -358,7 +366,7 @@ extension Exercise {
     func suggestion(variant: Variant?, before workout: Workout) -> Suggestion? {
         guard kind.usesReps else { return nil }
         let last = previousSets(variant: variant, before: workout).filter { !$0.isWarmup }
-        let step = (variant?.isPerSide ?? false) ? weightIncrement / 2 : weightIncrement
+        let step = (variant?.isPerSide ?? false) ? self.step / 2 : self.step
         return Progression.suggest(last: last.map { (weightKg: $0.weightKg, reps: $0.reps) },
                                    step: step,
                                    usesWeight: kind.usesWeight)

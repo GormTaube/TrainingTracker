@@ -199,7 +199,7 @@ struct WorkoutGroupBlock: View {
             if !done.isEmpty {
                 VStack(alignment: .leading, spacing: 24) {
                     ForEach(Array(done.enumerated()), id: \.element.persistentModelID) { index, set in
-                        SetLine(number: index + 1, set: set, columns: .workout,
+                        SetLine(number: SetLine.workingNumber(index, in: done), set: set, columns: .workout,
                                 isRecord: set.persistentModelID == record?.persistentModelID) {
                             // Sketch "02 Workout 3 - Comment Added": a set with a note shows the comment icon.
                             if !set.notes.isEmpty {
@@ -295,8 +295,10 @@ struct SetLine<Trailing: View>: View {
     var body: some View {
         let values = self.values
         ZStack(alignment: .topLeading) {
-            Text("\(number)")
+            // Warm-up sets show W and leave the working sets numbered 1, 2, 3.
+            Text(set.isWarmup ? "W" : "\(number)")
                 .type(.rounded(12))
+                .foregroundStyle(set.isWarmup ? Theme.accent : Theme.ink)
                 .endingAt(columns.numberRight)
             if isRecord {
                 IconView(.star, size: 24)
@@ -314,6 +316,11 @@ struct SetLine<Trailing: View>: View {
         }
         .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .topLeading)
         .opacity(set.isDone ? 1 : 0.4)
+    }
+
+    /// The number of the set at `index` counting working sets only.
+    static func workingNumber(_ index: Int, in sets: [SetEntry]) -> Int {
+        sets.prefix(index).filter { !$0.isWarmup }.count + 1
     }
 
     /// Up to two numbers with units, in the order weight/distance, then reps/time.
@@ -381,14 +388,15 @@ struct ExerciseLogView: View {
     @State private var didLoad = false
     @State private var showAim = false
     @State private var showImport = false
+    @State private var showPlates = false
     @State private var showTimer = false
     @State private var noteSet: SetEntry?
     @State private var noteText = ""
     @State private var typing: Field?
     @State private var typedText = ""
 
-    /// Weight step for the − and + buttons.
-    static let weightStep = 2.5
+    /// Weight step for the − and + buttons: the exercise's own, or the gym's for its kit.
+    private var weightStep: Double { exercise.step }
 
     enum Field: String, Identifiable {
         case weight = "Weight", reps = "Reps"
@@ -425,9 +433,21 @@ struct ExerciseLogView: View {
                 if kind.usesWeight {
                     StepperField(label: perSide ? "Weight per side" : "Weight",
                                  value: weight.oneDecimal,
-                                 onMinus: { weight = max(0, weight - Self.weightStep) },
-                                 onPlus: { weight += Self.weightStep },
+                                 onMinus: { weight = max(0, weight - weightStep) },
+                                 onPlus: { weight += weightStep },
                                  onTap: { startTyping(.weight) })
+                        // Barbell lifts: "Plates" on the label line opens the plate card.
+                        .overlay(alignment: .topTrailing) {
+                            if exercise.equipment == .barbell {
+                                Button { showPlates = true } label: {
+                                    Text("Plates").type(.rounded(16))
+                                        .frame(height: 16)
+                                        .contentShape(Rectangle().inset(by: -12))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Plates for \(weight.oneDecimal) kg")
+                            }
+                        }
                 }
                 if kind.usesReps {
                     StepperField(label: "Reps", value: "\(reps)",
@@ -457,7 +477,7 @@ struct ExerciseLogView: View {
                     .type(.rounded(16))
                     .padding(.leading, 1)
                 Spacer(minLength: 0)
-                if aim != nil || !previous.isEmpty {
+                if aim != nil || !previous.isEmpty || kind.usesWeight {
                     IconButton(.import, size: 24, label: "Import sets") { showImport = true }
                 }
             }
@@ -468,7 +488,7 @@ struct ExerciseLogView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
-                        SetLine(number: index + 1, set: set, columns: .logger,
+                        SetLine(number: SetLine.workingNumber(index, in: group.sets), set: set, columns: .logger,
                                 isRecord: set.persistentModelID == record?.persistentModelID) {
                             // A set with a note shows the filled comment icon in Accent.
                             IconButton(set.notes.isEmpty ? .commentAdd : .comment, size: 24, label: "Note") {
@@ -526,6 +546,12 @@ struct ExerciseLogView: View {
             if showImport {
                 ChoiceCard(title: "Import sets", options: importOptions(aim: aim, previous: previous)) {
                     showImport = false
+                }
+            }
+            if showPlates {
+                PlateCard(target: weight) { picked in
+                    if let picked { weight = picked }
+                    showPlates = false
                 }
             }
         }
@@ -643,7 +669,35 @@ struct ExerciseLogView: View {
                 showImport = false
             })
         }
+        let group = workout.group(exercise, variant)
+        if kind.usesWeight, !group.sets.contains(where: \.isWarmup) {
+            options.append(ChoiceCard.Option(title: "Warm-up sets") {
+                addWarmUps()
+                showImport = false
+            })
+        }
         return options
+    }
+
+    /// Adds warm-up sets (W) before the working sets, ramping up to the weight in the stepper
+    /// (or the heaviest planned set).
+    private func addWarmUps() {
+        let sets = workout.group(exercise, variant).sets
+        let working = max(weight, sets.filter { !$0.isDone }.map(\.weightKg).max() ?? 0)
+        let ramp = WarmUp.sets(working: working, equipment: exercise.equipment, step: weightStep)
+        guard !ramp.isEmpty else { return }
+        let first = sets.map(\.order).min() ?? workout.nextOrder
+        for (index, warm) in ramp.enumerated() {
+            context.insert(SetEntry(workout: workout, exercise: exercise, variant: variant,
+                                    order: first - ramp.count + index,
+                                    weightKg: warm.weightKg, reps: warm.reps, isWarmup: true))
+        }
+        try? context.save()
+        if let firstWarm = ramp.first {
+            weight = firstWarm.weightKg
+            reps = firstWarm.reps
+        }
+        editing = nil
     }
 
     /// Adds last session's working sets, weight and reps as they were, as planned sets.

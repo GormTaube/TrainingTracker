@@ -444,7 +444,7 @@ struct ExerciseEditCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Weight step").type(.rounded(12))
                         HStack(spacing: 0) {
-                            Text(exercise.weightIncrement.formatted(.number.locale(.werks).precision(.fractionLength(0...2))) + "kg")
+                            Text(exercise.step.formatted(.number.locale(.werks).precision(.fractionLength(0...2))) + "kg")
                                 .type(.mono(16))
                                 .contentTransition(.numericText())
                             Spacer(minLength: 8)
@@ -492,9 +492,12 @@ struct ExerciseEditCard: View {
     }
 
     private func stepBy(_ direction: Int) {
-        let index = steps.firstIndex { $0 >= exercise.weightIncrement } ?? steps.count - 1
+        let index = steps.firstIndex { $0 >= exercise.step } ?? steps.count - 1
         let next = min(max(index + direction, 0), steps.count - 1)
-        withAnimation(.snappy) { exercise.weightIncrement = steps[next] }
+        withAnimation(.snappy) {
+            exercise.weightIncrement = steps[next]
+            exercise.customStep = true
+        }
     }
 
     /// Mono 16 label with a 24 pt icon on the right edge.

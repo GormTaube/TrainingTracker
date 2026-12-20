@@ -43,7 +43,7 @@ enum StartingWeights {
     static func planned(_ item: PlanItem, exercise: Exercise, before workout: Workout) -> (Double, Int) {
         let last = exercise.previousSets(variant: item.variant, before: workout)
             .filter { $0.isDone && !$0.isWarmup }
-        let step = (item.variant?.isPerSide ?? false) ? exercise.weightIncrement / 2 : exercise.weightIncrement
+        let step = (item.variant?.isPerSide ?? false) ? exercise.step / 2 : exercise.step
         if exercise.kind.usesWeight,
            let next = Progression.planned(last: last.map { (weightKg: $0.weightKg, reps: $0.reps) },
                                           minReps: item.reps, maxReps: item.repsMax, step: step) {
