@@ -275,14 +275,18 @@ extension SplitTemplate {
 }
 
 extension Plan {
-    /// Copies a template into a new current plan; any other plan stops being current.
+    /// Copies a template into a new plan. As the current plan, any other plan stops being
+    /// current; otherwise it is a draft for the split preview to edit.
     /// Exercises are matched by name in the library and created when missing.
     @discardableResult
-    static func make(from template: SplitTemplate, in context: ModelContext) -> Plan {
-        let others = (try? context.fetch(FetchDescriptor<Plan>())) ?? []
-        for other in others { other.isCurrent = false }
+    static func make(from template: SplitTemplate, in context: ModelContext, current: Bool = true) -> Plan {
+        if current {
+            let others = (try? context.fetch(FetchDescriptor<Plan>())) ?? []
+            for other in others { other.isCurrent = false }
+        }
 
-        let plan = Plan(name: template.name, split: template.name, cadence: template.cadence)
+        let plan = Plan(name: template.name, split: template.name, cadence: template.cadence,
+                        isCurrent: current)
         context.insert(plan)
         for (d, day) in template.days.enumerated() {
             let workout = PlanWorkout(name: day.name, order: d)

@@ -523,6 +523,10 @@ struct NotesCard: View {
     var title = "Add notes"
     var placeholder = "How was the session?"
     let text: String
+    /// Pill label ("Save and use" when naming a split).
+    var action = "Save"
+    /// One-line field (56 pt) for a name instead of the 93 pt note field.
+    var singleLine = false
     var onSave: (String) -> Void
     var onClosed: () -> Void
 
@@ -548,20 +552,17 @@ struct NotesCard: View {
                 .frame(height: 16)
                 .buildIn(0, shown: shown)
 
-                TextField("", text: $draft,
-                          prompt: Text(placeholder).foregroundStyle(Theme.ink.opacity(0.4)),
-                          axis: .vertical)
+                field
                     .font(Theme.rounded(16))
                     .tint(Theme.accent)
-                    .lineLimit(3...)
                     .focused($focused)
                     .padding(16)
-                    .frame(height: 93, alignment: .topLeading)
+                    .frame(height: singleLine ? 56 : 93, alignment: singleLine ? .leading : .topLeading)
                     .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.ink, lineWidth: 1))
                     .padding(.top, 35)
                     .buildIn(1, shown: shown)
 
-                Button("Save") {
+                Button(action) {
                     onSave(draft)
                     close()
                 }
@@ -585,6 +586,18 @@ struct NotesCard: View {
             draft = text
             withAnimation(CardMotion.open) { shown = true }
             focused = true
+        }
+    }
+
+    @ViewBuilder private var field: some View {
+        let prompt = Text(placeholder).foregroundStyle(Theme.ink.opacity(0.4))
+        if singleLine {
+            TextField("", text: $draft, prompt: prompt)
+                .lineLimit(1)
+                .submitLabel(.done)
+        } else {
+            TextField("", text: $draft, prompt: prompt, axis: .vertical)
+                .lineLimit(3...)
         }
     }
 

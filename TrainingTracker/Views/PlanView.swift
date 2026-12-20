@@ -3,11 +3,14 @@ import SwiftData
 
 // MARK: - Plan (sketch "05 Exercises 3", 20 Dec)
 
-/// Current setup (opens the plan) and the pre-made splits (each opens a preview with
-/// "Use this split").
+/// Current setup (opens the plan), "My splits" (edited splits the user named) and the
+/// pre-made splits; each split opens a preview to change and use.
 struct PlanView: View {
     @Query(filter: #Predicate<Plan> { $0.isCurrent }, sort: \Plan.createdAt, order: .reverse)
     private var current: [Plan]
+    @Query(filter: #Predicate<Plan> { $0.isSaved && !$0.isCurrent }, sort: \Plan.createdAt)
+    private var mine: [Plan]
+    @Environment(\.modelContext) private var context
 
     var body: some View {
         NavigationStack {
@@ -33,16 +36,29 @@ struct PlanView: View {
                         }
 
                         // Label 44 pt under the row, splits in Mono 16 32 pt apart.
+                        if !mine.isEmpty {
+                            Text("My splits").type(.rounded(12))
+                                .padding(.top, 44)
+                            VStack(alignment: .leading, spacing: 16) {
+                                ForEach(mine) { plan in
+                                    NavigationLink {
+                                        SplitPreviewView(source: .saved(plan))
+                                    } label: {
+                                        splitRow(plan.name)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.top, 19)
+                        }
                         Text("Pre-made splits").type(.rounded(12))
                             .padding(.top, 44)
                         VStack(alignment: .leading, spacing: 16) {
                             ForEach(SplitTemplate.all) { template in
                                 NavigationLink {
-                                    SplitPreviewView(template: template)
+                                    SplitPreviewView(source: .template(template))
                                 } label: {
-                                    Text(template.name).type(.mono(16))
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .contentShape(Rectangle())
+                                    splitRow(template.name)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -57,7 +73,19 @@ struct PlanView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Theme.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .onAppear { Plan.clearDrafts(in: context) }
         }
+    }
+
+    /// Split name (Mono 16) with the arrow that marks a row opening a page.
+    private func splitRow(_ name: String) -> some View {
+        HStack(spacing: 0) {
+            Text(name).type(.mono(16))
+            Spacer(minLength: 8)
+            IconView(.arrowRight, size: 24)
+        }
+        .frame(height: 16)
+        .contentShape(Rectangle())
     }
 }
 
@@ -77,77 +105,211 @@ private struct PlanField<Content: View>: View {
 
 // MARK: - Split preview
 
-/// What a split holds before it is used: cadence, what it is for, and each workout's base
-/// exercises. "Use this split" copies it into the current plan (asking for maxes first when
-/// nothing is logged yet).
+/// A pre-made split or one of "My splits" before it is used. It works on a draft copy, so each
+/// workout can be opened and changed (sets, reps, exercises) and the cadence picked. Untouched:
+/// "Use this split". Changed: "Save" (sage) and "Save and use", both asking for a name first; the
+/// named copy goes under "My splits" on the Plan page. Nothing logged yet: maxes first.
 struct SplitPreviewView: View {
-    let template: SplitTemplate
+    enum Source {
+        case template(SplitTemplate)
+        case saved(Plan)
+    }
+
+    let source: Source
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query(filter: #Predicate<Plan> { $0.isCurrent }) private var current: [Plan]
+    @State private var draft: Plan?
+    @State private var original = ""
     @State private var confirmReplace = false
+    @State private var confirmRemove = false
     @State private var showWizard = false
+    /// Set while the name card is up: true when the split is used after saving.
+    @State private var naming: Bool?
+
+    private var saved: Plan? {
+        if case .saved(let plan) = source { return plan }
+        return nil
+    }
+
+    private var edited: Bool { draft.map { $0.signature != original } ?? false }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
             ScrollView {
-                VStack(alignment: .leading, spacing: 29) {
-                    PlanField(label: "Split") { Text(template.name).type(.mono(16)) }
-                    PlanField(label: "Cadence") { Text(template.cadence.label).type(.mono(16)) }
-                    Text(template.about)
-                        .font(Theme.rounded(16))
-                        .lineSpacing(4)
-                    PlanField(label: "Workouts") {
-                        VStack(alignment: .leading, spacing: 24) {
-                            ForEach(template.days, id: \.name) { day in
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text(day.name).type(.mono(16))
-                                    ForEach(day.items, id: \.exercise) { item in
-                                        HStack(spacing: 0) {
-                                            GroupDot(group: item.category)
-                                            Text(item.exercise).type(.rounded(12)).padding(.leading, 12)
-                                            Spacer(minLength: 8)
-                                            Text("\(item.sets) × \(item.reps)").type(.rounded(12))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                .padding(.top, 23)
-                .padding(.bottom, 120)
+                if let draft { content(draft) }
             }
 
-            Button("Use this split") {
-                if !current.isEmpty { confirmReplace = true } else { use() }
+            if edited {
+                Button("Save") { ask(thenUse: false) }
+                    .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
+                Button("Save and use") { ask(thenUse: true) }
+                    .buttonStyle(PillButtonStyle())
+                    .padding(.top, 16)
+                    .padding(.bottom, Theme.bottomInset)
+            } else {
+                Button("Use this split") { tryUse() }
+                    .buttonStyle(PillButtonStyle())
+                    .padding(.bottom, Theme.bottomInset)
             }
-            .buttonStyle(PillButtonStyle())
-            .padding(.bottom, Theme.bottomInset)
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
         .ignoresSafeArea(edges: .bottom)
         .toolbar(.hidden, for: .navigationBar)
+        .onAppear(perform: makeDraft)
+        .overlay {
+            if let thenUse = naming {
+                NotesCard(title: "Name your split", placeholder: "Name",
+                          text: saved?.name ?? "My \(draft?.name ?? "split")",
+                          action: thenUse ? "Save and use" : "Save", singleLine: true) { name in
+                    save(as: name)
+                    if thenUse { tryUse() }
+                } onClosed: { naming = nil }
+            }
+        }
         .overlay {
             if confirmReplace, let plan = current.first {
                 ConfirmCard(title: "Replace current plan",
-                            message: "\(plan.name) stops being your plan and \(template.name) takes its place. Logged workouts stay.",
+                            message: "\(plan.name) stops being your plan and \(draft?.name ?? "this split") takes its place. Logged workouts stay.",
                             action: "Replace") {
                     confirmReplace = false
                     use()
                 } onCancel: { confirmReplace = false }
             }
-        }
-        .fullScreenCover(isPresented: $showWizard) {
-            StartingWeightsView { saved in
-                showWizard = false
-                if saved { make() }
+            if confirmRemove, let saved {
+                ConfirmCard(title: "Remove from my splits",
+                            message: "\(saved.name) is removed. Your current plan and logged workouts stay.",
+                            action: "Remove") {
+                    confirmRemove = false
+                    context.delete(saved)
+                    try? context.save()
+                    dismiss()
+                } onCancel: { confirmRemove = false }
             }
         }
+        .fullScreenCover(isPresented: $showWizard) {
+            StartingWeightsView { done in
+                showWizard = false
+                if done { make() }
+            }
+        }
+    }
+
+    private func content(_ draft: Plan) -> some View {
+        VStack(alignment: .leading, spacing: 29) {
+            PlanField(label: saved == nil ? "Split" : "My split") {
+                HStack(spacing: 0) {
+                    Text(draft.name).type(.mono(16))
+                    Spacer(minLength: 8)
+                    if edited {
+                        Text("Edited").type(.rounded(12)).foregroundStyle(Theme.accent)
+                    }
+                }
+            }
+            PlanField(label: "Cadence") {
+                Menu {
+                    Picker("Cadence", selection: Bindable(draft).cadenceRaw) {
+                        ForEach(Cadence.allCases) { Text($0.label).tag($0.rawValue) }
+                    }
+                } label: {
+                    Text(draft.cadence.label).type(.mono(16))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            if case .template(let template) = source {
+                Text(template.about)
+                    .font(Theme.rounded(16))
+                    .lineSpacing(4)
+            } else if draft.split != draft.name {
+                Text("Made from \(draft.split)").type(.rounded(12))
+            }
+            VStack(alignment: .leading, spacing: 19) {
+                HStack(spacing: 0) {
+                    Text("Workouts").type(.rounded(12))
+                    Spacer(minLength: 8)
+                    Text("Tap a workout to change it").type(.rounded(12))
+                }
+                VStack(alignment: .leading, spacing: 24) {
+                    ForEach(draft.orderedWorkouts) { workout in
+                        NavigationLink {
+                            PlanWorkoutView(workout: workout)
+                        } label: {
+                            workoutBlock(workout)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            if saved != nil {
+                Button { confirmRemove = true } label: {
+                    Text("Remove from my splits").type(.mono(16))
+                        .foregroundStyle(Theme.accent)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.top, 23)
+        .padding(.bottom, 40)
+    }
+
+    /// Workout name (Mono 16) with an arrow, its exercises below with sets × reps.
+    private func workoutBlock(_ workout: PlanWorkout) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                Text(workout.name).type(.mono(16))
+                Spacer(minLength: 8)
+                IconView(.arrowRight, size: 24)
+            }
+            .frame(height: 16)
+            ForEach(workout.orderedItems) { item in
+                HStack(spacing: 0) {
+                    GroupDot(group: item.exercise?.category?.name)
+                    Text(item.title).type(.rounded(12)).padding(.leading, 12)
+                    Spacer(minLength: 8)
+                    Text("\(item.sets) × \(item.reps)").type(.rounded(12))
+                }
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func makeDraft() {
+        guard draft == nil else { return }
+        let made: Plan
+        switch source {
+        case .template(let template): made = Plan.make(from: template, in: context, current: false)
+        case .saved(let plan): made = plan.duplicate(in: context)
+        }
+        try? context.save()
+        draft = made
+        original = made.signature
+    }
+
+    private func ask(thenUse: Bool) {
+        withAnimation(CardMotion.open) { naming = thenUse }
+    }
+
+    /// Stores the draft under "My splits" (replacing the split it was opened from) and keeps
+    /// editing a fresh draft of it.
+    private func save(as name: String) {
+        guard let draft else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let keep = draft.duplicate(in: context, name: trimmed.isEmpty ? "My \(draft.split)" : trimmed,
+                                   isSaved: true)
+        if let saved { context.delete(saved) }
+        draft.name = keep.name
+        try? context.save()
+        original = draft.signature
+    }
+
+    private func tryUse() {
+        if !current.isEmpty { confirmReplace = true } else { use() }
     }
 
     private func use() {
@@ -155,10 +317,9 @@ struct SplitPreviewView: View {
     }
 
     private func make() {
-        let old = current
-        Plan.make(from: template, in: context)
-        for plan in old { context.delete(plan) }
-        try? context.save()
+        guard let draft else { return }
+        draft.makeCurrent(in: context)
+        self.draft = nil
         dismiss()
     }
 }

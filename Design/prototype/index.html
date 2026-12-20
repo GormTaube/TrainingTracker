@@ -216,7 +216,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v39 · 20 Dec 11:57).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v40 · 20 Dec 12:06).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -249,7 +249,7 @@ let S;
 const S0appear=()=>localStorage.getItem('appear')||'System';
 const isNight=()=>S.appear==='Night'||(S.appear==='System'&&matchMedia('(prefers-color-scheme: dark)').matches);
 function applyAppear(){document.documentElement.classList.toggle('night',isNight());}
-function reset(){S={cleared:{},xopen:null,editOpen:false,exv:0,ex:null,scr:'splash',menu:false,ov:null,timerOpen:false,open:null,choose:null,w:null,cur:null,weight:37.5,reps:8,
+function reset(){S={cleared:{},xopen:null,editOpen:false,exv:0,ex:null,scr:'splash',mine:[],draft:null,ptgt:'plan',pkFor:false,menu:false,ov:null,timerOpen:false,open:null,choose:null,w:null,cur:null,weight:37.5,reps:8,
  rest:{end:0,paused:null},history:{days:2,ex:6,sets:24},note:'',ref:false,log:[],period:0,imp:{file:false,on:[1,1,0],done:false},exported:false,detail:null,appear:S0appear()};}
 reset();
 const now=()=>Date.now()/1000;
@@ -367,11 +367,21 @@ function startKg(e,r){const n=e.toLowerCase();const R=[[n.includes('front squat'
 const pfield=(y,label,val)=>t('r12',16,y,label)+t('m16',16,y+31,val);
 function planScr(){const P=S.plan;let h=hdr('Plan',ibtn('menu',337,64,40,'menu','Menu'));
  h+=P?infoRow(144,'pedit','Current setup',P.n,cadL(P.c)):t('r12',16,144,'Current setup')+t('m16',16,172,'No plan set')+t('r12',16,196,'Pick a split below to start from');
- h+=t('r12',16,252,'Pre-made splits');SPLITS.forEach((sp,k)=>{h+=`<button class="a" data-act="split:${k}" style="left:0;top:${275+32*k}px;width:393px;height:32px">${t('m16',16,8,sp.n)}</button>`;});
- return `<div class="scr">${h}</div>`;}
-function splitScr(){const sp=SPLITS[S.split];let y=144,h=pfield(y,'Split',sp.n)+pfield(y+76,'Cadence',cadL(sp.c))+t('r16',16,y+152,sp.a,'white-space:normal;width:361px;line-height:20px');y+=228;
- h+=t('r12',16,y,'Workouts');y+=31;sp.d.forEach(([dn,it])=>{h+=t('m16',16,y,dn);y+=24;it.forEach(x=>{h+=dot(x.c,16,y)+t('r12',40,y,x.e)+tr('r12',377,y,x.s+' × '+x.r);y+=20;});y+=24;});
- return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:plan','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:615px"><div class="rel" style="top:-121px;height:${y+20}px">${h}</div></div><button class="pill r32" data-act="usesplit">Use this split</button></div>`;}
+ let y=252;if(S.mine.length){h+=t('r12',16,y,'My splits');S.mine.forEach((sp,k)=>{h+=`<button class="a" data-act="mysplit:${k}" style="left:0;top:${y+23+32*k}px;width:393px;height:32px">${t('m16',16,8,sp.n)}${icon('arrow-right',353,4,24)}</button>`;});y+=23+32*S.mine.length+44;}
+ h+=t('r12',16,y,'Pre-made splits');SPLITS.forEach((sp,k)=>{h+=`<button class="a" data-act="split:${k}" style="left:0;top:${y+23+32*k}px;width:393px;height:32px">${t('m16',16,8,sp.n)}${icon('arrow-right',353,4,24)}</button>`;});y+=23+32*SPLITS.length+40;
+ return `<div class="scr">${h0(h,y)}</div>`;}
+const h0=(h,y)=>y>852?`${h}`:h;
+const dsig=D=>JSON.stringify([D.n,D.c,D.w]);
+const dcopy=w=>w.map(x=>({n:x.n,it:x.it.map(i=>({...i}))}));
+function openDraft(from,k){const src=from==='t'?{n:SPLITS[k].n,split:SPLITS[k].n,c:SPLITS[k].c,w:SPLITS[k].d.map(([n,it])=>({n,it}))}:S.mine[k];S.draft={from,k,n:src.n,split:src.split,c:src.c,w:dcopy(src.w)};S.draft.sig=dsig(S.draft);}
+const dEdited=()=>S.draft&&dsig(S.draft)!==S.draft.sig;
+function splitScr(){const D=S.draft,ed=dEdited(),mine=D.from==='m',two=ed;let y=144,h=pfield(y,mine?'My split':'Split',D.n)+(ed?tr('r12',377,y,'Edited','color:var(--acc)'):'')+`<button class="a" data-act="dcad" style="left:0;top:${y+76}px;width:393px;height:60px">${t('r12',16,0,'Cadence')}${t('m16',16,31,cadL(D.c))}</button>`;y+=152;
+ if(!mine){h+=t('r16',16,y,SPLITS[D.k].a,'white-space:normal;width:361px;line-height:20px');y+=76;}else if(D.split!==D.n){h+=t('r12',16,y,'Made from '+D.split);y+=44;}
+ h+=t('r12',16,y,'Workouts')+tr('r12',377,y,'Tap a workout to change it');y+=31;D.w.forEach((w,k)=>{const top=y;let rows='';let ry=28;w.it.forEach(x=>{rows+=dot(x.c,16,ry+2)+t('r12',40,ry,x.e)+tr('r12',377,ry,x.s+' × '+x.r);ry+=20;});
+  h+=`<button class="a" data-act="dw:${k}" style="left:0;top:${top-4}px;width:393px;height:${ry+8}px">${t('m16',16,4,w.n)}${icon('arrow-right',353,0,24)}${rows.replace(/top:(\d+)px/g,(m,n)=>'top:'+(+n+4)+'px')}</button>`;y+=ry+24;});
+ if(mine){h+=`<button class="a m16" data-act="dmdel" style="left:16px;top:${y+8}px;width:260px;height:24px;color:var(--acc);text-align:left">Remove from my splits</button>`;y+=56;}
+ const sh=two?520:615;
+ return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:plan','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:${sh}px"><div class="rel" style="top:-121px;height:${y+20}px">${h}</div></div>${two?`<button class="pill r32" data-act="dname:save" style="top:660px;background:var(--sage);color:var(--ink)">Save</button><button class="pill r32" data-act="dname:use">Save and use</button>`:`<button class="pill r32" data-act="usesplit">Use this split</button>`}</div>`;}
 function maxesScr(){const rows=[['Bench press','bench'],['Squat','squat'],['Deadlift','deadlift']];
  const h=rows.map(([l,k],i)=>{const y=152+84*i;return t('r12',16,y,l)+tr('r12',377,y,'Best single lift')+t('m32',16,y+20,fmt1(MAX[k])+'kg')+ibtn('minus',273,y+16,40,'mx-:'+k,'Less')+ibtn('plus',337,y+16,40,'mx+:'+k,'More');}).join('');
  return `<div class="scr">${hdr('Your maxes',ibtn('close',337,64,40,'back:split','Cancel'))}${h}${line(404)}${t('r12',16,428,'Nothing is logged yet, so the plan sets its starting weights from these. You can change any weight as you train.','white-space:normal;width:280px;line-height:14px')}<button class="pill r32" data-act="maxskip" style="top:660px;background:var(--sage);color:var(--ink)">Skip</button><button class="pill r32" data-act="maxsave">Use these weights</button></div>`;}
@@ -381,11 +391,13 @@ function peditScr(){const P=S.plan;let h=pfield(144,'Split',P.split)+`<button cl
  h+=`<button class="a" data-act="padd" style="left:0;top:${y}px;width:200px;height:24px">${icon('plus',16,0,16)}${t('r12',40,2,'Add more')}</button>`;y+=64;
  h+=`<button class="a m16" data-act="pstop" style="left:16px;top:${y}px;width:250px;height:24px;color:var(--acc);text-align:left">Stop using this plan</button>`;
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:plan','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60}px">${h}</div></div></div>`;}
-function pworkScr(){const w=S.plan.w[S.pw];let y=212,h=t('m32',16,144,w.n)+t('r12',16,188,w.it.length+' exercises, '+w.it.reduce((a,x)=>a+x.s,0)+' sets');
+function pworkScr(){const P=S.ptgt==='draft'?S.draft:S.plan,w=P.w[S.pw];let y=212,h=t('m32',16,144,w.n)+t('r12',16,188,w.it.length+' exercises, '+w.it.reduce((a,x)=>a+x.s,0)+' sets');
  w.it.forEach((x,k)=>{h+=`<button class="a" data-act="pix:${k}" style="left:0;top:${y}px;width:393px;height:48px">${dot(x.c,16,18)}${t('m16',40,16,x.e.toUpperCase(),'max-width:250px;overflow:hidden;white-space:nowrap')}${tr('m16',377,16,x.s+' × '+x.r)}</button>`;y+=48;
-  if(S.pix===k){h+=t('r12',40,y+14,'Sets')+ibtn('minus',72,y,40,'pis-:'+k,'Fewer sets')+t('m16',116,y+12,x.s)+ibtn('plus',136,y,40,'pis+:'+k,'More sets')+t('r12',208,y+14,'Reps')+ibtn('minus',241,y,40,'pir-:'+k,'Fewer reps')+t('m16',285,y+12,x.r)+ibtn('plus',305,y,40,'pir+:'+k,'More reps');y+=56;}});
- return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:pedit','Back')}${ibtn('plus',337,64,40,'noop','Add exercise')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60}px">${h}</div></div></div>`;}
-function makePlan(k){const sp=SPLITS[k];S.plan={n:sp.n,split:sp.n,c:sp.c,next:0,w:sp.d.map(([n,it])=>({n,it:it.map(x=>({...x}))}))};}
+  if(S.pix===k){h+=t('r12',40,y+14,'Sets')+ibtn('minus',72,y,40,'pis-:'+k,'Fewer sets')+t('m16',116,y+12,x.s)+ibtn('plus',136,y,40,'pis+:'+k,'More sets')+t('r12',208,y+14,'Reps')+ibtn('minus',241,y,40,'pir-:'+k,'Fewer reps')+t('m16',285,y+12,x.r)+ibtn('plus',305,y,40,'pir+:'+k,'More reps')+`<button class="a r12" data-act="pdel:${k}" style="left:40px;top:${y+52}px;width:200px;height:24px;color:var(--acc);text-align:left">Remove exercise</button>`;y+=88;}});
+ if(!w.it.length){h+=t('r16',16,y+12,'No exercises yet. Tap + to add one.','opacity:.6');}
+ return `<div class="scr">${ibtn('arrow-left',16,64,40,S.ptgt==='draft'?'back:split':'back:pedit','Back')}${ibtn('plus',337,64,40,'padex','Add exercise')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60}px">${h}</div></div></div>`;}
+function makePlan(){const D=S.draft;S.plan={n:D.n,split:D.split,c:D.c,next:0,w:dcopy(D.w)};S.draft=null;}
+function addPlanItem(c,e,v){const P=S.ptgt==='draft'?S.draft:S.plan;P.w[S.pw].it.push({c,e:v?e+' · '+v:e,s:3,r:10});}
 function restDay(P){if(S.log.length)return true;if(P.c==='alternate')return true;/* 19 Dec had a workout */if(P.c==='daily')return false;return false;}
 
 function planScrOld(){return `<div class="scr">${hdr('Plan',ibtn('menu',337,64,40,'menu','Menu'))}${t('r32',16,144,'No plan set')}${t('r16',16,192,'Plans are on their way: a rotation of workouts and how often you train. Until then every workout is a free workout.','width:361px;white-space:normal;line-height:20px')}</div>`;}
@@ -459,6 +471,12 @@ function notesCard(){const si=S.noteSet,g=si!=null&&S.w&&S.w.groups[S.cur];const
  <div class="card drop" style="left:16px;top:192px;width:361px;height:288px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,si!=null?'SET '+(si+1)+' NOTE':'ADD NOTES')+ibtn('close',301,19,40,'closeov','Close'))}
  ${st(1,`<textarea id="nt" class="r16" placeholder="${si!=null?'Note for this set':'How was the session?'}" style="position:absolute;left:32px;top:83px;width:297px;height:93px;box-sizing:border-box;padding:16px;border:1px solid var(--ink);border-radius:16px;background:transparent;color:var(--ink);caret-color:var(--acc);resize:none;outline:none;font-size:16px;line-height:20px">${v}</textarea>`)}
  ${st(2,`<button class="a r32" data-act="savenote" style="left:32px;top:192px;width:297px;height:64px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button>`)}</div></div>`;}
+/* Name the split: sage card like Add notes, one-line field, Save / Save and use */
+function nameCard(){const D=S.draft,v=(D.from==='m'?D.n:'My '+D.n).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+ return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
+ <div class="card drop" style="left:16px;top:192px;width:361px;height:256px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'NAME YOUR SPLIT')+ibtn('close',301,19,40,'closeov','Close'))}
+ ${st(1,`<input id="sn" class="r16" value="${v}" placeholder="Name" style="position:absolute;left:32px;top:83px;width:297px;height:56px;box-sizing:border-box;padding:0 16px;border:1px solid var(--ink);border-radius:16px;background:transparent;color:var(--ink);caret-color:var(--acc);outline:none;font-size:16px">`)}
+ ${st(2,`<button class="a r32" data-act="dsave" style="left:32px;top:160px;width:297px;height:64px;border-radius:16px;background:var(--ink);color:var(--bg)">${S.nameThen==='use'?'Save and use':'Save'}</button>`)}</div></div>`;}
 function summary(w=S.w,detail=false){
  const done=w.groups.flatMap(g=>g.sets.filter(s=>s.done)),vol=done.reduce((a,s)=>a+s.w*s.r,0);
  const dur=Math.max(60,Math.round((w.end||now())-w.start)),durT=Math.floor(dur/3600)+'h '+String(Math.floor(dur/60)%60).padStart(2,'0')+'m';
@@ -560,7 +578,7 @@ function render(){
  else if(S.scr==='profile')h=profile();
  else if(S.scr==='workout')h=workout();
  else if(S.scr==='logger')h=logger();
- else if(S.scr==='picker')h=workout()+`<div id="pkW" class="${S.pk?'':'open'}">${picker()}</div>`;
+ else if(S.scr==='picker')h=(S.pkFor?pworkScr():workout())+`<div id="pkW" class="${S.pk?'':'open'}">${picker()}</div>`;
  else if(S.scr==='summary')h=summary();
  else if(S.scr==='history')h=history();
  else if(S.scr==='wdetail')h=summary(S.detail,true);
@@ -579,12 +597,13 @@ function render(){
  if(S.editOpen)h+=editLayer();
  if(S.ov&&S.ov.startsWith('clear:'))h+=confirmCard(S.ov.slice(6));
  if(S.ov==='notes')h+=notesCard();
+ if(S.ov==='splitname')h+=nameCard();
  if(S.ov==='import')h+=choiceCard('Import sets',[['Aim sets','aimsets'],['Last sets','lastsets']]);
  if(S.ov==='variant'){const [c,k]=S.choose,n=LIB[c][k][0];h+=choiceCard(n,[['Standard','pick:'],[VARIANT[n],'pick:'+VARIANT[n]]],true);}
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v39 · 20 Dec 11:57</div>`;
+ h+=status(dark)+`<div id="ver">v40 · 20 Dec 12:06</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -677,24 +696,33 @@ function act(a){
  case 'last':depth(1,0,()=>{S.detail=S.log[0]||DETAIL;S.detFrom='today';S.scr='wdetail';});return;
  case 'history':S.scr='history';break;
  case 'add':openPicker();return;
- case 'closepicker':closePicker();return;
+ case 'closepicker':if(S.pkFor){S.pkFor=false;closePicker(()=>{S.scr='pwork';render();});return;}closePicker();return;
  case 'pf':S.pf=S.pf===v?null:v;S.pv=null;render();return;
- case 'pex':{const k=+w,n=LIB[v][k][0];if(VARIANT[n]&&LIB[v][k][1]){const key=v+':'+k;S.pv=S.pv===key?null:key;render();return;}closePicker(()=>{newGroup(v,n);S.scr='workout';render();depth(1,S.cur,()=>{S.scr='logger';});});return;}
+ case 'pex':{const k=+w,n=LIB[v][k][0];if(VARIANT[n]&&LIB[v][k][1]){const key=v+':'+k;S.pv=S.pv===key?null:key;render();return;}if(S.pkFor){closePicker(()=>{S.pkFor=false;addPlanItem(v,n,null);S.scr='pwork';render();});return;}closePicker(()=>{newGroup(v,n);S.scr='workout';render();depth(1,S.cur,()=>{S.scr='logger';});});return;}
  case 'grp':grpToggle(v);return;
  case 'ex':{const n=LIB[v][+w][0];if(VARIANT[n]&&LIB[v][+w][1]){S.choose=[v,+w];openOv('variant');return;}else newGroup(v,n);break;}
- case 'pick':{if(S.scr==='picker'){const [c,i0]=S.pv.split(':'),i=+i0;closePicker(()=>{newGroup(c,LIB[c][i][0],v||null);S.scr='workout';render();depth(1,S.cur,()=>{S.scr='logger';});});return;}const [c,i]=S.choose;closeOv(()=>newGroup(c,LIB[c][i][0],v||null));return;}
- case 'split':S.split=+v;depth(1,0,()=>{S.scr='split';});return;
- case 'usesplit':if(!S.log.length&&!S.maxesDone){depth(1,0,()=>{S.scr='maxes';});return;}makePlan(S.split);depth(-1,0,()=>{S.scr='plan';});return;
+ case 'pick':{if(S.scr==='picker'&&S.pkFor){const [c,i0]=S.pv.split(':');closePicker(()=>{S.pkFor=false;addPlanItem(c,LIB[c][+i0][0],v||null);S.scr='pwork';render();});return;}if(S.scr==='picker'){const [c,i0]=S.pv.split(':'),i=+i0;closePicker(()=>{newGroup(c,LIB[c][i][0],v||null);S.scr='workout';render();depth(1,S.cur,()=>{S.scr='logger';});});return;}const [c,i]=S.choose;closeOv(()=>newGroup(c,LIB[c][i][0],v||null));return;}
+ case 'split':S.split=+v;openDraft('t',+v);depth(1,0,()=>{S.scr='split';});return;
+ case 'mysplit':openDraft('m',+v);depth(1,0,()=>{S.scr='split';});return;
+ case 'dcad':{const D=S.draft,i=CADS.findIndex(c=>c[0]===D.c);D.c=CADS[(i+1)%CADS.length][0];render();return;}
+ case 'dw':S.ptgt='draft';S.pw=+v;S.pix=null;depth(1,0,()=>{S.scr='pwork';});return;
+ case 'dname':S.nameThen=v;openOv('splitname');setTimeout(()=>{const n=$('#sn');if(n){n.focus();n.select();}},350);return;
+ case 'dsave':{const D=S.draft,inp=$('#sn'),nm=(inp&&inp.value.trim())||(D.from==='m'?D.n:'My '+D.n),sp={n:nm,split:D.split,c:D.c,w:dcopy(D.w)};if(D.from==='m')S.mine[D.k]=sp;else{S.mine.push(sp);D.from='m';D.k=S.mine.length-1;}D.n=nm;D.sig=dsig(D);
+  if(S.nameThen==='use'){closeOv(()=>{if(!S.log.length&&!S.maxesDone){depth(1,0,()=>{S.scr='maxes';});return;}makePlan();depth(-1,0,()=>{S.scr='plan';});});}else closeOv(()=>render());return;}
+ case 'dmdel':S.mine.splice(S.draft.k,1);S.draft=null;depth(-1,0,()=>{S.scr='plan';});return;
+ case 'padex':S.pkFor=true;openPicker();return;
+ case 'pdel':{const P=S.ptgt==='draft'?S.draft:S.plan;P.w[S.pw].it.splice(+v,1);S.pix=null;render();return;}
+ case 'usesplit':if(!S.log.length&&!S.maxesDone){depth(1,0,()=>{S.scr='maxes';});return;}makePlan();depth(-1,0,()=>{S.scr='plan';});return;
  case 'mx-':MAX[v]=Math.max(0,MAX[v]-2.5);render();return;
  case 'mx+':MAX[v]+=2.5;render();return;
- case 'maxsave':case 'maxskip':S.maxesDone=true;makePlan(S.split);depth(-1,0,()=>{S.scr='plan';});return;
+ case 'maxsave':case 'maxskip':S.maxesDone=true;makePlan();depth(-1,0,()=>{S.scr='plan';});return;
  case 'pedit':depth(1,0,()=>{S.scr='pedit';});return;
  case 'pcad':{const i=CADS.findIndex(c=>c[0]===S.plan.c);S.plan.c=CADS[(i+1)%CADS.length][0];render();return;}
- case 'pw':S.pw=+v;S.pix=null;depth(1,0,()=>{S.scr='pwork';});return;
- case 'padd':S.plan.w.push({n:'Workout '+(S.plan.w.length+1),it:[]});S.pw=S.plan.w.length-1;depth(1,0,()=>{S.scr='pwork';});return;
+ case 'pw':S.ptgt='plan';S.pw=+v;S.pix=null;depth(1,0,()=>{S.scr='pwork';});return;
+ case 'padd':S.ptgt='plan';S.plan.w.push({n:'Workout '+(S.plan.w.length+1),it:[]});S.pw=S.plan.w.length-1;depth(1,0,()=>{S.scr='pwork';});return;
  case 'pstop':S.plan=null;depth(-1,0,()=>{S.scr='plan';});return;
  case 'pix':S.pix=S.pix===+v?null:+v;render();return;
- case 'pis-':case 'pis+':case 'pir-':case 'pir+':{const x=S.plan.w[S.pw].it[+v],d=k.endsWith('+')?1:-1;if(k.startsWith('pis'))x.s=Math.max(1,x.s+d);else x.r=Math.max(1,x.r+d);render();return;}
+ case 'pis-':case 'pis+':case 'pir-':case 'pir+':{const x=(S.ptgt==='draft'?S.draft:S.plan).w[S.pw].it[+v],d=k.endsWith('+')?1:-1;if(k.startsWith('pis'))x.s=Math.max(1,x.s+d);else x.r=Math.max(1,x.r+d);render();return;}
  case 'pstart':{const P=S.plan,w=pnext(P);S.w={start:now(),groups:w.it.map(x=>({name:x.e,cat:x.c,up:false,sets:Array.from({length:x.s},()=>({w:startKg(x.e,x.r),r:x.r,done:false}))})),plan:w.n};S.scr='workout';break;}
  case 'xgrp':grpToggle(v,'xopen');return;
  case 'xex':S.exFrom=null;depth(1,0,()=>{S.ex=[v,+w];S.exv=0;S.lastChart=null;S.scr='exdetail';});return;
@@ -709,7 +737,7 @@ function act(a){
  case 'calm':{const C=S.cal;C.m+=+v;if(C.m<0){C.m=11;C.y--;}if(C.m>11){C.m=0;C.y++;}C.d=Math.min(C.d,new Date(C.y,C.m+1,0).getDate());render();return;}
  case 'cald':S.cal.d=+v;render();return;
  case 'hex':S.exFrom=null;depth(1,0,()=>{S.scr='exercises';});return;
- case 'back':if(v==='exercises'&&S.scr==='exdetail'&&S.exFrom){const back=S.exFrom;S.exFrom=null;depth(-1,0,()=>{S.scr=back;});return;}if(v==='today'&&S.scr==='wdetail'){depth(-1,0,()=>{S.scr='today';});return;}if(v==='history'&&S.scr==='exercises'){depth(-1,0,()=>{S.scr='history';});return;}if(v==='exercises'&&S.scr==='exdetail'){depth(-1,0,()=>{S.scr='exercises';});return;}if(!v&&S.scr==='logger'){const gi=S.cur;depth(-1,gi,()=>{S.scr='workout';});return;}S.scr=v||'workout';break;
+ case 'back':if(v==='plan'&&S.scr==='split')S.draft=null;if(v==='exercises'&&S.scr==='exdetail'&&S.exFrom){const back=S.exFrom;S.exFrom=null;depth(-1,0,()=>{S.scr=back;});return;}if(v==='today'&&S.scr==='wdetail'){depth(-1,0,()=>{S.scr='today';});return;}if(v==='history'&&S.scr==='exercises'){depth(-1,0,()=>{S.scr='history';});return;}if(v==='exercises'&&S.scr==='exdetail'){depth(-1,0,()=>{S.scr='exercises';});return;}if(!v&&S.scr==='logger'){const gi=S.cur;depth(-1,gi,()=>{S.scr='workout';});return;}S.scr=v||'workout';break;
  case 'log':depth(1,+v,()=>{S.cur=+v;S.scr='logger';const g=S.w.groups[S.cur],f=g.sets.find(s=>!s.done)||g.sets[g.sets.length-1];if(f){S.weight=f.w;S.reps=f.r;}});return;
  case 'w-':S.weight=Math.max(0,S.weight-2.5);break;
  case 'w+':S.weight+=2.5;break;
@@ -776,7 +804,7 @@ function boot(){render();setTimeout(()=>{const s=$('#splash');if(s)s.style.opaci
 $('#restart').onclick=()=>{reset();boot();};
 $('#figma').onclick=e=>{S.ref=!S.ref;e.target.textContent=S.ref?'Hide Figma frame':'Show Figma frame';render();};
 if(location.hash==='#video')document.body.classList.add('video');
-function fit(){if(document.body.classList.contains('video'))return;const w=Math.min(innerWidth,393),sc=innerWidth<=430?innerWidth/393:1;ph.style.transform=sc!==1?`scale(${sc})`:'';$('#wrap').style.width=393*sc+'px';$('#wrap').style.height=852*sc+'px';}
+function fit(){if(document.body.classList.contains('video'))return;const vh=(window.visualViewport?visualViewport.height:innerHeight),sc=innerWidth<=430?Math.min(innerWidth/393,vh/852):1;ph.style.transform=sc!==1?`scale(${sc})`:'';$('#wrap').style.width=393*sc+'px';$('#wrap').style.height=852*sc+'px';}
 addEventListener('resize',fit);fit();
 (function(){if(!CSS.supports('transition-timing-function','linear(0, 1)'))return;
  const z=.8,w=2*Math.PI/.5,wd=w*Math.sqrt(1-z*z),T=.6,n=48,p=[];

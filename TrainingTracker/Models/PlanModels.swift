@@ -49,6 +49,9 @@ final class Plan {
     var split: String
     var cadenceRaw: String
     var isCurrent: Bool
+    /// Kept under "My splits" on the Plan page (an edited split the user named).
+    /// A plan that is neither current nor saved is a draft and is cleared away.
+    var isSaved: Bool = false
     var createdAt: Date
     /// Index (by order) of the workout whose turn is next.
     var nextIndex: Int
@@ -76,6 +79,55 @@ final class Plan {
         let list = orderedWorkouts
         guard !list.isEmpty else { return nil }
         return list[((nextIndex % list.count) + list.count) % list.count]
+    }
+
+    /// Everything a user can change in a split, to tell an edited draft from its source.
+    var signature: String {
+        cadenceRaw + "|" + orderedWorkouts.map { workout in
+            workout.name + ":" + workout.orderedItems.map {
+                "\($0.exercise?.name ?? "")/\($0.variant?.name ?? "")/\($0.sets)x\($0.reps)"
+            }.joined(separator: ",")
+        }.joined(separator: ";")
+    }
+
+    /// A copy with its own workouts and items (same exercises), inserted in the context.
+    func duplicate(in context: ModelContext, name: String? = nil,
+                   isCurrent: Bool = false, isSaved: Bool = false) -> Plan {
+        let copy = Plan(name: name ?? self.name, split: split, cadence: cadence, isCurrent: isCurrent)
+        copy.isSaved = isSaved
+        context.insert(copy)
+        for workout in orderedWorkouts {
+            let w = PlanWorkout(name: workout.name, order: workout.order)
+            context.insert(w)
+            w.plan = copy
+            for item in workout.orderedItems {
+                let i = PlanItem(exercise: item.exercise, variant: item.variant,
+                                 order: item.order, sets: item.sets, reps: item.reps)
+                context.insert(i)
+                i.workout = w
+            }
+        }
+        return copy
+    }
+
+    /// Removes drafts left by split previews (plans neither current nor saved).
+    static func clearDrafts(in context: ModelContext) {
+        let all = (try? context.fetch(FetchDescriptor<Plan>())) ?? []
+        for plan in all where !plan.isCurrent && !plan.isSaved { context.delete(plan) }
+        try? context.save()
+    }
+
+    /// Makes this plan the one current plan: the old current plan is removed (saved splits stay).
+    func makeCurrent(in context: ModelContext) {
+        let all = (try? context.fetch(FetchDescriptor<Plan>())) ?? []
+        for plan in all where plan.isCurrent && plan.persistentModelID != persistentModelID {
+            context.delete(plan)
+        }
+        isCurrent = true
+        isSaved = false
+        nextIndex = 0
+        createdAt = .now
+        try? context.save()
     }
 
     /// Moves the turn on past the given workout (after it was trained).
