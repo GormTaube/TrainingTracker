@@ -37,36 +37,39 @@ struct PlanView: View {
                             .padding(.top, 23)
                         }
 
-                        // Label 44 pt under the block above, splits in Mono 16 32 pt apart.
-                        if !mine.isEmpty {
-                            Text("My splits").type(.rounded(12))
+                        // Splits only while no plan is in use (Gorm, 20 Dec): stop the plan to pick another.
+                        if current.isEmpty {
+                            // Label 44 pt under the block above, splits in Mono 16 32 pt apart.
+                            if !mine.isEmpty {
+                                Text("My splits").type(.rounded(12))
+                                    .padding(.top, 44)
+                                VStack(alignment: .leading, spacing: 16) {
+                                    ForEach(mine) { plan in
+                                        NavigationLink {
+                                            SplitPreviewView(source: .saved(plan))
+                                        } label: {
+                                            splitRow(plan.name)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.top, 19)
+                            }
+                            Text("Pre-made plans").type(.rounded(12))
                                 .padding(.top, 44)
                             VStack(alignment: .leading, spacing: 16) {
-                                ForEach(mine) { plan in
+                                ForEach(SplitTemplate.all) { template in
                                     NavigationLink {
-                                        SplitPreviewView(source: .saved(plan))
+                                        SplitPreviewView(source: .template(template))
                                     } label: {
-                                        splitRow(plan.name)
+                                        splitRow(template.name)
                                     }
                                     .buttonStyle(.plain)
                                 }
                             }
                             .padding(.top, 19)
                         }
-                        Text("Pre-made plans").type(.rounded(12))
-                            .padding(.top, 44)
-                        VStack(alignment: .leading, spacing: 16) {
-                            ForEach(SplitTemplate.all) { template in
-                                NavigationLink {
-                                    SplitPreviewView(source: .template(template))
-                                } label: {
-                                    splitRow(template.name)
-                                }
-                                .buttonStyle(.plain)
-                            }
                         }
-                        .padding(.top, 19)
-                    }
                     .padding(.bottom, 40)
                 }
             }
@@ -89,8 +92,8 @@ struct PlanView: View {
 }
 
 /// "This week": Monday to Sunday as 44 pt circles, edge to edge, the day letter 10 pt below.
-/// Ink = trained, sage = the plan's workout is due today, outline = anything else; today has an
-/// accent ring. Below: "Next:" and the next workout with its exercises, or, after a tap on a day,
+/// Ink = trained, sage = a planned workout (once the plan has started), outline = rest; today has
+/// an accent ring. Rest days can't be picked. Below: "Next:" and the next workout with its exercises, or, after a tap on a day,
 /// that day: what was trained, or the workout planned for it. Other days fade while one is picked.
 struct WeekStrip: View {
     let plan: Plan
@@ -133,7 +136,7 @@ struct WeekStrip: View {
         ZStack {
             if day.state == .done {
                 Circle().fill(Theme.ink)
-            } else if day.isToday && day.state == .planned && started {
+            } else if day.state == .planned && started {
                 Circle().fill(Theme.sage)
             } else {
                 Circle().strokeBorder(Theme.sage, lineWidth: 1)
@@ -578,7 +581,8 @@ struct StartingWeightsView: View {
 /// The plan in use: its name in Mono 32 (tap to rename), cadence, and the workouts as compact
 /// rows 44 pt apart (name, "Next" in Accent, the workout's group dots, arrow). Long press a row to
 /// lift it: drag up or down to change the rotation, or onto the trash pill that replaces
-/// "Stop using this plan" at the bottom to delete it (with a short Undo).
+/// "Stop using this plan" at the bottom to delete it. Swiping a row left deletes too. Either way
+/// a sage "Undo" pill stands in for "Stop using this plan" for 4 s.
 struct PlanEditView: View {
     @Bindable var plan: Plan
 
@@ -593,6 +597,7 @@ struct PlanEditView: View {
     /// Deleted by a drop on the trash; removed for good when the Undo pill goes.
     @State private var removed: PlanWorkout?
     @State private var undoTask: Task<Void, Never>?
+    @State private var swiped: PersistentIdentifier?
     @FocusState private var renaming: Bool
 
     private let pitch: CGFloat = 44
@@ -699,6 +704,7 @@ struct PlanEditView: View {
                 let lifted = dragging == workout.persistentModelID
                 Button { opened = workout } label: { row(workout) }
                     .buttonStyle(.plain)
+                    .swipeToDelete(id: workout.persistentModelID, open: $swiped) { remove(workout) }
                     .padding(.horizontal, lifted ? 10 : 0)
                     .background {
                         Capsule().fill(Theme.background)
@@ -767,6 +773,7 @@ struct PlanEditView: View {
                 guard case .second(true, let drag) = value else { return }
                 if dragging == nil {
                     renaming = false
+                    swiped = nil
                     finishRemoval()
                     withAnimation(CardMotion.open) { dragging = workout.persistentModelID }
                 }
