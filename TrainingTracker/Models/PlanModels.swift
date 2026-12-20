@@ -63,6 +63,53 @@ extension Cadence {
     }
 }
 
+/// One day of the Plan page's week strip.
+struct PlanDay: Identifiable {
+    enum State { case done, planned, rest }
+    let date: Date
+    let state: State
+    let isToday: Bool
+    /// The plan workout expected that day (planned days only).
+    let workout: String?
+    var id: Date { date }
+}
+
+extension Plan {
+    /// Monday to Sunday of this week: past days done or rest from the log; today and later
+    /// projected with the cadence, the workouts following the plan's turn.
+    func week(workouts: [Date], now: Date = .now, calendar base: Calendar = .current) -> [PlanDay] {
+        var calendar = base
+        calendar.firstWeekday = 2
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: now) else { return [] }
+        let today = calendar.startOfDay(for: now)
+        let order = orderedWorkouts
+        var turn = nextIndex
+        var projected = workouts
+        var days: [PlanDay] = []
+        for offset in 0..<7 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: week.start) else { continue }
+            let isToday = calendar.isDate(day, inSameDayAs: today)
+            let trained = workouts.contains { calendar.isDate($0, inSameDayAs: day) }
+            if trained {
+                days.append(PlanDay(date: day, state: .done, isToday: isToday, workout: nil))
+            } else if day < today {
+                days.append(PlanDay(date: day, state: .rest, isToday: false, workout: nil))
+            } else {
+                let noon = day.addingTimeInterval(12 * 3600)
+                if cadence.isRestDay(workouts: projected, now: noon, calendar: calendar) || order.isEmpty {
+                    days.append(PlanDay(date: day, state: .rest, isToday: isToday, workout: nil))
+                } else {
+                    let name = order[((turn % order.count) + order.count) % order.count].name
+                    days.append(PlanDay(date: day, state: .planned, isToday: isToday, workout: name))
+                    projected.append(noon)
+                    turn += 1
+                }
+            }
+        }
+        return days
+    }
+}
+
 /// A training plan: workouts done in turn at a cadence. Made from a split template and then
 /// the user's own to change. One plan is current at a time.
 @Model

@@ -26,6 +26,8 @@ struct PlanView: View {
                             }
                             .buttonStyle(.plain)
                             .padding(.top, 23)
+                            WeekStrip(plan: plan)
+                                .padding(.top, 32)
                         } else {
                             VStack(alignment: .leading, spacing: 0) {
                                 Text("Current setup").type(.rounded(12))
@@ -83,6 +85,62 @@ struct PlanView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 16)
             .contentShape(Rectangle())
+    }
+}
+
+/// "This week": Monday to Sunday, a 32 pt dot a day under its letter. Ink = trained,
+/// sage = a planned workout, outline = rest; today has an accent ring. Below: the next
+/// planned workout and its day.
+struct WeekStrip: View {
+    let plan: Plan
+    @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date) private var workouts: [Workout]
+
+    var body: some View {
+        let days = plan.week(workouts: workouts.map(\.date))
+        VStack(alignment: .leading, spacing: 0) {
+            Text("This week").type(.rounded(12))
+            HStack(spacing: 0) {
+                ForEach(days) { day in
+                    VStack(spacing: 8) {
+                        Text(day.date.formatted(.dateTime.weekday(.narrow).locale(.werks)))
+                            .type(.rounded(12))
+                        dot(day)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(label(day))
+                }
+            }
+            .padding(.top, 16)
+            if let next = days.first(where: { $0.state == .planned }), let name = next.workout {
+                Text("Next: \(name) \(next.isToday ? "today" : Cadence.dayText(next.date))")
+                    .type(.rounded(12))
+                    .padding(.top, 16)
+            }
+        }
+    }
+
+    private func dot(_ day: PlanDay) -> some View {
+        ZStack {
+            switch day.state {
+            case .done: Circle().fill(Theme.ink)
+            case .planned: Circle().fill(Theme.sage)
+            case .rest: Circle().strokeBorder(Theme.ink.opacity(0.25), lineWidth: 1)
+            }
+            if day.isToday {
+                Circle().strokeBorder(Theme.accent, lineWidth: 2).padding(-4)
+            }
+        }
+        .frame(width: 32, height: 32)
+    }
+
+    private func label(_ day: PlanDay) -> String {
+        let date = day.date.formatted(.dateTime.weekday(.wide).locale(.werks))
+        switch day.state {
+        case .done: return "\(date), trained"
+        case .planned: return "\(date), \(day.workout ?? "workout") planned"
+        case .rest: return "\(date), rest"
+        }
     }
 }
 
