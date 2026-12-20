@@ -84,9 +84,9 @@ struct HistoryCalendarView: View {
             Text(calendar.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
                 .type(.rounded(12))
             if picked.isEmpty {
+                // Same style as a workout's name (Gorm, 20 Dec).
                 Text("Rest day")
                     .type(.mono(32))
-                    .opacity(0.4)
                     .padding(.top, 16)
                     .frame(height: 92, alignment: .topLeading)
             } else {
