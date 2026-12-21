@@ -326,7 +326,7 @@ struct SetLine<Trailing: View>: View {
                 // Wider than the number column (it was squeezed to a "V"): starts at the margin.
                 Text("W")
                     .type(.rounded(12))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.ink)
                     .fixedSize()
             } else {
                 Text("\(number)")
