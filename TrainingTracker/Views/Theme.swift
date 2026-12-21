@@ -33,7 +33,7 @@ enum Theme {
     }
 
     /// SF Pro Rounded Light, as in Figma: "App/Rounded/12", "/16", "/32", "/64". (The web
-    /// prototype uses 350 because Safari draws Light thinner than Figma.)
+    /// prototype adds a hairline stroke because Safari draws Light thinner than Figma.)
     static func rounded(_ size: CGFloat) -> Font {
         .system(size: size, weight: .light, design: .rounded)
     }
