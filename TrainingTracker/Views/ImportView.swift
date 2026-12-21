@@ -7,6 +7,11 @@ struct ImportView: View {
     private enum FileKind { case workouts, body }
 
     @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    /// Drives the full-screen importing → done screens.
+    @State private var progress: ImportProgressView.Phase?
+    @State private var lastImport: Date?
+    @State private var confirmDelete = false
     @State private var setRows: [FNSetRow] = []
     @State private var bodyRows: [FNBodyRow] = []
     @State private var suggestions: [MergeSuggestion] = []
@@ -15,73 +20,162 @@ struct ImportView: View {
     @State private var isImporting = false
     @State private var errorText: String?
     @State private var resultText: String?
+    @State private var workoutFile = ""
+    @State private var bodyFile = ""
 
+    /// Figma "09 Settings 2/3": back arrow, Mono 32 title, the files, what's in them, the
+    /// variant merges as toggles, and the Import pill at the bottom.
     var body: some View {
-        Form {
-            Section {
-                Text("In FitNotes 2, export your workouts and your body tracker as CSV, save them to Files, then pick them here.")
-                    .font(.callout)
-            }
+        VStack(spacing: 0) {
+            ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+                .padding(.horizontal, Theme.margin)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Import training data")
+                        .font(Theme.mono(32))
+                        .tracking(-0.64)
+                        .lineSpacing(0)
+                        .padding(.top, 23)
+                    Text("Data saved in CSV format (FitNotes 2 workouts and body tracker) can be imported and added to the training history")
+                        .font(Theme.rounded(12)).tracking(0.24)
+                        .frame(maxWidth: 240, alignment: .leading)
+                        .padding(.top, 12)
 
-            Section("Files") {
-                Button {
-                    picking = .workouts
-                    showPicker = true
-                } label: {
-                    LabeledContent("Workout log", value: setRows.isEmpty ? "Choose…" : "\(setRows.count) sets, \(Set(setRows.map(\.day)).count) days")
-                }
-                Button {
-                    picking = .body
-                    showPicker = true
-                } label: {
-                    LabeledContent("Body tracker", value: bodyRows.isEmpty ? "Choose…" : "\(bodyRows.count) entries")
-                }
-            }
-            .tint(.primary)
-
-            if !suggestions.isEmpty {
-                Section {
-                    ForEach($suggestions) { $suggestion in
-                        Toggle(isOn: $suggestion.accepted) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(suggestion.source)
-                                Text("→ \(suggestion.target)\(suggestion.targetExists ? "" : " (new)") · \(suggestion.variantName)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                    section("Workouts", top: 32) {
+                        fileButton(setRows.isEmpty ? "Click to add a file" : workoutFile, kind: .workouts)
+                    }
+                    section("Body tracker", top: 32) {
+                        fileButton(bodyRows.isEmpty ? "Click to add a file" : bodyFile, kind: .body)
+                    }
+                    // Sketch "09 Settings 2": the newest import can be taken out again.
+                    if setRows.isEmpty && bodyRows.isEmpty, let lastImport {
+                        section("Last import", top: 32) {
+                            Button { confirmDelete = true } label: {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("Delete last import").type(.mono(16))
+                                    Text(Self.day(lastImport)).type(.rounded(12))
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                         }
                     }
-                } header: {
-                    Text("Merge into variants (\(suggestions.filter(\.accepted).count) of \(suggestions.count))")
-                } footer: {
-                    Text("One-arm and one-leg copies become a variant of the main exercise, with weight logged per side. Turn off any you want to keep separate.")
-                }
-            }
-
-            Section {
-                Button {
-                    runImport()
-                } label: {
-                    if isImporting {
-                        HStack { ProgressView(); Text("Importing…") }
-                    } else {
-                        Text("Import")
+                    if !setRows.isEmpty || !bodyRows.isEmpty {
+                        section("Data", top: 32) {
+                            Text(dataSummary).type(.mono(16))
+                        }
+                    }
+                    if !suggestions.isEmpty {
+                        section("Merge into variants (\(suggestions.filter(\.accepted).count) OF \(suggestions.count))", top: 32) {
+                            VStack(alignment: .leading, spacing: 20) {
+                                ForEach($suggestions) { $suggestion in
+                                    Toggle(isOn: $suggestion.accepted) {
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            Text(suggestion.source).type(.mono(16))
+                                            Text("→ \(suggestion.target)\(suggestion.targetExists ? "" : " (new)") · \(suggestion.variantName)")
+                                                .type(.rounded(12))
+                                        }
+                                    }
+                                    .toggleStyle(WerksToggleStyle())
+                                }
+                            }
+                        }
+                        Text("One-arm and one-leg copies become a variant of the main exercise, with weight logged per side.")
+                            .font(Theme.rounded(12)).tracking(0.24)
+                            .frame(maxWidth: 240, alignment: .leading)
+                            .padding(.top, 32)
+                    }
+                    if let resultText {
+                        Text(resultText).font(Theme.rounded(16)).tracking(0.16).padding(.top, 32)
+                    }
+                    if let errorText {
+                        Text(errorText).font(Theme.rounded(16)).tracking(0.16).foregroundStyle(Theme.accent).padding(.top, 32)
                     }
                 }
-                .disabled((setRows.isEmpty && bodyRows.isEmpty) || isImporting)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Theme.margin)
+                .padding(.bottom, 120)
             }
 
-            if let resultText {
-                Section { Text(resultText) }
-            }
-            if let errorText {
-                Section { Text(errorText).foregroundStyle(.red) }
+            Button(isImporting ? "Importing…" : "Import") { runImport() }
+                .buttonStyle(PillButtonStyle())
+                // Sketch "09 Settings 2": no pill until a file is picked.
+                .opacity(canImport || isImporting ? 1 : 0)
+                .animation(CardMotion.open, value: canImport)
+                .disabled(!canImport)
+                .padding(.horizontal, Theme.margin)
+                .padding(.bottom, Theme.bottomInset)
+        }
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .ignoresSafeArea(edges: .bottom)
+        .toolbar(.hidden, for: .navigationBar)
+        .figmaOverlay(setRows.isEmpty ? "import" : "import-file")
+        .onAppear { lastImport = FitNotesImporter.lastImportDate(in: context) }
+        .overlay {
+            if confirmDelete, let date = lastImport {
+                ConfirmCard(title: "Delete last import",
+                            message: "This removes the workouts and body entries imported on \(Self.day(date)). Exercises stay.\n\nOnce deleted they can’t be restored.",
+                            action: "Delete") {
+                    FitNotesImporter.deleteImport(at: date, in: context)
+                    lastImport = FitNotesImporter.lastImportDate(in: context)
+                    confirmDelete = false
+                } onCancel: { confirmDelete = false }
             }
         }
-        .navigationTitle("Import FitNotes 2")
+        .overlay {
+            if let phase = progress {
+                ImportProgressView(phase: phase) {
+                    if phase.isWorking { return }
+                    progress = nil
+                    lastImport = FitNotesImporter.lastImportDate(in: context)
+                    dismiss()
+                }
+                .transition(.opacity)
+            }
+        }
         .fileImporter(isPresented: $showPicker, allowedContentTypes: [.commaSeparatedText, .plainText, .data]) { result in
             load(result)
         }
+    }
+
+    /// "19-12-2026"
+    static func day(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "dd-MM-yyyy"
+        return f.string(from: date)
+    }
+
+    private var canImport: Bool { (!setRows.isEmpty || !bodyRows.isEmpty) && !isImporting }
+
+    private var dataSummary: String {
+        var parts: [String] = []
+        if !setRows.isEmpty {
+            parts.append("\(setRows.count.formatted(.number.locale(.werks))) sets, \(Set(setRows.map(\.day)).count.formatted(.number.locale(.werks))) days")
+        }
+        if !bodyRows.isEmpty { parts.append("\(bodyRows.count.formatted(.number.locale(.werks))) body entries") }
+        return parts.joined(separator: ", ")
+    }
+
+    private func section<Content: View>(_ title: String, top: CGFloat, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(title).type(.rounded(12))
+            content()
+        }
+        .padding(.top, top)
+    }
+
+    private func fileButton(_ title: String, kind: FileKind) -> some View {
+        Button {
+            picking = kind
+            showPicker = true
+        } label: {
+            Text(title).type(.mono(16))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func load(_ result: Result<URL, Error>) {
@@ -92,11 +186,13 @@ struct ImportView: View {
             let text = try String(contentsOf: url, encoding: .utf8)
             switch picking {
             case .workouts:
+                workoutFile = url.lastPathComponent
                 setRows = try FitNotesParser.parseSets(text)
                 var categories: [String: String] = [:]
                 for row in setRows { categories[row.exercise] = row.category }
                 suggestions = VariantMerger.suggestions(names: Array(Set(setRows.map(\.exercise))), categories: categories)
             case .body:
+                bodyFile = url.lastPathComponent
                 bodyRows = try FitNotesParser.parseBody(text)
             }
             errorText = nil
@@ -110,15 +206,234 @@ struct ImportView: View {
         isImporting = true
         let sets = setRows, body = bodyRows, merges = suggestions
         let container = context.container
+        withAnimation(.easeOut(duration: 0.3)) { progress = .working }
         Task {
+            // The importing screen stays up at least this long, so it reads as a step, not a flash.
+            let shown = Task { try? await Task.sleep(for: .seconds(ImportProgressView.minimumDuration)) }
+            let outcome: ImportProgressView.Phase
             do {
                 let summary = try await FitNotesImporter.run(sets: sets, body: body, merges: merges, container: container)
                 resultText = summary.text
                 errorText = nil
+                outcome = .done(summary)
             } catch {
                 errorText = error.localizedDescription
+                outcome = .failed(error.localizedDescription)
             }
+            await shown.value
+            withAnimation(CardMotion.open) { progress = outcome }
             isImporting = false
         }
+    }
+}
+
+// MARK: - Importing and done screens
+
+/// Sketches "09 Settings 5/6". Importing: the running hare bounds in place over "Importing" and a
+/// percentage; it always runs a few seconds, however fast the import is. Done: "Imported" with
+/// what came in, and an X back to Settings.
+struct ImportProgressView: View {
+    enum Phase {
+        case working
+        case done(ImportSummary)
+        case failed(String)
+
+        var isWorking: Bool { if case .working = self { true } else { false } }
+    }
+
+    /// The importing screen stays up at least this long.
+    static let minimumDuration: Double = 3.2
+
+    let phase: Phase
+    var onClose: () -> Void
+
+    @State private var started = Date()
+    @State private var shown = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScreenHeader(title: "") {
+                IconButton(.close, label: "Close", action: onClose)
+            }
+            .padding(.horizontal, Theme.margin)
+            ZStack(alignment: .topLeading) {
+                if phase.isWorking {
+                    working.transition(.opacity)
+                } else {
+                    result.transition(.opacity.combined(with: .offset(y: 16)))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .animation(.easeInOut(duration: 0.35), value: phase.isWorking)
+    }
+
+    // Hare 249 × 107 centred at y 390 (Figma x 71, y 337); "Importing" at x 64, y 618; % 20 pt below.
+    private var working: some View {
+        TimelineView(.animation) { context in
+            let t = context.date.timeIntervalSince(started)
+            ZStack(alignment: .topLeading) {
+                RunningHare(time: t)
+                    .frame(width: 249, height: 107)
+                    .at(71, 337 - 121)
+                Text("Importing").type(.mono(16)).at(64, 618 - 121)
+                Text("\(Self.percent(at: t))%").type(.rounded(12)).at(64, 638 - 121)
+            }
+        }
+        .onAppear { started = Date() }
+    }
+
+    /// Eases towards 99 % over the minimum duration; the done screen takes over from there.
+    private static func percent(at t: Double) -> Int {
+        let x = min(1, t / minimumDuration)
+        return Int((1 - pow(1 - x, 2.2)) * 99)
+    }
+
+    @ViewBuilder private var result: some View {
+        switch phase {
+        case .done(let summary):
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: 0) {
+                    Text("Imported").type(.mono(32))
+                    Spacer(minLength: 8)
+                    Text(ImportView.day(summary.date))
+                        .type(.rounded(16))
+                        .padding(.top, 2)
+                }
+                .buildIn(0, shown: shown)
+
+                group("Workouts", top: 24, rows: [
+                    ("Sets", summary.sets.formatted(.number.locale(.werks))),
+                    ("Days", summary.workouts.formatted(.number.locale(.werks))),
+                    ("Merged into variants", "\(summary.mergesAccepted) of \(summary.mergesOffered)"),
+                ])
+                .buildIn(1, shown: shown)
+
+                if summary.bodyEntries > 0 {
+                    group("Body tracker", top: 24, rows: [("Entries", summary.bodyEntries.formatted(.number.locale(.werks)))]
+                          + summary.bodyKinds.enumerated().map { ($0.offset == 0 ? "Categories" : "", $0.element) })
+                        .buildIn(2, shown: shown)
+                }
+
+                Hairline().padding(.top, 31)
+                    .buildIn(3, shown: shown)
+                Text("Labor omnia vincit")
+                    .type(.rounded(12))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.top, 15.5)
+                    .buildIn(3, shown: shown)
+            }
+            .padding(.horizontal, 48)
+            .padding(.top, 23)
+            .onAppear { withAnimation(CardMotion.open) { shown = true } }
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Import failed").type(.mono(32))
+                Text(message)
+                    .font(Theme.rounded(16)).tracking(0.16)
+                    .foregroundStyle(Theme.accent)
+                    .padding(.top, 24)
+            }
+            .padding(.horizontal, 48)
+            .padding(.top, 23)
+        case .working:
+            EmptyView()
+        }
+    }
+
+    /// Rounded 12 label 3 pt in from the rows, then Rounded 16 / Mono 16 rows 24 apart.
+    private func group(_ title: String, top: CGFloat, rows: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).type(.rounded(12)).padding(.leading, -3)
+            VStack(spacing: 8) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    HStack(spacing: 0) {
+                        Text(row.0).type(.rounded(16))
+                        Spacer(minLength: 8)
+                        Text(row.1).type(.mono(16))
+                    }
+                }
+            }
+            .padding(.top, 20)
+        }
+        .padding(.top, top)
+    }
+}
+
+/// Gorm's running hare with a made-up gallop until the real poses exist: it bounds up and
+/// down, pitches nose-up on the way up and nose-down on landing, and stretches a little at
+/// the top of each leap.
+struct RunningHare: View {
+    let time: Double
+    /// One leap.
+    private let period = 0.42
+
+    var body: some View {
+        let phase = time / period * 2 * .pi
+        let lift = abs(sin(phase / 2))              // 0 on the ground, 1 at the top
+        Image("hare-run")
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .scaleEffect(x: 1 + 0.05 * lift, y: 1 - 0.04 * lift, anchor: .bottom)
+            .rotationEffect(.degrees(-6 * sin(phase)), anchor: .center)
+            .offset(y: -16 * lift)
+            .accessibilityLabel("Importing")
+    }
+}
+
+/// Bottom sage confirm card with a separate Cancel pill, like Clear records.
+struct ConfirmCard: View {
+    let title: String
+    let message: String
+    let action: String
+    var onConfirm: () -> Void
+    var onCancel: () -> Void
+
+    @State private var shown = false
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Theme.background.opacity(shown ? 0.7 : 0)
+                .ignoresSafeArea()
+                .onTapGesture { close(then: onCancel) }
+
+            VStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).type(.mono(16)).buildIn(0, shown: shown)
+                    Text(message)
+                        .font(Theme.rounded(16)).tracking(0.16)
+                        .lineSpacing(4)
+                        .padding(.top, 24)
+                        .buildIn(1, shown: shown)
+                    Button(action) { close(then: onConfirm) }
+                        .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                        .padding(.top, 32)
+                        .buildIn(2, shown: shown)
+                }
+                .padding(32)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.sage, in: RoundedRectangle(cornerRadius: 40))
+                .cardOutline(cornerRadius: 40)
+                .cardShadow(shown)
+
+                Button("Cancel") { close(then: onCancel) }
+                    .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, Theme.margin)
+            .padding(.bottom, Theme.bottomInset)
+            .offset(y: shown ? 0 : 72)
+            .scaleEffect(shown ? 1 : 0.96, anchor: .bottom)
+            .opacity(shown ? 1 : 0)
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .onAppear { withAnimation(CardMotion.open) { shown = true } }
+    }
+
+    private func close(then next: @escaping () -> Void) {
+        withAnimation(CardMotion.close) { shown = false } completion: { next() }
     }
 }

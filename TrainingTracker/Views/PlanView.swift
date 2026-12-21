@@ -1,0 +1,1227 @@
+import SwiftUI
+import SwiftData
+
+// MARK: - Plan (sketches "Plan section", 20 Dec)
+
+/// "Current plan" (opens the plan), this week's circles with the next workout (or a picked
+/// day) below, then "My splits" and "Pre-made plans"; each split opens a preview to change and use.
+struct PlanView: View {
+    @Query(filter: #Predicate<Plan> { $0.isCurrent }, sort: \Plan.createdAt, order: .reverse)
+    private var current: [Plan]
+    @Query(filter: #Predicate<Plan> { $0.isSaved && !$0.isCurrent }, sort: \Plan.createdAt)
+    private var mine: [Plan]
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(title: "Plan")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let plan = current.first {
+                            NavigationLink {
+                                PlanEditView(plan: plan)
+                            } label: {
+                                InfoRow(label: "Current plan", value: plan.name, detail: plan.cadence.label)
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.top, 23)
+                            WeekStrip(plan: plan)
+                                .padding(.top, 34)
+                        } else {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text("Current plan").type(.rounded(12))
+                                Text("No plan set").type(.mono(16)).padding(.top, 16)
+                                Text("Pick a split below to get going").type(.rounded(12)).padding(.top, 8)
+                            }
+                            .padding(.top, 23)
+                        }
+
+                        // Splits only while no plan is in use (Gorm, 20 Dec): stop the plan to pick another.
+                        if current.isEmpty {
+                            // Label 44 pt under the block above, splits in Mono 16 32 pt apart.
+                            if !mine.isEmpty {
+                                Text("My splits").type(.rounded(12))
+                                    .padding(.top, 44)
+                                VStack(alignment: .leading, spacing: 16) {
+                                    ForEach(mine) { plan in
+                                        NavigationLink {
+                                            SplitPreviewView(source: .saved(plan))
+                                        } label: {
+                                            splitRow(plan.name)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.top, 19)
+                            }
+                            Text("Pre-made plans").type(.rounded(12))
+                                .padding(.top, 44)
+                            VStack(alignment: .leading, spacing: 16) {
+                                ForEach(SplitTemplate.all) { template in
+                                    NavigationLink {
+                                        SplitPreviewView(source: .template(template))
+                                    } label: {
+                                        splitRow(template.name)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.top, 19)
+                        }
+                        }
+                    .padding(.bottom, 40)
+                }
+            }
+            .padding(.horizontal, Theme.margin)
+            .foregroundStyle(Theme.ink)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Theme.background.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .onAppear { Plan.clearDrafts(in: context) }
+        }
+    }
+
+    /// Split name (Mono 16), no arrow (Gorm, 20 Dec: only the current plan row has one).
+    private func splitRow(_ name: String) -> some View {
+        Text(name).type(.mono(16))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 16)
+            .contentShape(Rectangle())
+    }
+}
+
+/// "This week": Monday to Sunday as 44 pt circles, edge to edge, the day letter 10 pt below.
+/// Ink = trained, sage = a planned workout (once the plan has started), outline = rest; DateMark
+/// for today and the picked day. Rest days can't be picked. Below: "Next:" and the next workout
+/// with its exercises, or, after a tap on a day, that day: what was trained, or the workout
+/// planned for it.
+struct WeekStrip: View {
+    let plan: Plan
+    @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date) private var workouts: [Workout]
+    @State private var picked: Date?
+
+
+    var body: some View {
+        let days = plan.week(workouts: workouts.map(\.date))
+        let started = workouts.contains { $0.planWorkoutName != nil && $0.date >= plan.createdAt }
+        VStack(alignment: .leading, spacing: 0) {
+            Text("This week").type(.rounded(12))
+            HStack(spacing: DateMark.gutter) {
+                ForEach(days) { day in
+                    Button { pick(day, started: started) } label: {
+                        VStack(spacing: 10) {
+                            circle(day, started: started)
+                            Text(day.date.formatted(.dateTime.weekday(.narrow).locale(.werks)))
+                                .type(.rounded(12))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(label(day, started: started))
+                }
+            }
+            .padding(.top, 19)
+            detail(days, started: started)
+                .padding(.top, 36)
+                .id(picked)
+                .transition(.opacity)
+        }
+        .animation(CardMotion.open, value: picked)
+    }
+
+    private func circle(_ day: PlanDay, started: Bool) -> some View {
+        let status: DateMark.Status = day.state == .done ? .logged
+            : (day.state == .planned && started) ? .planned : .none
+        return DateMark(status: status, isToday: day.isToday, isSelected: picked == day.date)
+    }
+
+    /// Trained days show their workout, planned days theirs; an empty day does nothing.
+    private func pick(_ day: PlanDay, started: Bool) {
+        if picked == day.date { picked = nil; return }
+        guard day.state == .done || (day.state == .planned && started) else { return }
+        picked = day.date
+    }
+
+    @ViewBuilder
+    private func detail(_ days: [PlanDay], started: Bool) -> some View {
+        if let picked, let day = days.first(where: { $0.date == picked }) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(Self.dayTitle(day.date)).type(.rounded(12))
+                if day.state == .done, let workout = workouts.last(where: { Calendar.current.isDate($0.date, inSameDayAs: day.date) }) {
+                    Text(HistoryCalendarView.name(of: workout)).type(.mono(16)).padding(.top, 20)
+                    PlanLines(lines: workout.groups.map(PlanLine.init(group:)))
+                        .padding(.top, 20)
+                } else if let name = day.workout {
+                    Text(name).type(.mono(16)).padding(.top, 20)
+                    PlanLines(lines: plan.orderedWorkouts.first { $0.name == name }?.orderedItems.map(PlanLine.init(item:)) ?? [])
+                        .padding(.top, 20)
+                }
+            }
+        } else if let next = days.first(where: { $0.state == .planned }), let name = next.workout {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Next:").type(.rounded(12))
+                if started {
+                    Text("\(name) \(next.isToday ? "today" : Cadence.dayText(next.date))")
+                        .type(.mono(16)).padding(.top, 20)
+                    PlanLines(lines: plan.orderedWorkouts.first { $0.name == name }?.orderedItems.map(PlanLine.init(item:)) ?? [])
+                        .padding(.top, 20)
+                } else {
+                    Text(name).type(.mono(16)).padding(.top, 20)
+                    Text("The plan starts once the first workout is completed.")
+                        .font(Theme.rounded(12)).tracking(0.24)
+                        .frame(maxWidth: 200, alignment: .leading)
+                        .padding(.top, 8)
+                }
+            }
+        }
+    }
+
+    /// "Wednesday 23 Oct".
+    static func dayTitle(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = .werks
+        formatter.dateFormat = "EEEE d MMM"
+        return formatter.string(from: date)
+    }
+
+    private func label(_ day: PlanDay, started: Bool) -> String {
+        let date = day.date.formatted(.dateTime.weekday(.wide).locale(.werks))
+        switch day.state {
+        case .done: return "\(date), trained"
+        case .planned where started: return "\(date), \(day.workout ?? "workout") planned"
+        default: return date
+        }
+    }
+}
+
+/// One exercise line in a workout list: group dot 16 pt in, name and "4 x 8" in Rounded 12.
+struct PlanLine: Identifiable {
+    let id = UUID()
+    let group: String?
+    let title: String
+    let detail: String
+
+    init(item: PlanItem) {
+        group = item.exercise?.category?.name
+        title = item.title
+        detail = "\(item.sets) x \(item.repsText)"
+    }
+
+    /// A logged exercise: working sets x the reps done most often.
+    init(group logged: ExerciseGroup) {
+        group = logged.exercise.category?.name
+        title = logged.title
+        let sets = logged.sets.filter { $0.isDone && !$0.isWarmup }
+        let counts = Dictionary(grouping: sets.map(\.reps), by: { $0 }).mapValues(\.count)
+        let reps = counts.max { $0.value == $1.value ? $0.key < $1.key : $0.value < $1.value }?.key ?? 0
+        detail = "\(sets.count) x \(reps)"
+    }
+}
+
+struct PlanLines: View {
+    let lines: [PlanLine]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(lines) { line in
+                HStack(spacing: 0) {
+                    GroupDot(group: line.group)
+                    Text(line.title).type(.rounded(12)).lineLimit(1).padding(.leading, 8)
+                    Spacer(minLength: 8)
+                    Text(line.detail).type(.rounded(12))
+                }
+                .frame(height: 12)
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 16)
+    }
+}
+
+/// Mono size for a name in the 361 pt title line: 32, smaller for long names (down to 18).
+func titleSize(_ name: String) -> CGFloat {
+    max(18, min(32, (361 / (CGFloat(max(name.count, 1)) * 0.62)).rounded(.down)))
+}
+
+/// Background fade over the last 66 pt of a list, so rows slide "under" the bottom pills.
+struct BottomFade: View {
+    var body: some View {
+        LinearGradient(stops: [.init(color: Theme.background.opacity(0), location: 0),
+                               .init(color: Theme.background, location: 0.85)],
+                       startPoint: .top, endPoint: .bottom)
+            .frame(height: 66)
+            .allowsHitTesting(false)
+    }
+}
+
+/// Label (Rounded 12) with its value 19 pt below.
+struct PlanField<Content: View>: View {
+    let label: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 19) {
+            Text(label).type(.rounded(12))
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Cadence in Mono 16; a tap opens the choices.
+struct CadenceMenu: View {
+    @Binding var raw: String
+
+    var body: some View {
+        Menu {
+            Picker("Cadence", selection: $raw) {
+                ForEach(Cadence.allCases) { Text($0.label).tag($0.rawValue) }
+            }
+        } label: {
+            Text((Cadence(rawValue: raw) ?? .everyOtherDay).label).type(.mono(16))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// "+ Add workout" / "+ Add exercise": 16 pt plus, Rounded 12, 8 pt apart.
+struct AddRow: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                IconView(.plus, size: 16)
+                Text(title).type(.rounded(12))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Split preview
+
+/// A pre-made split or one of "My splits" before it is used (sketch "01 Plan - Split preview"):
+/// the name in Mono 32, cadence, and every workout with its exercises. It works on a draft copy,
+/// so each workout can be opened and changed and workouts added. Untouched: "Use this split".
+/// Changed: "Save" (sage) and "Save and use", both asking for a name first; the named copy goes
+/// under "My splits" on the Plan page. Nothing logged yet: maxes first.
+struct SplitPreviewView: View {
+    enum Source {
+        case template(SplitTemplate)
+        case saved(Plan)
+    }
+
+    let source: Source
+
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.showScreen) private var showScreen
+    @Query(filter: #Predicate<Plan> { $0.isCurrent }) private var current: [Plan]
+    @State private var draft: Plan?
+    @State private var original = ""
+    @State private var confirmReplace = false
+    @State private var confirmRemove = false
+    @State private var showWizard = false
+    @State private var added: PlanWorkout?
+    /// Set while the name card is up: true when the split is used after saving.
+    @State private var naming: Bool?
+
+    private var saved: Plan? {
+        if case .saved(let plan) = source { return plan }
+        return nil
+    }
+
+    private var edited: Bool { draft.map { $0.signature != original } ?? false }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+            ScrollView {
+                if let draft { content(draft) }
+            }
+            .overlay(alignment: .bottom) { BottomFade() }
+
+            if edited {
+                Button("Save") { ask(thenUse: false) }
+                    .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
+                Button("Save and use") { ask(thenUse: true) }
+                    .buttonStyle(PillButtonStyle())
+                    .padding(.top, 8)
+                    .padding(.bottom, Theme.bottomInset)
+            } else {
+                Button("Use this split") { tryUse() }
+                    .buttonStyle(PillButtonStyle())
+                    .padding(.bottom, Theme.bottomInset)
+            }
+        }
+        .padding(.horizontal, Theme.margin)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .ignoresSafeArea(edges: .bottom)
+        .toolbar(.hidden, for: .navigationBar)
+        .onAppear(perform: makeDraft)
+        .navigationDestination(item: $added) { PlanWorkoutView(workout: $0, isNew: true) }
+        .overlay {
+            if let thenUse = naming {
+                NotesCard(title: "Name your split", placeholder: "Name",
+                          text: saved?.name ?? "My \(draft?.name ?? "split")",
+                          action: "Save", singleLine: true) { name in
+                    save(as: name)
+                    if thenUse { tryUse() }
+                } onClosed: { naming = nil }
+            }
+        }
+        .overlay {
+            if confirmReplace, let plan = current.first {
+                ConfirmCard(title: "Replace current plan",
+                            message: "\(plan.name) stops being your plan. \(draft?.name ?? "This split") starts today with \(draft?.orderedWorkouts.first?.name ?? "its first workout"). Logged workouts stay.",
+                            action: "Replace and start") {
+                    confirmReplace = false
+                    use()
+                } onCancel: { confirmReplace = false }
+            }
+            if confirmRemove, let saved {
+                ConfirmCard(title: "Remove from my splits",
+                            message: "\(saved.name) is removed. Your current plan and logged workouts stay.",
+                            action: "Remove") {
+                    confirmRemove = false
+                    context.delete(saved)
+                    try? context.save()
+                    dismiss()
+                } onCancel: { confirmRemove = false }
+            }
+        }
+        .fullScreenCover(isPresented: $showWizard) {
+            StartingWeightsView { done in
+                showWizard = false
+                if done { make() }
+            }
+        }
+    }
+
+    /// Name Mono 32 24 pt under the line; "Cadence" 30 pt below it; "Workouts" 29 pt below that;
+    /// workouts 32 pt apart; "Add workout" 32 pt under the last.
+    private func content(_ draft: Plan) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(draft.name).type(.mono(titleSize(draft.name)))
+                .frame(height: 32, alignment: .leading)
+                .padding(.top, 24)
+            PlanField(label: "Cadence") {
+                CadenceMenu(raw: Bindable(draft).cadenceRaw)
+            }
+            .padding(.top, 30)
+            PlanField(label: "Workouts") {
+                VStack(alignment: .leading, spacing: 32) {
+                    ForEach(draft.orderedWorkouts) { workout in
+                        NavigationLink {
+                            PlanWorkoutView(workout: workout)
+                        } label: {
+                            workoutBlock(workout)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    AddRow(title: "Add workout") { addWorkout(to: draft) }
+                }
+            }
+            .padding(.top, 29)
+            if saved != nil {
+                Button { confirmRemove = true } label: {
+                    Text("Remove from my splits").type(.mono(16))
+                        .foregroundStyle(Theme.accent)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 44)
+            }
+        }
+        .padding(.bottom, 40)
+    }
+
+    /// Workout name (Mono 16) with an arrow, its exercises 16 pt below.
+    private func workoutBlock(_ workout: PlanWorkout) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 0) {
+                Text(workout.name).type(.mono(16))
+                Spacer(minLength: 8)
+                IconView(.arrowRight, size: 24)
+            }
+            .frame(height: 16)
+            PlanLines(lines: workout.orderedItems.map(PlanLine.init(item:)))
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func addWorkout(to plan: Plan) {
+        let workout = PlanWorkout(name: "", order: (plan.workouts.map(\.order).max() ?? -1) + 1)
+        context.insert(workout)
+        workout.plan = plan
+        try? context.save()
+        added = workout
+    }
+
+    private func makeDraft() {
+        guard draft == nil else { return }
+        let made: Plan
+        switch source {
+        case .template(let template): made = Plan.make(from: template, in: context, current: false)
+        case .saved(let plan): made = plan.duplicate(in: context)
+        }
+        try? context.save()
+        draft = made
+        original = made.signature
+    }
+
+    private func ask(thenUse: Bool) {
+        withAnimation(CardMotion.open) { naming = thenUse }
+    }
+
+    /// Stores the draft under "My splits" (replacing the split it was opened from) and keeps
+    /// editing a fresh draft of it.
+    private func save(as name: String) {
+        guard let draft else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let keep = draft.duplicate(in: context, name: trimmed.isEmpty ? "My \(draft.split)" : trimmed,
+                                   isSaved: true)
+        if let saved { context.delete(saved) }
+        draft.name = keep.name
+        try? context.save()
+        original = draft.signature
+    }
+
+    private func tryUse() {
+        if !current.isEmpty { confirmReplace = true } else { use() }
+    }
+
+    private func use() {
+        if StartingWeights.needsWizard(in: context) { showWizard = true } else { make() }
+    }
+
+    /// The split becomes the plan and starts right away: back to the Plan page's root and
+    /// over to the Workout page, where its first workout is Today.
+    private func make() {
+        guard let draft else { return }
+        draft.makeCurrent(in: context)
+        self.draft = nil
+        dismiss()
+        showScreen(.today)
+    }
+}
+
+// MARK: - Setup wizard
+
+/// Asked once when a split is chosen and nothing is logged yet: best single lifts for bench,
+/// squat and deadlift (sketch "03 Plan - Your maxes"): label in Rounded 12, the weight in Mono 32
+/// with − and + at the right, rows 96 pt apart, a note under them. At the bottom "Skip" (sage)
+/// and "Use these weights", 8 pt apart.
+struct StartingWeightsView: View {
+    /// true when the plan should be made (weights used or skipped), false when cancelled.
+    var onDone: (Bool) -> Void
+
+    @State private var bench = max(StartingWeights.bench, 60)
+    @State private var squat = max(StartingWeights.squat, 80)
+    @State private var deadlift = max(StartingWeights.deadlift, 100)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScreenHeader(title: "Your maxes") {
+                IconButton(.close, label: "Cancel") { onDone(false) }
+            }
+            VStack(alignment: .leading, spacing: 31) {
+                row("Bench press 1RM", $bench)
+                row("Squat 1RM", $squat)
+                row("Deadlift 1RM", $deadlift)
+            }
+            .padding(.leading, 16)
+            .padding(.top, 23)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Nothing is logged yet, so the plan sets its starting weight from these lifts.")
+                Text("You can change any weights as you start training.")
+            }
+            .font(Theme.rounded(12)).tracking(0.24)
+            .frame(maxWidth: 210, alignment: .leading)
+            .padding(.leading, 16)
+            .padding(.top, 54)
+            Spacer(minLength: 24)
+            Button("Skip") { onDone(true) }
+                .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
+            Button("Use these weights") {
+                StartingWeights.save(bench: bench, squat: squat, deadlift: deadlift)
+                onDone(true)
+            }
+            .buttonStyle(PillButtonStyle())
+            .padding(.top, 8)
+            .padding(.bottom, Theme.bottomInset)
+        }
+        .padding(.horizontal, Theme.margin)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .ignoresSafeArea(edges: .bottom)
+    }
+
+    /// Label (Rounded 12), the weight in Mono 32 21 pt below, − and + at the right.
+    private func row(_ label: String, _ value: Binding<Double>) -> some View {
+        VStack(alignment: .leading, spacing: 21) {
+            Text(label).type(.rounded(12))
+            HStack(spacing: 0) {
+                Text(value.wrappedValue.formatted(.number.locale(.werks).precision(.fractionLength(1))) + "kg")
+                    .type(.mono(32))
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: value.wrappedValue)
+                Spacer(minLength: 8)
+                IconButton(.minus, size: 32, label: "Less") { value.wrappedValue = max(0, value.wrappedValue - 2.5) }
+                IconButton(.plus, size: 32, label: "More") { value.wrappedValue += 2.5 }
+                    .padding(.leading, 48)
+            }
+            .frame(height: 32)
+        }
+    }
+}
+
+// MARK: - Current plan (sketch "11 Plan - Plan edit")
+
+/// The plan in use: its name in Mono 32 (tap to rename), cadence, and the workouts as compact
+/// rows 44 pt apart (name, "Next" in Accent, the workout's group dots, arrow). Long press a row to
+/// lift it: drag up or down to change the rotation, or onto the trash pill that replaces
+/// "Stop using this plan" at the bottom to delete it. Swiping a row left deletes too. Either way
+/// a sage "Undo" pill stands in for "Stop using this plan" for 4 s.
+struct PlanEditView: View {
+    @Bindable var plan: Plan
+
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmStop = false
+    @State private var opened: PlanWorkout?
+    @State private var dragging: PersistentIdentifier?
+    @State private var dragOffset: CGFloat = 0
+    @State private var dragPoint: CGPoint = .zero
+    @State private var trashFrame: CGRect = .zero
+    /// The lifted pill sits centred under the finger; its width.
+    private let grabOffset: CGFloat = 0
+    @State private var liftedWidth: CGFloat = 381
+    /// Deleted by a drop on the trash; removed for good when the Undo pill goes.
+    @State private var removed: PlanWorkout?
+    @State private var undoTask: Task<Void, Never>?
+    @State private var swiped: PersistentIdentifier?
+    @FocusState private var renaming: Bool
+
+    private let pitch: CGFloat = 44
+    private let space = "planEdit"
+
+    /// More than one workout: the last one can't be deleted (no dead end).
+    private var canDelete: Bool { plan.workouts.count - (removed == nil ? 0 : 1) > 1 }
+    /// The lifted row reaches the trash: it turns solid.
+    private var overTrash: Bool { dragging != nil && canDelete && dragPoint.y - grabOffset + 22 > trashFrame.minY - 8 }
+    /// The finger is on the trash: the row folds into a plate.
+    private var onTrash: Bool { overTrash && trashFrame.contains(dragPoint) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    TextField("Name", text: $plan.name)
+                        .font(Theme.mono(titleSize(plan.name)))
+                        .frame(height: 32)
+                        .focused($renaming)
+                        .submitLabel(.done)
+                        .autocorrectionDisabled()
+                        .padding(.top, 24)
+                    Group {
+                        PlanField(label: "Cadence") { CadenceMenu(raw: $plan.cadenceRaw) }
+                            .padding(.top, 30)
+                        PlanField(label: "Workouts") { workoutList }
+                            .padding(.top, 29)
+                    }
+                    .opacity(renaming ? 0.3 : 1)
+                }
+                .padding(.bottom, 60)
+            }
+            .scrollDisabled(dragging != nil)
+            .overlay(alignment: .bottom) { BottomFade() }
+            bottomPill
+                .padding(.bottom, Theme.bottomInset)
+        }
+        .padding(.horizontal, Theme.margin)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .ignoresSafeArea(edges: .bottom)
+        .coordinateSpace(name: space)
+        .overlay(alignment: .topLeading) {
+            // The lifted row floats above the list and the pills (sketch "11 Plan - Plan edit"):
+            // a pill under the finger; on the trash it folds into a 44 pt plate.
+            if let id = dragging, let workout = plan.workouts.first(where: { $0.persistentModelID == id }) {
+                // One shape that springs from the row's pill into the plate and back.
+                ZStack {
+                    Capsule().fill(Theme.background).cardOutline(cornerRadius: 22)
+                    row(workout)
+                        .padding(.horizontal, 10)
+                        .frame(width: liftedWidth)
+                        .opacity(onTrash ? 0 : 1)
+                }
+                .frame(width: onTrash ? 44 : liftedWidth, height: 44)
+                .clipShape(Capsule())
+                .shadow(color: .black.opacity(0.16), radius: 16, y: 10)
+                .position(x: onTrash ? dragPoint.x : liftedWidth / 2 + Theme.margin - 10,
+                          y: dragPoint.y - grabOffset)
+                .animation(.spring(response: 0.32, dampingFraction: 0.68), value: onTrash)
+                .allowsHitTesting(false)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { liftedWidth = $0 - 2 * Theme.margin + 20 }
+        .animation(CardMotion.open, value: overTrash)
+        .animation(CardMotion.open, value: onTrash)
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(item: $opened) { PlanWorkoutView(workout: $0, isNew: true) }
+        .sensoryFeedback(.impact, trigger: dragging) { _, new in new != nil }
+        .sensoryFeedback(.impact(weight: .heavy), trigger: overTrash) { _, new in new }
+        .onDisappear {
+            finishRemoval()
+            if plan.name.trimmingCharacters(in: .whitespaces).isEmpty { plan.name = plan.split }
+            try? context.save()
+        }
+        .overlay {
+            if confirmStop {
+                ConfirmCard(title: "Stop using this plan",
+                            message: "\(plan.name) is kept under My splits. The Workout page goes back to a free workout. Logged workouts stay.",
+                            action: "Stop using") {
+                    confirmStop = false
+                    plan.isCurrent = false
+                    plan.isSaved = true
+                    try? context.save()
+                    dismiss()
+                } onCancel: { confirmStop = false }
+            }
+        }
+    }
+
+    // MARK: Bottom pill
+
+    /// "Stop using this plan" (Accent); while a row is lifted, a trash pill (Accent at 35 %,
+    /// full when the row is over it); after a drop, "Undo" (sage) for 4 s.
+    @ViewBuilder
+    private var bottomPill: some View {
+        if dragging != nil && canDelete {
+            IconView(.delete, size: 40)
+                .foregroundStyle(Theme.background)
+                .frame(maxWidth: .infinity, minHeight: 80, maxHeight: 80)
+                .background(Theme.accent.opacity(overTrash ? 1 : 0.35), in: Capsule())
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { trashFrame = $0 }
+                .transition(.opacity)
+        } else if let removed {
+            Button("Undo") { undo(removed) }
+                .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
+                .transition(.opacity)
+        } else {
+            Button("Stop using this plan") { confirmStop = true }
+                .buttonStyle(PillButtonStyle(background: Theme.accent, foreground: Theme.background))
+                .transition(.opacity)
+        }
+    }
+
+    // MARK: Workouts
+
+    private var workoutList: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let list = plan.orderedWorkouts.filter { $0.persistentModelID != removed?.persistentModelID }
+            ForEach(Array(list.enumerated()), id: \.element.persistentModelID) { index, workout in
+                let lifted = dragging == workout.persistentModelID
+                Button { opened = workout } label: { row(workout) }
+                    .buttonStyle(.plain)
+                    .swipeToDelete(id: workout.persistentModelID, open: $swiped, enabled: canDelete) { remove(workout) }
+                    .opacity(lifted ? 0 : 1)
+                    .offset(y: offset(index: index, lifted: lifted, list: list))
+                    .simultaneousGesture(lift(workout, index: index, count: list.count))
+            }
+            AddRow(title: "Add workout", action: addWorkout)
+                .padding(.top, 22)
+        }
+    }
+
+    /// Name, "Next" in Accent 16 pt after it, the groups' dots (4 pt apart) 16 pt before the arrow.
+    private func row(_ workout: PlanWorkout) -> some View {
+        HStack(spacing: 0) {
+            Text(workout.name).type(.mono(16))
+            if workout.persistentModelID == plan.next?.persistentModelID {
+                Text("Next").type(.mono(16))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.leading, 16)
+            }
+            Spacer(minLength: 8)
+            HStack(spacing: 4) {
+                ForEach(groups(of: workout), id: \.self) { GroupDot(group: $0) }
+            }
+            .padding(.trailing, 16)
+            IconView(.arrowRight, size: 24)
+        }
+        .frame(height: pitch)
+        .contentShape(Rectangle())
+    }
+
+    private func groups(of workout: PlanWorkout) -> [String] {
+        var names: [String] = []
+        for item in workout.orderedItems {
+            if let name = item.exercise?.category?.name, !names.contains(name) { names.append(name) }
+        }
+        return Array(names.prefix(3))
+    }
+
+    private func target(from: Int, count: Int) -> Int {
+        min(max(from + Int((dragOffset / pitch).rounded()), 0), count - 1)
+    }
+
+    private func offset(index: Int, lifted: Bool, list: [PlanWorkout]) -> CGFloat {
+        if lifted { return dragOffset }
+        guard let dragging, !overTrash,
+              let from = list.firstIndex(where: { $0.persistentModelID == dragging }) else { return 0 }
+        let to = target(from: from, count: list.count)
+        if from < to, index > from, index <= to { return -pitch }
+        if from > to, index >= to, index < from { return pitch }
+        return 0
+    }
+
+    private func lift(_ workout: PlanWorkout, index: Int, count: Int) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.45)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(space)))
+            .onChanged { value in
+                guard case .second(true, let drag) = value else { return }
+                if dragging == nil {
+                    renaming = false
+                    swiped = nil
+                    finishRemoval()
+                    withAnimation(CardMotion.open) { dragging = workout.persistentModelID }
+                }
+                if let drag {
+                    dragOffset = drag.translation.height
+                    dragPoint = drag.location
+                }
+            }
+            .onEnded { _ in
+                guard dragging == workout.persistentModelID else { return }
+                if overTrash {
+                    remove(workout)
+                } else {
+                    move(from: index, to: target(from: index, count: count))
+                }
+            }
+    }
+
+    private func move(from: Int, to: Int) {
+        let nextID = plan.next?.persistentModelID
+        withAnimation(CardMotion.open) {
+            var list = plan.orderedWorkouts
+            let moved = list.remove(at: from)
+            list.insert(moved, at: to)
+            for (order, entry) in list.enumerated() { entry.order = order }
+            if let i = list.firstIndex(where: { $0.persistentModelID == nextID }) { plan.nextIndex = i }
+            dragging = nil
+            dragOffset = 0
+        }
+        try? context.save()
+    }
+
+    /// Hides the workout and shows Undo; it is deleted when Undo goes (4 s, or another lift).
+    private func remove(_ workout: PlanWorkout) {
+        withAnimation(CardMotion.open) {
+            removed = workout
+            dragging = nil
+            dragOffset = 0
+        }
+        undoTask?.cancel()
+        undoTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            withAnimation(CardMotion.open) { finishRemoval() }
+        }
+    }
+
+    private func undo(_ workout: PlanWorkout) {
+        undoTask?.cancel()
+        withAnimation(CardMotion.open) { removed = nil }
+    }
+
+    private func finishRemoval() {
+        guard let workout = removed else { return }
+        undoTask?.cancel()
+        let nextID = plan.next?.persistentModelID
+        removed = nil
+        context.delete(workout)
+        let list = plan.orderedWorkouts.filter { $0.persistentModelID != workout.persistentModelID }
+        for (order, entry) in list.enumerated() { entry.order = order }
+        plan.nextIndex = list.firstIndex { $0.persistentModelID == nextID } ?? 0
+        try? context.save()
+    }
+
+    private func addWorkout() {
+        let workout = PlanWorkout(name: "", order: (plan.workouts.map(\.order).max() ?? -1) + 1)
+        context.insert(workout)
+        workout.plan = plan
+        try? context.save()
+        opened = workout
+    }
+}
+
+// MARK: - Plan workout (sketches "02/03 Plan - Workout edit")
+
+/// One workout of a plan: its name in Mono 32 (tap to rename; the rest dims while typing), then
+/// "Exercises": rows 32 pt apart (dot, name in capitals, "4 X 10"). Tap a row to open it: the
+/// trash replaces "4 X 10" and Sets, Reps and "up to" steppers (32 pt, values Mono 32) open below,
+/// with the progression rule under them. "+ Add exercise" at the end. A new workout starts with
+/// its name being typed. Long press and drag a row to reorder.
+struct PlanWorkoutView: View {
+    @Bindable var workout: PlanWorkout
+    var isNew = false
+
+    @Environment(\.modelContext) private var context
+    @State private var expanded: PersistentIdentifier?
+    @State private var swiped: PersistentIdentifier?
+    @State private var showPicker = false
+    @State private var dragging: PersistentIdentifier?
+    @State private var dragOffset: CGFloat = 0
+    @State private var dragPoint: CGPoint = .zero
+    @State private var trashFrame: CGRect = .zero
+    @State private var liftedWidth: CGFloat = 381
+    @FocusState private var renaming: Bool
+
+    private let rowHeight: CGFloat = 32
+    private let space = "planWorkout"
+
+    /// The last exercise stays (no empty workout).
+    private var canDelete: Bool { workout.items.count > 1 }
+    /// The lifted row reaches the trash pill at the bottom: it turns solid.
+    private var overTrash: Bool { dragging != nil && canDelete && dragPoint.y + 22 > trashFrame.minY - 8 }
+    /// The finger is on the trash: the row folds into a plate.
+    private var onTrash: Bool { overTrash && trashFrame.contains(dragPoint) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    TextField("Name", text: $workout.name)
+                        .font(Theme.mono(titleSize(workout.name)))
+                        .frame(height: 32)
+                        .focused($renaming)
+                        .submitLabel(.done)
+                        .autocorrectionDisabled()
+                        .onSubmit {
+                            // An empty workout goes straight on to Add exercise (Gorm, 21 Dec).
+                            guard workout.items.isEmpty else { return }
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(250))
+                                showPicker = true
+                            }
+                        }
+                        .padding(.top, 24)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Exercises").type(.rounded(12))
+                        VStack(alignment: .leading, spacing: 0) {
+                            let items = workout.orderedItems
+                            ForEach(Array(items.enumerated()), id: \.element.persistentModelID) { index, item in
+                                let lifted = dragging == item.persistentModelID
+                                itemRow(item)
+                                    .swipeToDelete(id: item.persistentModelID, open: $swiped,
+                                                   enabled: items.count > 1 && expanded != item.persistentModelID) {
+                                        withAnimation(CardMotion.open) {
+                                            context.delete(item)
+                                            try? context.save()
+                                        }
+                                    }
+                                    // Lifted: the row floats above everything as a pill (overlay below).
+                                    .opacity(lifted ? 0 : 1)
+                                    .offset(y: rowOffset(index: index, lifted: lifted, items: items))
+                                    .simultaneousGesture(reorder(item, index: index, count: items.count))
+                            }
+                        }
+                        .padding(.top, 10)
+                        AddRow(title: "Add exercise") { showPicker = true }
+                            .padding(.top, 26)
+                    }
+                    .padding(.top, 30)
+                    .opacity(renaming ? 0.3 : 1)
+                    .disabled(renaming)
+                }
+                .padding(.bottom, 60)
+            }
+            .scrollDisabled(dragging != nil)
+        }
+        .padding(.horizontal, Theme.margin)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .overlay(alignment: .bottom) {
+            // While a row is lifted: the list fades out above a trash pill (Accent at 35 %,
+            // full when the row is over it), as on the plan page.
+            if dragging != nil && canDelete {
+                VStack(spacing: 0) {
+                    BottomFade()
+                    IconView(.delete, size: 40)
+                        .foregroundStyle(Theme.background)
+                        .frame(maxWidth: .infinity, minHeight: 80, maxHeight: 80)
+                        .background(Theme.accent.opacity(overTrash ? 1 : 0.35), in: Capsule())
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { trashFrame = $0 }
+                        .background(Theme.background)
+                }
+                .padding(.horizontal, Theme.margin)
+                .padding(.bottom, Theme.bottomInset)
+                .ignoresSafeArea(edges: .bottom)
+                .transition(.opacity)
+                .allowsHitTesting(false)
+            }
+        }
+        .coordinateSpace(name: space)
+        .overlay(alignment: .topLeading) {
+            // The lifted row: a pill under the finger; on the trash it folds into a 44 pt plate.
+            if let id = dragging, let item = workout.items.first(where: { $0.persistentModelID == id }) {
+                ZStack {
+                    Capsule().fill(Theme.background).cardOutline(cornerRadius: 22)
+                    itemLabel(item, counts: true)
+                        .padding(.horizontal, 10)
+                        .frame(width: liftedWidth)
+                        .opacity(onTrash ? 0 : 1)
+                }
+                .frame(width: onTrash ? 44 : liftedWidth, height: 44)
+                .clipShape(Capsule())
+                .shadow(color: .black.opacity(0.16), radius: 16, y: 10)
+                .position(x: onTrash ? dragPoint.x : liftedWidth / 2 + Theme.margin - 10, y: dragPoint.y)
+                .animation(.spring(response: 0.32, dampingFraction: 0.68), value: onTrash)
+                .allowsHitTesting(false)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { liftedWidth = $0 - 2 * Theme.margin + 20 }
+        .animation(CardMotion.open, value: overTrash)
+        .animation(CardMotion.open, value: onTrash)
+        .animation(CardMotion.open, value: dragging)
+        .sensoryFeedback(.impact(weight: .heavy), trigger: overTrash) { _, new in new }
+        .toolbar(.hidden, for: .navigationBar)
+        .animation(CardMotion.open, value: renaming)
+        .sensoryFeedback(.impact, trigger: dragging) { _, new in new != nil }
+        .task {
+            // A new workout opens with its name being typed (after the push settles).
+            guard isNew && workout.name.isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            renaming = true
+        }
+        .onDisappear {
+            if workout.name.trimmingCharacters(in: .whitespaces).isEmpty {
+                workout.name = "Workout \((workout.plan?.workouts.count ?? 1))"
+            }
+            try? context.save()
+        }
+        .overlay {
+            if showPicker {
+                AddExerciseSheet(isPresented: $showPicker) { exercise, variant in
+                    let item = PlanItem(exercise: exercise, variant: variant,
+                                        order: (workout.items.map(\.order).max() ?? -1) + 1,
+                                        sets: 3, reps: 10)
+                    context.insert(item)
+                    item.workout = workout
+                    try? context.save()
+                } onClosed: {}
+            }
+        }
+    }
+
+    private func rowOffset(index: Int, lifted: Bool, items: [PlanItem]) -> CGFloat {
+        if lifted { return dragOffset }
+        guard let dragging, !overTrash, let from = items.firstIndex(where: { $0.persistentModelID == dragging }) else { return 0 }
+        let to = target(from: from, count: items.count)
+        if from < to, index > from, index <= to { return -rowHeight }
+        if from > to, index >= to, index < from { return rowHeight }
+        return 0
+    }
+
+    private func target(from: Int, count: Int) -> Int {
+        min(max(from + Int((dragOffset / rowHeight).rounded()), 0), count - 1)
+    }
+
+    private func reorder(_ item: PlanItem, index: Int, count: Int) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.45)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(space)))
+            .onChanged { value in
+                guard case .second(true, let drag) = value else { return }
+                if dragging == nil {
+                    renaming = false
+                    withAnimation(CardMotion.open) {
+                        expanded = nil
+                        swiped = nil
+                        dragging = item.persistentModelID
+                    }
+                }
+                if let drag {
+                    dragOffset = drag.translation.height
+                    dragPoint = drag.location
+                }
+            }
+            .onEnded { _ in
+                guard dragging == item.persistentModelID else { return }
+                if overTrash {
+                    // Dropped on the trash: gone (the plate shrinks away with the pill).
+                    withAnimation(CardMotion.open) {
+                        dragging = nil
+                        dragOffset = 0
+                        context.delete(item)
+                        try? context.save()
+                    }
+                    return
+                }
+                let to = target(from: index, count: count)
+                withAnimation(CardMotion.open) {
+                    var list = workout.orderedItems
+                    let moved = list.remove(at: index)
+                    list.insert(moved, at: to)
+                    for (order, entry) in list.enumerated() { entry.order = order }
+                    dragging = nil
+                    dragOffset = 0
+                }
+                try? context.save()
+            }
+    }
+
+    /// Closed: dot, name in capitals, "4 X 10" (Mono 16), 32 pt row. Open: the trash instead of
+    /// the numbers, then Sets, Reps and "up to" with − value + (32 pt icons, Mono 32 values).
+    private func itemRow(_ item: PlanItem) -> some View {
+        let id = item.persistentModelID
+        let isOpen = expanded == id
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Button {
+                    withAnimation(CardMotion.open) { expanded = isOpen ? nil : id }
+                } label: {
+                    itemLabel(item, counts: !isOpen)
+                }
+                .buttonStyle(.plain)
+                // The last exercise stays (Gorm, 20 Dec: no empty workout).
+                if isOpen && workout.items.count > 1 {
+                    IconButton(.delete, size: 24, label: "Remove \(item.title)") {
+                        withAnimation(CardMotion.open) {
+                            expanded = nil
+                            context.delete(item)
+                            try? context.save()
+                        }
+                    }
+                }
+            }
+            if isOpen {
+                VStack(alignment: .leading, spacing: 0) {
+                    stepper("Sets", value: "\(item.sets)") { item.sets = max(1, item.sets + $0) }
+                        .padding(.top, 10)
+                    HStack(alignment: .top, spacing: 0) {
+                        stepper("Reps", value: "\(item.reps)") { change in
+                            item.reps = max(1, item.reps + change)
+                            if item.repsMax > 0 && item.repsMax <= item.reps { item.repsMax = 0 }
+                        }
+                        stepper("up to", value: "\(item.hasRange ? item.repsMax : item.reps)", dim: !item.hasRange) { change in
+                            if change > 0 {
+                                item.repsMax = max(item.repsMax, item.reps) + 1
+                            } else {
+                                item.repsMax = item.repsMax - 1 <= item.reps ? 0 : item.repsMax - 1
+                            }
+                        }
+                        .padding(.leading, 53)
+                    }
+                    .padding(.top, 24)
+                    Text("Weight increases once every set reaches \(item.hasRange ? item.repsMax : item.reps) reps.")
+                        .font(Theme.rounded(12)).tracking(0.24)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: 170, alignment: .leading)
+                        .padding(.top, 23)
+                        .padding(.bottom, 20)
+                }
+                .padding(.leading, 14)
+                .transition(.opacity.combined(with: .offset(y: -8)))
+            }
+        }
+        .background(Theme.background)
+    }
+
+    /// Dot, name in capitals and (closed) "4 X 10", Mono 16, 32 pt high.
+    private func itemLabel(_ item: PlanItem, counts: Bool) -> some View {
+        HStack(spacing: 0) {
+            GroupDot(group: item.exercise?.category?.name)
+            Text(item.title.uppercased()).type(.mono(16))
+                .lineLimit(1)
+                .padding(.leading, 12)
+            Spacer(minLength: 8)
+            if counts {
+                Text("\(item.sets) X \(item.repsText)").type(.mono(16))
+            }
+        }
+        .frame(height: rowHeight)
+        .contentShape(Rectangle())
+    }
+
+    /// Label (Rounded 16) 11 pt over −, the value (Mono 32, right-aligned in 70 pt) and +.
+    private func stepper(_ label: String, value: String, dim: Bool = false,
+                         change: @escaping (Int) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 11) {
+            Text(label).type(.rounded(16)).padding(.leading, 2)
+            HStack(spacing: 0) {
+                IconButton(.minus, size: 32, label: "Fewer \(label)") { change(-1) }
+                Text(value).type(.mono(32))
+                    .opacity(dim ? 0.4 : 1)
+                    .contentTransition(.numericText())
+                    .frame(width: 70, alignment: .trailing)
+                IconButton(.plus, size: 32, label: "More \(label)") { change(1) }
+                    .padding(.leading, 4)
+            }
+        }
+    }
+}
+
+/// One day on the week strip and the History calendar (Gorm's "Date Marks" component, 21 Dec).
+/// Dots fill their width (7 in a row with 8 pt gutters). The fill is the status: logged = ink,
+/// planned = sage, none = a 1 pt sage outline. Today = the left half Accent (all Accent on an
+/// empty day). Selected = a 1 pt ink ring on the outer edge, the dot shrunk inside it with a 2 pt
+/// gap. Nothing dims.
+struct DateMark: View {
+    enum Status { case logged, planned, none }
+    static let gutter: CGFloat = 8
+
+    let status: Status
+    let isToday: Bool
+    let isSelected: Bool
+
+    private var colour: Color? {
+        switch status {
+        case .logged: Theme.ink
+        case .planned: Theme.sage
+        case .none: nil
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            if isSelected {
+                Circle()
+                    .strokeBorder(Theme.ink, lineWidth: 1)
+                    .transition(.scale(scale: 0.86).combined(with: .opacity))
+            }
+            fill.padding(isSelected ? 3 : 0)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isSelected)
+    }
+
+    @ViewBuilder
+    private var fill: some View {
+        if isToday {
+            if let colour {
+                HStack(spacing: 0) {
+                    Theme.accent
+                    colour
+                }
+                .clipShape(Circle())
+            } else {
+                Circle().fill(Theme.accent)
+            }
+        } else if let colour {
+            Circle().fill(colour)
+        } else {
+            Circle().strokeBorder(Theme.sage, lineWidth: 1)
+        }
+    }
+}

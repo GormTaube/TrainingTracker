@@ -40,6 +40,24 @@ enum Progression {
                           isIncrease: false)
     }
 
+    /// Planned sets for a plan item (double progression with a rep range):
+    /// - every set at last session's top weight reached the top of the range → add one step,
+    ///   back to the bottom of the range;
+    /// - otherwise → same weight, one rep more than the weakest of those sets (within the range).
+    /// A fixed rep count is a range with the same top and bottom.
+    static func planned(last: [(weightKg: Double, reps: Int)], minReps: Int, maxReps: Int,
+                        step: Double) -> (weightKg: Double, reps: Int, increased: Bool)? {
+        let sets = last.filter { $0.reps > 0 && $0.weightKg > 0 }
+        guard let top = sets.map(\.weightKg).max() else { return nil }
+        let atTop = sets.filter { $0.weightKg == top }
+        let high = max(minReps, maxReps)
+        if atTop.allSatisfy({ $0.reps >= high }) {
+            return (top + step, minReps, true)
+        }
+        let weakest = atTop.map(\.reps).min() ?? minReps
+        return (top, min(high, max(minReps, weakest + 1)), false)
+    }
+
     static func format(_ value: Double) -> String {
         value == value.rounded() ? String(Int(value)) : String(format: "%g", value)
     }

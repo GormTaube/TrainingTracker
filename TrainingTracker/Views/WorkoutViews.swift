@@ -22,56 +22,80 @@ struct ActiveWorkoutView: View {
     @State private var logging: LogTarget?
     @State private var showTimer = false
     @State private var confirmFinish = false
-    @State private var didOpenPicker = false
+    /// Workouts that already opened the add-exercise list on start.
+    @MainActor static var pickerShown: Set<PersistentIdentifier> = []
+    @State private var swipedGroup: ExerciseGroup.Key?
+    /// The exercise being swapped for today, while the add-exercise sheet picks its stand-in.
+    @State private var swapping: ExerciseGroup?
 
     var body: some View {
         let start = workout.startedAt ?? workout.date
+        // Figma "02 Today - Workout 3": the menu stays in the header during a workout; the timer
+        // pill sits under it (x 201, y 132), next to Started (y 136) and the elapsed time (y 156).
+        ZStack {
         ZStack(alignment: .bottomTrailing) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ScreenHeader(title: "Today") {
-                        TimerPill { showTimer = true }
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(title: "Workout")
 
-                    HStack {
+                HStack(alignment: .top, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text("Started \(start.formatted(date: .omitted, time: .shortened))")
-                            .font(Theme.label)
-                        Spacer()
+                            .type(.rounded(16))
                         Text(start, style: .timer)
-                            .font(Theme.mono(16))
+                            .type(.mono(16))
                             .monospacedDigit()
                     }
-                    .padding(.top, 14)
-                    .padding(.bottom, 28)
-                    Hairline()
-
-                    let groups = workout.groups
-                    if groups.isEmpty {
-                        Text("Tap + to add an exercise.")
-                            .font(Theme.label)
-                            .foregroundStyle(Theme.secondaryInk)
-                            .padding(.vertical, 24)
-                    }
-                    ForEach(groups) { group in
-                        Button {
-                            logging = LogTarget(exercise: group.exercise, variant: group.variant)
-                        } label: {
-                            WorkoutGroupBlock(group: group, workout: workout)
-                        }
-                        .buttonStyle(.plain)
-                        Hairline()
-                    }
+                    .padding(.top, 4)
+                    Spacer(minLength: 0)
+                    TimerPill { showTimer = true }
+                        .opacity(showTimer ? 0 : 1)
                 }
-                .padding(.horizontal, Theme.margin)
-                .padding(.bottom, 120)
-            }
+                .padding(.top, 12)
+                .padding(.bottom, 12)
+                Hairline()
 
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        let groups = workout.groups
+                        if groups.isEmpty {
+                            Text("Tap + to add an exercise.")
+                                .type(.rounded(16))
+                                .foregroundStyle(Theme.secondaryInk)
+                                .padding(.vertical, 24)
+                        }
+                        ForEach(groups) { group in
+                            Button {
+                                if swipedGroup != nil {
+                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { swipedGroup = nil }
+                                    return
+                                }
+                                withAnimation(CardMotion.push) {
+                                    logging = LogTarget(exercise: group.exercise, variant: group.variant)
+                                }
+                            } label: {
+                                // Swipe the title row left: Swap it for today (the plan stays), or take
+                                // it (and its sets) out of the workout (sketch "14 Workout - Swipe").
+                                WorkoutGroupBlock(group: group, workout: workout,
+                                                  swipe: .init(open: $swipedGroup, onSwap: { swapping = group },
+                                                               onDelete: { withAnimation(.snappy(duration: 0.3)) { remove(group) } }))
+                            }
+                            .buttonStyle(.plain)
+                            Hairline()
+                        }
+                    }
+                    .padding(.bottom, 120)
+                }
+            }
+            .padding(.horizontal, Theme.margin)
+
+            // Figma: 80 pt circle at x 297, y 756 with a 40 pt plus.
             Button { showPicker = true } label: {
-                LineGlyph(kind: .plus, size: 38)
+                IconView(.plus)
                     .foregroundStyle(Theme.paper)
                     .frame(width: 80, height: 80)
                     .background(Theme.charcoal, in: Circle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Add exercise")
             .padding(.trailing, Theme.margin)
             .padding(.bottom, Theme.bottomInset)
@@ -79,35 +103,63 @@ struct ActiveWorkoutView: View {
         .ignoresSafeArea(edges: .bottom)
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
+        .figmaOverlay("workout")
+        // Going "deeper": the logger slides in from the right and pushes the list to the left.
+        .pushedBack(logging != nil)
+
+        if let target = logging {
+            ExerciseLogView(workout: workout, exercise: target.exercise, variant: target.variant,
+                            onEndWorkout: {
+                                logging = nil
+                                confirmFinish = true
+                            },
+                            onBack: { withAnimation(CardMotion.push) { logging = nil } })
+                .edgeSwipeBack { withAnimation(CardMotion.push) { logging = nil } }
+                .pushedIn()
+                .zIndex(1)
+        }
+        }
         .toolbar(.hidden, for: .navigationBar)
-        .navigationDestination(item: $logging) { target in
-            ExerciseLogView(workout: workout, exercise: target.exercise, variant: target.variant) {
-                logging = nil
-                confirmFinish = true
+        .ignoresSafeArea(.keyboard)
+        .overlay {
+            if showPicker {
+                AddExerciseSheet(isPresented: $showPicker) { exercise, variant in
+                    // Stays in the workout even if no set gets logged (left out of the summary).
+                    workout.add(exercise, variant: variant, in: context)
+                    try? context.save()
+                    picked = LogTarget(exercise: exercise, variant: variant)
+                } onClosed: {
+                    // Open the logger once the picker has gone.
+                    if let picked { withAnimation(CardMotion.push) { logging = picked } }
+                    picked = nil
+                }
             }
         }
-        .sheet(isPresented: $showPicker, onDismiss: {
-            // Open the logger once the picker has gone.
-            if let picked { logging = picked }
-            picked = nil
-        }) {
-            ExercisePickerView { exercise, variant in
-                picked = LogTarget(exercise: exercise, variant: variant)
+        .overlay {
+            if let group = swapping {
+                AddExerciseSheet(isPresented: Binding(get: { swapping != nil },
+                                                      set: { if !$0 { swapping = nil } })) { exercise, variant in
+                    withAnimation(.snappy(duration: 0.3)) {
+                        workout.swap(group.exercise, variant: group.variant, to: exercise, variant: variant,
+                                     in: context)
+                    }
+                    try? context.save()
+                } onClosed: {}
+                .swapping(group.exercise)
             }
         }
         .overlay {
             if showTimer {
-                TimerCard(onClose: { showTimer = false },
-                          onEndWorkout: {
-                              showTimer = false
-                              confirmFinish = true
-                          })
+                TimerOverlay(isPresented: $showTimer, pillTop: 132) { confirmFinish = true }
             }
         }
         .onAppear {
             // Right after START, go straight to choosing an exercise.
-            if workout.sets.isEmpty && !didOpenPicker {
-                didOpenPicker = true
+            // Only the first time this workout is shown: coming back from the menu (which builds
+            // the page again) lands on the workout, not on the add-exercise list.
+            let id = workout.persistentModelID
+            if workout.sets.isEmpty && workout.entries.isEmpty && !Self.pickerShown.contains(id) {
+                Self.pickerShown.insert(id)
                 showPicker = true
             }
         }
@@ -124,53 +176,101 @@ struct ActiveWorkoutView: View {
 }
 
 /// One exercise in the workout list: name, trend arrow and its sets.
+/// Figma: name 16 pt under the line, first set 16 pt under the name, sets 56 pt apart,
+/// 16 pt under the last set to the next line.
 struct WorkoutGroupBlock: View {
     let group: ExerciseGroup
     let workout: Workout
+    var depth: Namespace.ID? = nil
+    var isSource = true
+    /// Swap and Delete behind the title row (workout list only).
+    var swipe: GroupSwipe? = nil
+
+    struct GroupSwipe {
+        var open: Binding<ExerciseGroup.ID?>
+        var onSwap: () -> Void
+        var onDelete: () -> Void
+    }
 
     var body: some View {
         let record = group.recordSet(in: workout)
-        // Figma: name 15 pt under the hairline, sets 56 pt apart.
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 15) {
-                GroupDot(group: group.exercise.category?.name)
-                Text(group.title.uppercased())
-                    .font(Theme.mono(16))
-                    .tracking(1)
-                    .lineLimit(1)
-                Spacer()
-                if let trend = group.trend(in: workout) {
-                    TrendArrow(trend: trend)
-                }
-            }
-            .padding(.bottom, 3)
-            VStack(alignment: .leading, spacing: 18) {
-                ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
-                    SetLine(number: index + 1, set: set,
-                            isRecord: set.persistentModelID == record?.persistentModelID)
+        // 24 pt from the title row to the first set (Gorm, 20 Dec: a bit more room under the name).
+        VStack(alignment: .leading, spacing: 24) {
+            // The arrow says the row opens the exercise (Gorm, 20 Dec: no trend arrows).
+            titleRow
+                .matched("title-\(group.title)", in: depth, isSource: isSource)
+            // Planned sets (aim or last time) stay in the logger until they're logged; an exercise
+            // with nothing logged yet shows its title only.
+            let done = group.sets.filter(\.isDone)
+            if !done.isEmpty {
+                VStack(alignment: .leading, spacing: 24) {
+                    ForEach(Array(done.enumerated()), id: \.element.persistentModelID) { index, set in
+                        SetLine(number: workingSetNumber(index, in: done), set: set, columns: .workout,
+                                isRecord: set.persistentModelID == record?.persistentModelID) {
+                            // Sketch "02 Workout 3 - Comment Added": a set with a note shows the comment icon.
+                            if !set.notes.isEmpty {
+                                IconView(.comment, size: 24).accessibilityLabel("Has a note")
+                            }
+                        }
+                    }
                 }
             }
         }
-        .padding(.top, 13)
-        .padding(.bottom, 15)
+        .padding(.top, 15.5)
+        .padding(.bottom, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    private var plainTitleRow: ExerciseTitleRow<IconView> {
+        ExerciseTitleRow(title: group.title, category: group.exercise.category?.name) {
+            IconView(.arrowRight, size: 24)
+        }
+    }
+
+    @ViewBuilder private var titleRow: some View {
+        if let swipe {
+            plainTitleRow.swipeActions(id: group.id, open: swipe.open, onSwap: swipe.onSwap, onDelete: swipe.onDelete)
+        } else {
+            plainTitleRow
+        }
+    }
+}
+
+/// Colour dot at x 18 and the exercise name in Mono 16 capitals at x 42; trailing icon on the right.
+struct ExerciseTitleRow<Trailing: View>: View {
+    let title: String
+    let category: String?
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 0) {
+            GroupDot(group: category)
+                .padding(.leading, 2)
+            Text(title.uppercased())
+                .type(.mono(16))
+                .padding(.leading, 12)
+            Spacer(minLength: 8)
+            trailing
+        }
+        .frame(height: 16)
     }
 }
 
 struct TrendArrow: View {
     let trend: Trend
+    var size: CGFloat = 24
 
     var body: some View {
-        Image(systemName: name)
-            .font(.system(size: 22, weight: .ultraLight))
+        IconView(icon, size: size)
+            .rotationEffect(trend == .down ? .degrees(90) : .zero)
             .accessibilityLabel(label)
     }
 
-    private var name: String {
+    private var icon: AppIcon {
         switch trend {
-        case .up: "arrow.up.right"
-        case .same: "arrow.right"
-        case .down: "arrow.down.right"
+        case .up, .down: .arrowUpRight
+        case .same: .arrowRight
         }
     }
 
@@ -183,71 +283,101 @@ struct TrendArrow: View {
     }
 }
 
-/// One set: number, record star, then the big numbers. Sets not logged yet are faded.
+/// Where each part of a set line sits, in points from the content's left edge (Figma x − 16).
+/// The workout list and the logger differ by a point or two in the Figma file.
+struct SetColumns {
+    /// Right edge of the set number.
+    var numberRight: CGFloat
+    var starX: CGFloat
+    var starTop: CGFloat
+    /// Right edge of the first big number (weight).
+    var firstRight: CGFloat
+    /// Right edge of the second big number (reps).
+    var secondRight: CGFloat
+    /// Gap between a big number and its unit.
+    var unitGap: CGFloat = 4
+
+    /// "02 Today - Workout 2": number ends at x 24, star at (42, +4), weight ends at 187, reps at 260.
+    static let workout = SetColumns(numberRight: 8, starX: 26, starTop: 4, firstRight: 171, secondRight: 244)
+    /// "02 Today - Workout 1 - Exercis": number ends at x 21, star at (42, 0), weight ends at 186, reps at 259.
+    static let logger = SetColumns(numberRight: 5, starX: 26, starTop: 0, firstRight: 170, secondRight: 243)
+}
+
+/// One set, 32 pt high: number, record star, then the big numbers with small units.
+/// Sets not logged yet are faded.
+/// The number of the set at `index` counting working sets only.
+/// (Outside SetLine: a static on the generic type can't infer `Trailing`.)
+func workingSetNumber(_ index: Int, in sets: [SetEntry]) -> Int {
+    sets.prefix(index).filter { !$0.isWarmup }.count + 1
+}
+
 struct SetLine<Trailing: View>: View {
     let number: Int
     let set: SetEntry
+    var columns: SetColumns
     let isRecord: Bool
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        let kind = set.exercise?.kind ?? .weightReps
-        // Figma columns: number at x 16, star at x 45, weight ends at x 187,
-        // reps end at x 259; numbers and units are top-aligned like superscripts.
-        HStack(alignment: .top, spacing: 0) {
-            Text("\(number)")
-                .font(Theme.rounded(11, weight: .light))
-                .padding(.top, 7)
-                .frame(width: 29, alignment: .leading)
-            Group {
-                if isRecord {
-                    Image(systemName: "star").accessibilityLabel("Record")
-                } else {
-                    Color.clear
-                }
+        let values = self.values
+        ZStack(alignment: .topLeading) {
+            // Warm-up sets show W and leave the working sets numbered 1, 2, 3.
+            Text(set.isWarmup ? "W" : "\(number)")
+                .type(.rounded(12))
+                .foregroundStyle(set.isWarmup ? Theme.accent : Theme.ink)
+                .endingAt(columns.numberRight)
+            if isRecord {
+                IconView(.star, size: 24)
+                    .accessibilityLabel("Record")
+                    .at(columns.starX, columns.starTop)
             }
-            .font(.system(size: 18, weight: .light))
-            .frame(width: 18, height: 18)
-            .padding(.top, 13)
-            if kind.usesWeight { BigValue(value: set.weightKg.oneDecimal, unit: "kg", width: 124, unitWidth: 22) }
-            if kind.usesDistance { BigValue(value: set.distanceMeters.clean, unit: "m", width: 124, unitWidth: 22) }
-            if kind.usesReps { BigValue(value: "\(set.reps)", unit: "reps", width: 47, unitWidth: 30) }
-            if kind.usesTime { BigValue(value: set.seconds.minutesSeconds, unit: "min", width: 100, unitWidth: 30) }
-            Spacer(minLength: 0)
+            if let first = values.first {
+                BigValue(value: first.value, unit: first.unit, right: columns.firstRight, gap: columns.unitGap)
+            }
+            if values.count > 1 {
+                BigValue(value: values[1].value, unit: values[1].unit, right: columns.secondRight, gap: columns.unitGap)
+            }
             trailing
-                .padding(.top, 7)
+                .trailing(0)
         }
+        .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .topLeading)
         .opacity(set.isDone ? 1 : 0.4)
+    }
+
+    /// Up to two numbers with units, in the order weight/distance, then reps/time.
+    private var values: [(value: String, unit: String)] {
+        let kind = set.exercise?.kind ?? .weightReps
+        var result: [(value: String, unit: String)] = []
+        if kind.usesWeight { result.append((set.weightKg.oneDecimal, "kg")) }
+        if kind.usesDistance { result.append((set.distanceMeters.clean, "m")) }
+        if kind.usesReps { result.append(("\(set.reps)", "reps")) }
+        if kind.usesTime { result.append((set.seconds.minutesSeconds, "min")) }
+        return result
     }
 }
 
 extension SetLine where Trailing == EmptyView {
-    init(number: Int, set: SetEntry, isRecord: Bool) {
-        self.init(number: number, set: set, isRecord: isRecord) { EmptyView() }
+    init(number: Int, set: SetEntry, columns: SetColumns, isRecord: Bool) {
+        self.init(number: number, set: set, columns: columns, isRecord: isRecord) { EmptyView() }
     }
 }
 
-/// Big mono number with a small unit up to the right.
+/// Mono 32 number ending at `right`, with a Rounded 12 unit 2 pt down to its right, like a superscript.
 struct BigValue: View {
     let value: String
     let unit: String
-    /// Width of the number, right-aligned.
-    var width: CGFloat
-    /// Width of the unit, left-aligned.
-    var unitWidth: CGFloat
+    let right: CGFloat
+    var gap: CGFloat = 4
 
     var body: some View {
-        HStack(alignment: .top, spacing: 3) {
+        ZStack(alignment: .topLeading) {
             Text(value)
-                .font(Theme.title)
+                .type(.mono(32))
                 .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .frame(width: width, alignment: .trailing)
+                .endingAt(right)
             Text(unit)
-                .font(Theme.rounded(10, weight: .light))
-                .padding(.top, 7)
-                .frame(width: unitWidth, alignment: .leading)
+                .type(.rounded(12))
+                .at(right + gap, 2)
         }
     }
 }
@@ -261,9 +391,52 @@ struct ExerciseLogView: View {
     let exercise: Exercise
     let variant: Variant?
     var onEndWorkout: () -> Void
+    /// Set when shown over the workout list (the "deeper" step); otherwise Back pops navigation.
+    var onBack: (() -> Void)? = nil
+    var depth: Namespace.ID? = nil
+
+    /// The starting values are known before the first frame, so the plate stack is drawn at its
+    /// weight from the start and slides in with the page (filling it in on appear made the
+    /// plates jump in mid-slide on Gorm's phone, 21 Dec).
+    init(workout: Workout, exercise: Exercise, variant: Variant?, onEndWorkout: @escaping () -> Void,
+         onBack: (() -> Void)? = nil, depth: Namespace.ID? = nil) {
+        self.workout = workout
+        self.exercise = exercise
+        self.variant = variant
+        self.onEndWorkout = onEndWorkout
+        self.onBack = onBack
+        self.depth = depth
+        let start = Self.startingValues(workout: workout, exercise: exercise, variant: variant)
+        _weight = State(initialValue: start.weight)
+        _reps = State(initialValue: start.reps)
+        _seconds = State(initialValue: start.seconds)
+        _distance = State(initialValue: start.distance)
+        _barKg = State(initialValue: GymSettings.barKg(for: exercise.name))
+    }
+
+    /// Same order as `loadStartingValues`: the next planned set, the last set today, the aim,
+    /// then last time's first set.
+    static func startingValues(workout: Workout, exercise: Exercise, variant: Variant?)
+        -> (weight: Double, reps: Int, seconds: Int, distance: Double) {
+        let group = workout.group(exercise, variant)
+        let previous = exercise.previousSets(variant: variant, before: workout)
+        if let set = group.sets.first(where: { !$0.isDone }) ?? group.sets.last {
+            return (set.weightKg, set.reps, set.seconds, set.distanceMeters)
+        }
+        if let aim = exercise.suggestion(variant: variant, before: workout) {
+            let kg = aim.weightKg > 0 ? aim.weightKg : previous.first?.weightKg ?? 0
+            return (kg, aim.reps, 0, 0)
+        }
+        if let set = previous.first {
+            return (set.weightKg, set.reps, set.seconds, set.distanceMeters)
+        }
+        return (0, 0, 0, 0)
+    }
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    /// The set row swiped open to show its Delete button.
+    @State private var swipedSet: PersistentIdentifier?
     @Environment(RestTimer.self) private var restTimer
 
     @State private var weight: Double = 0
@@ -273,77 +446,103 @@ struct ExerciseLogView: View {
     @State private var editing: SetEntry?
     @State private var didLoad = false
     @State private var showAim = false
+    @State private var showImport = false
+    /// The plate stack under the title (barbell lifts); Gorm's sketches keep it on or off for all.
+    @AppStorage("logger.plateStack") private var showStack = false
+    @State private var showPlateWarning = false
+    @State private var showPlateList = false
+    /// The stepper being typed into; everything else dims (Gorm's sketch, 21 Dec).
+    @State private var typingField: String?
+    /// Read so the stack redraws when the gym's plates change (Update weight stack).
+    @AppStorage(GymSettings.platesKey) private var gymPlates = ""
+    @AppStorage(GymSettings.collarKey) private var gymCollar = 0.0
+    /// The bar this exercise is loaded on (tap the bar weight to swap it).
+    @State private var barKg = GymSettings.barKg
     @State private var showTimer = false
     @State private var noteSet: SetEntry?
     @State private var noteText = ""
-    @State private var typing: Field?
-    @State private var typedText = ""
 
-    /// Weight step for the − and + buttons.
-    static let weightStep = 2.5
-
-    enum Field: String, Identifiable {
-        case weight = "Weight", reps = "Reps"
-        var id: String { rawValue }
-    }
+    /// Weight step for the − and + buttons: the exercise's own, or the gym's for its kit.
+    private var weightStep: Double { exercise.step }
 
     var body: some View {
         let group = workout.group(exercise, variant)
         let record = group.recordSet(in: workout)
         let aim = exercise.suggestion(variant: variant, before: workout)
         let kind = exercise.kind
+        let previous = exercise.previousSets(variant: variant, before: workout).filter { !$0.isWarmup }
 
+        // Figma "02 Today - Workout 1 - Exercis".
         VStack(alignment: .leading, spacing: 0) {
-            ScreenHeader(title: "") {
+            ScreenHeader(leading: {
+                IconButton(.arrowLeft, label: "Back") { if let onBack { onBack() } else { dismiss() } }
+            }, trailing: {
                 TimerPill { showTimer = true }
-            }
-            .overlay(alignment: .topLeading) {
-                Button { dismiss() } label: {
-                    Image(systemName: "arrow.left")
-                        .font(.system(size: 30, weight: .ultraLight))
-                        .frame(width: 44, height: 44, alignment: .leading)
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 2)
-                .padding(.leading, 4)
-                .accessibilityLabel("Back")
-            }
+                    .opacity(showTimer ? 0 : 1)
+                    .matched("pill", in: depth, isSource: true)
+            })
+            .typingDim(typingField != nil)
 
-            HStack(spacing: 15) {
-                GroupDot(group: exercise.category?.name)
-                Text(group.title.uppercased())
-                    .font(Theme.mono(16))
-                    .tracking(1)
-                    .lineLimit(1)
-                Spacer()
+            ExerciseTitleRow(title: group.title, category: exercise.category?.name) {
                 if aim != nil {
-                    Button { showAim = true } label: {
-                        Image(systemName: "scope")
-                            .font(.system(size: 30, weight: .ultraLight))
-                            .padding(.trailing, 4)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Aim")
+                    IconButton(.target, label: "Aim") { showAim = true }
+                } else if usesPlates {
+                    plateToggle
                 }
             }
-            .frame(height: 34)
-            .padding(.top, 15)
-            .padding(.bottom, 42)
+            // With an aim the plates icon sits under the crosshair (y 180).
+            .overlay(alignment: .topTrailing) {
+                if aim != nil && usesPlates {
+                    plateToggle.offset(y: 36)
+                }
+            }
+            .matched("title-\(group.title)", in: depth, isSource: true)
+            .padding(.top, 23)
+            .typingDim(typingField != nil)
 
-            // Figma: label caps at y 214 and 326, values 64 pt.
-            VStack(spacing: 19) {
+            // Sketch "16 Logger - Plates Calculator ON": the bar and one side's plates, 128 pt
+            // that push everything under them down.
+            if usesPlates && showStack {
+                let _ = (gymPlates, gymCollar)
+                let load = plateLoad
+                PlateStack(load: load, onBarTap: swapBar)
+                    .overlay(alignment: .topTrailing) {
+                        if !plateExact(load) {
+                            IconButton(.warning, label: "The plates can't make this weight") {
+                                showPlateWarning = true
+                            }
+                            .foregroundStyle(Theme.accent)
+                            .offset(y: PlateWarningOverlay.iconTop - 160)
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                        }
+                    }
+                    .transition(.opacity.combined(with: .offset(y: -8)))
+                    .typingDim(typingField != nil)
+            }
+
+            // Labels at y 212 and 324, line at 436.
+            VStack(spacing: 28) {
                 if kind.usesWeight {
                     StepperField(label: perSide ? "Weight per side" : "Weight",
                                  value: weight.oneDecimal,
-                                 onMinus: { weight = max(0, weight - Self.weightStep) },
-                                 onPlus: { weight += Self.weightStep },
-                                 onTap: { startTyping(.weight) })
+                                 onMinus: { weight = max(0, weight - weightStep) },
+                                 onPlus: { weight += weightStep },
+                                 active: $typingField,
+                                 onCommit: { text in
+                                     if let value = Double(text.replacingOccurrences(of: ",", with: ".")), value >= 0 {
+                                         weight = value
+                                     }
+                                 })
                 }
                 if kind.usesReps {
                     StepperField(label: "Reps", value: "\(reps)",
                                  onMinus: { reps = max(0, reps - 1) },
                                  onPlus: { reps += 1 },
-                                 onTap: { startTyping(.reps) })
+                                 keyboard: .numberPad,
+                                 active: $typingField,
+                                 onCommit: { text in
+                                     if let value = Int(text), value >= 0 { reps = value }
+                                 })
                 }
                 if kind.usesDistance {
                     StepperField(label: "Distance (m)", value: distance.clean,
@@ -356,37 +555,30 @@ struct ExerciseLogView: View {
                                  onPlus: { seconds += 15 })
                 }
             }
-            .padding(.bottom, 20)
+            .padding(.top, 52)
+            .padding(.bottom, 28)
 
+            Group {
             Hairline()
 
-            Text("Sets")
-                .font(Theme.label)
-                .padding(.top, 23)
-                .padding(.bottom, 24)
+            // Figma: "Sets" at y 460, 24 pt import icon ending at x 377, top at y 456.
+            HStack(spacing: 0) {
+                Text("Sets")
+                    .type(.rounded(16))
+                    .padding(.leading, 1)
+                Spacer(minLength: 0)
+                if aim != nil || !previous.isEmpty || kind.usesWeight {
+                    IconButton(.import, size: 24, label: "Import sets") { showImport = true }
+                }
+            }
+            .frame(height: 16)
+            .padding(.top, 23.5)
+            .padding(.bottom, 32)
 
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: 24) {
                     ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
-                        SetLine(number: index + 1, set: set,
-                                isRecord: set.persistentModelID == record?.persistentModelID) {
-                            Button {
-                                noteText = set.notes
-                                noteSet = set
-                            } label: {
-                                Image(systemName: set.notes.isEmpty ? "plus.bubble" : "text.bubble")
-                                    .font(.system(size: 18, weight: .light))
-                                    .frame(width: 44, height: 30, alignment: .trailing)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Note")
-                        }
-                        .background(editing?.persistentModelID == set.persistentModelID ? Theme.sage.opacity(0.6) : .clear)
-                        .contentShape(Rectangle())
-                        .onTapGesture { edit(set) }
-                        .contextMenu {
-                            Button("Delete set", systemImage: "trash", role: .destructive) { delete(set) }
-                        }
+                        setRow(set, index: index, group: group, record: record)
                     }
                 }
             }
@@ -394,48 +586,91 @@ struct ExerciseLogView: View {
             Button(editing == nil ? "Log set" : "Update set") { logSet(group) }
                 .buttonStyle(PillButtonStyle())
                 .padding(.top, 8)
+            }
+            .typingDim(typingField != nil)
         }
         .padding(.horizontal, Theme.margin)
+        // Tapping anywhere outside the number ends typing (keeps what was typed).
+        .background {
+            Color.clear.contentShape(Rectangle())
+                .onTapGesture { if typingField != nil { typingField = nil } }
+        }
         .padding(.bottom, Theme.bottomInset)
         .ignoresSafeArea(edges: .bottom)
+        // The keyboard comes up over the page instead of pushing it up (Gorm, 21 Dec).
+        .ignoresSafeArea(.keyboard)
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
+        .figmaOverlay("logger")
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
+            barKg = GymSettings.barKg(for: exercise.name)
             guard !didLoad else { return }
             didLoad = true
             loadStartingValues(group: group, aim: aim)
         }
         .overlay {
             if showAim, let aim {
-                AimCard(title: group.title, aim: aim,
-                        previous: exercise.previousSets(variant: variant, before: workout),
-                        perSide: perSide,
-                        onClose: { showAim = false },
-                        onAddSets: { addAimSets(aim) })
+                AimOverlay(isPresented: $showAim,
+                           title: group.title, aim: aim,
+                           previous: exercise.previousSets(variant: variant, before: workout),
+                           perSide: perSide,
+                           onAddSets: { addAimSets(aim) })
             }
             if showTimer {
-                TimerCard(onClose: { showTimer = false },
-                          onEndWorkout: {
-                              showTimer = false
-                              onEndWorkout()
-                          })
+                TimerOverlay(isPresented: $showTimer, onEndWorkout: onEndWorkout)
+            }
+            if showImport {
+                ChoiceCard(title: "Import sets", options: importOptions(aim: aim, previous: previous),
+                           subtitle: "Add predefined sets to your exercise") {
+                    showImport = false
+                }
+            }
+            if showPlateWarning {
+                PlateWarningOverlay(isPresented: $showPlateWarning, target: weight,
+                                    load: plateLoad,
+                                    onUse: { kg in withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { weight = kg } },
+                                    onUpdateStack: { showPlateList = true })
             }
         }
-        .alert("Note", isPresented: Binding(get: { noteSet != nil }, set: { if !$0 { noteSet = nil } })) {
-            TextField("Note for this set", text: $noteText)
-            Button("Save") { noteSet?.notes = noteText }
-            Button("Cancel", role: .cancel) {}
+        .overlay {
+            // The same sage card as the workout notes, for one set.
+            if let set = noteSet {
+                let number = (group.sets.firstIndex { $0.persistentModelID == set.persistentModelID } ?? 0) + 1
+                NotesCard(title: "Set \(number) note", placeholder: "Note for this set", text: set.notes) {
+                    set.notes = $0
+                } onClosed: { noteSet = nil }
+            }
         }
-        .alert(typing?.rawValue ?? "", isPresented: Binding(get: { typing != nil }, set: { if !$0 { typing = nil } })) {
-            TextField(typing?.rawValue ?? "", text: $typedText)
-                .keyboardType(typing == .weight ? .decimalPad : .numberPad)
-            Button("OK") { finishTyping() }
-            Button("Cancel", role: .cancel) {}
-        }
+        .fullScreenCover(isPresented: $showPlateList) { PlatesView() }
     }
 
     private var perSide: Bool { variant?.isPerSide ?? false }
+
+    /// Barbell lifts get the plate calculator.
+    private var usesPlates: Bool { exercise.equipment == .barbell && exercise.kind.usesWeight }
+
+    /// Plates icon: shows or hides the stack (Plates Off while it shows).
+    private var plateToggle: some View {
+        IconButton(showStack ? .platesOff : .plates, label: showStack ? "Hide plates" : "Show plates") {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { showStack.toggle() }
+        }
+    }
+
+    /// The bar and plates make the weight exactly.
+    private func plateExact(_ load: PlateLoad) -> Bool {
+        weight >= load.empty - 0.0001 && abs(load.total - weight) < 0.001
+    }
+
+    private var plateLoad: PlateLoad { PlateLoad.make(target: weight, bar: barKg) }
+
+    /// Next bar (gym's, 20, 15, 10), remembered for this exercise.
+    private func swapBar() {
+        let options = GymSettings.barOptions
+        let next = options[((options.firstIndex(of: barKg) ?? -1) + 1) % options.count]
+        GymSettings.setBarKg(next, for: exercise.name)
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { barKg = next }
+    }
 
     /// Next planned set, else the last set today, else the aim, else last time's first set.
     private func loadStartingValues(group: ExerciseGroup, aim: Suggestion?) {
@@ -470,6 +705,38 @@ struct ExerciseLogView: View {
 
     /// Updates the set being edited, or logs the next planned set, or adds a new one.
     /// Starts the rest timer for new sets.
+    /// One set in the logger: tap to edit, swipe or long press to delete.
+    /// (Its own function: inline, the modifier chain was too much for the type checker.)
+    private func setRow(_ set: SetEntry, index: Int, group: ExerciseGroup, record: SetEntry?) -> some View {
+        SetLine(number: workingSetNumber(index, in: group.sets), set: set, columns: .logger,
+                isRecord: set.persistentModelID == record?.persistentModelID) {
+            // A set with a note shows the filled comment icon in Accent.
+            IconButton(set.notes.isEmpty ? .commentAdd : .comment, size: 24, label: "Note") {
+                noteText = set.notes
+                noteSet = set
+            }
+            .foregroundStyle(set.notes.isEmpty ? Theme.ink : Theme.accent)
+        }
+        .background(editing?.persistentModelID == set.persistentModelID ? Theme.sage.opacity(0.6) : .clear)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if swipedSet != nil {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { swipedSet = nil }
+            } else {
+                edit(set)
+            }
+        }
+        // The last set stays (Gorm, 20 Dec: no dead end with an empty exercise).
+        .swipeToDelete(id: set.persistentModelID, open: $swipedSet, enabled: group.sets.count > 1) {
+            withAnimation(.snappy(duration: 0.3)) { delete(set) }
+        }
+        .contextMenu {
+            if group.sets.count > 1 {
+                Button("Delete set", systemImage: "trash", role: .destructive) { delete(set) }
+            }
+        }
+    }
+
     private func logSet(_ group: ExerciseGroup) {
         if let set = editing {
             store(into: set)
@@ -488,6 +755,7 @@ struct ExerciseLogView: View {
             context.insert(set)
         }
         try? context.save()
+        RestActivity.exercise = exercise.name.uppercased()
         restTimer.start(seconds: exercise.defaultRestSeconds)
 
         // Move on to the next planned set's numbers, if there is one.
@@ -509,10 +777,94 @@ struct ExerciseLogView: View {
         try? context.save()
     }
 
+    /// Importing replaces the sets still planned, so a second import doesn't pile up sets.
+    /// Logged sets stay.
+    /// Planned working sets go; planned warm-ups stay in front of the imported sets.
+    private func removePlannedSets() {
+        for set in workout.group(exercise, variant).sets where !set.isDone && !set.isWarmup {
+            context.delete(set)
+        }
+    }
+
+    /// "Aim sets" and "Last sets", whichever there is.
+    /// Sketch "16 Logger - Import Sets": Warm-up sets, Last logged, Aim sets. One that can't be
+    /// used now stays in the list, dimmed, and the card says why.
+    private func importOptions(aim: Suggestion?, previous: [SetEntry]) -> [ChoiceCard.Option] {
+        var options: [ChoiceCard.Option] = []
+        let group = workout.group(exercise, variant)
+        if exercise.kind.usesWeight {
+            var note: String? = nil
+            if group.sets.contains(where: \.isWarmup) {
+                note = "Warm-up sets are already in."
+            } else if warmUpRamp().isEmpty {
+                // Nothing lighter to ramp up with (the empty bar, or no weight yet).
+                if exercise.equipment == .barbell {
+                    let bar = barKg.formatted(.number.locale(.werks))
+                    note = "Set a working weight above the empty bar (\(bar) kg) first."
+                } else {
+                    note = "Set a working weight first."
+                }
+            }
+            options.append(ChoiceCard.Option(title: "Warm-up sets", note: note) {
+                addWarmUps()
+                showImport = false
+            })
+        }
+        options.append(ChoiceCard.Option(title: "Last logged", note: previous.isEmpty ? "Nothing logged before." : nil) {
+            addLastSets(previous)
+            showImport = false
+        })
+        options.append(ChoiceCard.Option(title: "Aim sets", note: aim == nil ? "No aim yet." : nil) {
+            if let aim { addAimSets(aim) }
+            showImport = false
+        })
+        return options
+    }
+
+    /// Adds warm-up sets (W) before the working sets, ramping up to the weight in the stepper
+    /// (or the heaviest planned set).
+    private func warmUpRamp() -> [(weightKg: Double, reps: Int)] {
+        let sets = workout.group(exercise, variant).sets
+        let working = max(weight, sets.filter { !$0.isDone }.map(\.weightKg).max() ?? 0)
+        return WarmUp.sets(working: working, equipment: exercise.equipment, step: weightStep, bar: barKg)
+    }
+
+    private func addWarmUps() {
+        let sets = workout.group(exercise, variant).sets
+        let ramp = warmUpRamp()
+        guard !ramp.isEmpty else { return }
+        let first = sets.map(\.order).min() ?? workout.nextOrder
+        for (index, warm) in ramp.enumerated() {
+            context.insert(SetEntry(workout: workout, exercise: exercise, variant: variant,
+                                    order: first - ramp.count + index,
+                                    weightKg: warm.weightKg, reps: warm.reps, isWarmup: true))
+        }
+        try? context.save()
+        if let firstWarm = ramp.first {
+            weight = firstWarm.weightKg
+            reps = firstWarm.reps
+        }
+        editing = nil
+    }
+
+    /// Adds last session's working sets, weight and reps as they were, as planned sets.
+    private func addLastSets(_ previous: [SetEntry]) {
+        removePlannedSets()
+        for set in previous {
+            context.insert(SetEntry(workout: workout, exercise: exercise, variant: variant, order: workout.nextOrder,
+                                    weightKg: set.weightKg, reps: set.reps, seconds: set.seconds,
+                                    distanceMeters: set.distanceMeters))
+        }
+        try? context.save()
+        if let first = previous.first { load(first) }
+        editing = nil
+    }
+
     /// Adds the aim's sets (as many as last time's working sets) as planned sets.
     private func addAimSets(_ aim: Suggestion) {
         let count = max(1, exercise.previousSets(variant: variant, before: workout).filter { !$0.isWarmup }.count)
         let aimWeight = aim.weightKg > 0 ? aim.weightKg : weight
+        removePlannedSets()
         for _ in 0..<count {
             context.insert(SetEntry(workout: workout, exercise: exercise, variant: variant, order: workout.nextOrder,
                                     weightKg: aimWeight, reps: aim.reps))
@@ -523,98 +875,165 @@ struct ExerciseLogView: View {
         editing = nil
         showAim = false
     }
-
-    private func startTyping(_ field: Field) {
-        typedText = field == .weight ? weight.clean : "\(reps)"
-        typing = field
-    }
-
-    private func finishTyping() {
-        let text = typedText.replacingOccurrences(of: ",", with: ".")
-        switch typing {
-        case .weight: if let value = Double(text), value >= 0 { weight = value }
-        case .reps: if let value = Int(text), value >= 0 { reps = value }
-        case nil: break
-        }
-    }
 }
 
 /// "Weight" label, − and + buttons around a big number. Tap the number to type it.
+/// Figma: label (Rounded 16) at x 17; 56 pt − at x 17 and + ending at x 377, 28 pt under the label top;
+/// Mono 64 value ending at x 285, 24 pt under the label top.
 struct StepperField: View {
     let label: String
     let value: String
     var onMinus: () -> Void
     var onPlus: () -> Void
-    var onTap: (() -> Void)?
+    var keyboard: UIKeyboardType = .decimalPad
+    /// Which stepper is being typed into: the others dim (set here, cleared by the page to end).
+    var active: Binding<String?>? = nil
+    /// Gorm (21 Dec): tap the number to type a new one in place: the number stays, with an
+    /// Accent cursor at its end, and the rest of the page dims.
+    var onCommit: ((String) -> Void)? = nil
+
+    @State private var editing = false
+    @State private var draft = ""
+    @State private var selection: TextSelection?
+    @FocusState private var focused: Bool
 
     var body: some View {
-        // Figma: − at x 22, number 64 pt ending at x 282, + ending at x 371.
-        VStack(alignment: .leading, spacing: 0) {
-            Text(label).font(Theme.label)
-            HStack(spacing: 0) {
-                Button(action: onMinus) {
-                    LineGlyph(kind: .minus, size: 46)
-                        .padding(.leading, 6)
-                        .frame(width: 60, height: 76, alignment: .leading)
-                }
-                .accessibilityLabel("Less")
-                Spacer(minLength: 0)
-                Text(value)
-                    .font(Theme.mono(64))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .onTapGesture { onTap?() }
-                Color.clear.frame(width: 45, height: 1)
-                Button(action: onPlus) {
-                    LineGlyph(kind: .plus, size: 42)
-                        .padding(.trailing, 6)
-                        .frame(width: 50, height: 76, alignment: .trailing)
-                }
-                .accessibilityLabel("More")
-            }
-            .buttonStyle(.plain)
+        ZStack(alignment: .topLeading) {
+            Text(label)
+                .type(.rounded(16))
+                .at(1)
+            IconButton(.minus, size: 56, label: "Less", action: onMinus)
+                .at(1, 28)
+            number
+                .endingAt(269, 24)
+            IconButton(.plus, size: 56, label: "More", action: onPlus)
+                .trailing(0, 28)
         }
+        .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .topLeading)
+        .typingDim((active?.wrappedValue).map { $0 != label } ?? false)
+        .onChange(of: focused) { _, isFocused in
+            if !isFocused && editing { commit() }
+        }
+        .onChange(of: active?.wrappedValue) { _, now in
+            if editing && now != label { focused = false }
+        }
+    }
+
+    @ViewBuilder private var number: some View {
+        if editing {
+            TextField(value, text: $draft, selection: $selection)
+                .type(.mono(64))
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                .keyboardType(keyboard)
+                .tint(Theme.accent)
+                .focused($focused)
+                .frame(width: 220)
+                .onSubmit { focused = false }
+                .onAppear { focused = true }
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Done") { focused = false }
+                    }
+                }
+        } else {
+            Text(value)
+                .type(.mono(64))
+                .monospacedDigit()
+                .minimumScaleFactor(0.5)
+                .contentShape(Rectangle())
+                .onTapGesture(coordinateSpace: .local) { point in
+                    guard onCommit != nil else { return }
+                    draft = value
+                    // The cursor goes where the number was tapped (Mono: every character is
+                    // the same width, so the tap's x gives the gap between characters).
+                    let width = Self.characterWidth
+                    let index = min(value.count, max(0, Int((point.x / width).rounded())))
+                    let at = value.index(value.startIndex, offsetBy: index)
+                    selection = TextSelection(insertionPoint: at)
+                    editing = true
+                    active?.wrappedValue = label
+                }
+                .accessibilityAddTraits(onCommit == nil ? [] : .isButton)
+                .accessibilityHint(onCommit == nil ? "" : "Type a new value")
+        }
+    }
+
+    /// SF Mono's advance is 0.6 em, less the style's 2 % tracking: 37.12 pt at 64.
+    static let characterWidth: CGFloat = 64 * 0.6 - 64 * 0.02
+
+    private func commit() {
+        let text = draft.trimmingCharacters(in: .whitespaces)
+        editing = false
+        if active?.wrappedValue == label { active?.wrappedValue = nil }
+        if !text.isEmpty && text != value { onCommit?(text) }
     }
 }
 
 // MARK: - Aim card
 
 /// Today's suggested weight and reps, with a button that adds them as planned sets.
-struct AimCard: View {
+/// Figma "02 Today - Workout 1 - Overlay - Aim": sage card 361 × 390 at y 128, radius 40.
+///
+/// It grows out of the target icon (40 pt at x 337, y 132; the card shares its right edge),
+/// with the same motion as the timer card: see `CardMotion`.
+struct AimOverlay: View {
+    @Binding var isPresented: Bool
     let title: String
     let aim: Suggestion
     let previous: [SetEntry]
     let perSide: Bool
-    var onClose: () -> Void
     var onAddSets: () -> Void
 
+    @State private var expanded = false
+
     var body: some View {
-        ZStack(alignment: .top) {
-            Theme.background.opacity(0.7)
-                .ignoresSafeArea()
-                .onTapGesture(perform: onClose)
+        GeometryReader { proxy in
+            card(width: proxy.size.width - 2 * Theme.margin)
+        }
+        .figmaOverlay("aim")
+        .onAppear {
+            withAnimation(CardMotion.open) { expanded = true }
+        }
+    }
 
-            // Figma: card from y 128, 32 pt padding, weight and reps right-aligned on each other.
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Aim for")
-                        Text(title.uppercased())
-                    }
-                    .font(Theme.mono(16))
-                    Spacer()
-                    CloseButton(action: onClose)
-                        .offset(x: 8, y: -8)
+    private func card(width cardWidth: CGFloat) -> some View {
+        ZStack(alignment: .topTrailing) {
+            // The header stays sharp; only the page under its line (y 121) fades.
+            Theme.background.opacity(expanded ? 0.7 : 0)
+                .padding(.top, 121 - Theme.safeTop)
+                .ignoresSafeArea(edges: .bottom)
+                .contentShape(Rectangle())
+                .onTapGesture { close() }
+
+            ZStack(alignment: .topLeading) {
+                IconButton(.close, label: "Close") { close() }
+                    .trailing(20, 20)
+                    .buildIn(0, shown: expanded)
+                Group {
+                    Text("Aim for")
+                        .type(.mono(16))
+                        .at(32, 32)
+                    // Gorm (19 Dec): a 253 × 44 box, 16 pt clear of the X; long names wrap to a
+                    // second line and everything below stays put.
+                    Text(title.uppercased())
+                        .type(.mono(16))
+                        .lineSpacing(4)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
+                        .frame(width: 253, height: 44, alignment: .topLeading)
+                        .at(32, 52)
                 }
+                .buildIn(1, shown: expanded)
 
-                VStack(alignment: .leading, spacing: -12) {
+                ZStack(alignment: .topLeading) {
                     if aim.weightKg > 0 {
-                        aimValue(aim.weightKg.oneDecimal, unit: perSide ? "kg/side" : "kg")
+                        aimValue(aim.weightKg.oneDecimal, unit: perSide ? "kg/side" : "kg", top: 110)
                     }
-                    aimValue("\(aim.reps)", unit: "reps")
+                    aimValue("\(aim.reps)", unit: "reps", top: 174)
                 }
-                .padding(.top, 44)
+                .buildIn(2, shown: expanded)
 
                 VStack(alignment: .leading, spacing: 0) {
                     Text(aim.reason)
@@ -622,69 +1041,429 @@ struct AimCard: View {
                         Text("Last · \(date.formatted(.dateTime.day().month())) – \(previous.map(\.summary).joined(separator: ", "))")
                     }
                 }
-                .font(Theme.rounded(11, weight: .light))
-                .padding(.top, -4)
+                .font(Theme.rounded(12)).tracking(0.24)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(height: 24, alignment: .top)
+                .padding(.trailing, 32)
+                .at(32, 246)
+                .buildIn(3, shown: expanded)
 
-                Button("Add sets", action: onAddSets)
-                    .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 14))
-                    .padding(.top, 23)
+                Button("Add sets") { close(then: onAddSets) }
+                    .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                    .padding(.horizontal, 32)
+                    .padding(.top, 294)
+                    .buildIn(4, shown: expanded)
             }
-            .padding(.horizontal, 32)
-            .padding(.top, 24)
-            .padding(.bottom, 32)
+            .frame(width: cardWidth, height: 390, alignment: .topLeading)
+            // The plate: the icon's 40 pt circle → the card, anchored at its top-right corner.
+            .frame(width: expanded ? cardWidth : 40,
+                   height: expanded ? 390 : 40,
+                   alignment: .topTrailing)
             .foregroundStyle(Theme.ink)
-            .background(Theme.sage, in: RoundedRectangle(cornerRadius: 36))
-            .shadow(color: .black.opacity(0.12), radius: 20, y: 8)
-            .padding(.horizontal, Theme.margin)
-            .padding(.top, 69)
+            .background(Theme.sage)
+            .clipShape(RoundedRectangle(cornerRadius: expanded ? 40 : 20))
+            .cardOutline(cornerRadius: expanded ? 40 : 20, shown: expanded)
+            .cardShadow(expanded)
+            .opacity(expanded ? 1 : 0)
+            .animation(.linear(duration: 0.14).delay(expanded ? 0 : 0.3), value: expanded)
+            .padding(.top, (expanded ? 128 : 132) - Theme.safeTop)
+            .padding(.trailing, Theme.margin)
         }
     }
 
-    private func aimValue(_ value: String, unit: String) -> some View {
-        HStack(alignment: .top, spacing: 4) {
-            Text(value)
-                .font(Theme.mono(64))
-                .monospacedDigit()
-                .frame(width: 154, alignment: .trailing)
-            Text(unit)
-                .font(Theme.rounded(14, weight: .light))
-                .padding(.top, 10)
+    private func close(then next: @escaping () -> Void = {}) {
+        withAnimation(CardMotion.close) {
+            expanded = false
+        } completion: {
+            isPresented = false
+            next()
         }
+    }
+
+    /// Mono 64 number ending at card x 184, unit (Rounded 16) 6 pt down to its right.
+    private func aimValue(_ value: String, unit: String, top: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            Text(value)
+                .type(.mono(64))
+                .monospacedDigit()
+                .endingAt(184)
+            Text(unit)
+                .type(.rounded(16))
+                .at(188, 6)
+        }
+        .padding(.top, top)
     }
 }
 
-struct CloseButton: View {
-    var action: () -> Void
+/// The motion shared by the cards that grow out of something on the page (timer, aim):
+/// one spring for the plate, content that builds in with a short stagger, and a quicker,
+/// calmer close where the content goes first.
+/// The add-exercise list, grown out of the 80 pt + button like the aim card grows out of its icon:
+/// a charcoal circle opens from the button to the full screen on the aim card's spring, the plus
+/// rises to the close button's spot and turns into the x (135°), and the list builds in.
+/// Closing runs it all back into the button.
+struct PickerReveal: View {
+    @Binding var isPresented: Bool
+    var onPick: (Exercise, Variant?) -> Void
+    var onClosed: () -> Void
+
+    @State private var expanded = false
+    @State private var settled = false
+
+    /// Figma: the + button is an 80 pt circle at x 297, y 756; the close icon sits at x 337, y 64.
+    private static let fab = CGPoint(x: 337, y: 796)
+    private static let closeSpot = CGPoint(x: 357, y: 84)
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: 26, weight: .ultraLight))
-                .frame(width: 44, height: 44)
+        GeometryReader { proxy in
+            // Screen coordinates with the safe area included, like the Figma frame.
+            let top = proxy.safeAreaInsets.top
+            let size = CGSize(width: proxy.size.width,
+                              height: proxy.size.height + top + proxy.safeAreaInsets.bottom)
+            let fab = CGPoint(x: size.width - (393 - Self.fab.x), y: size.height - (852 - Self.fab.y))
+            let spot = CGPoint(x: size.width - (393 - Self.closeSpot.x), y: top + Self.closeSpot.y - Theme.safeTop)
+            let full = 2 * hypot(max(fab.x, size.width - fab.x), max(fab.y, size.height - fab.y))
+            ZStack(alignment: .topLeading) {
+                // The layer is shifted up by the top inset, so the picker gets that inset back
+                // here and its header sits at the same height as every other screen.
+                ExercisePickerView(onPick: onPick, onClose: close, hideClose: !settled)
+                    .padding(.top, top)
+                    .padding(.bottom, proxy.safeAreaInsets.bottom)
+                    .opacity(expanded ? 1 : 0)
+                    .offset(y: expanded ? 0 : 14)
+                    .blur(radius: expanded ? 0 : 3)
+                    .animation(expanded ? .easeOut(duration: 0.3).delay(0.14) : .easeIn(duration: 0.14),
+                               value: expanded)
+                    .frame(width: size.width, height: size.height)
+                    .background(Theme.charcoal)
+                    .mask(alignment: .topLeading) {
+                        Circle()
+                            .frame(width: expanded ? full : 80, height: expanded ? full : 80)
+                            .position(fab)
+                    }
+                // The + that becomes the x.
+                IconView(.plus)
+                    .foregroundStyle(Theme.paper)
+                    .rotationEffect(.degrees(expanded ? 135 : 0))
+                    .position(expanded ? spot : fab)
+                    // No overshoot: on the card spring the x flew past the close button's spot
+                    // and dropped back, so it looked like it jumped when the real one took over.
+                    .animation(.spring(response: 0.5, dampingFraction: 1), value: expanded)
+                    .opacity(settled ? 0 : 1)
+                    .allowsHitTesting(false)
+            }
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .offset(y: -top)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Close")
+        .onAppear {
+            withAnimation(CardMotion.open) { expanded = true } completion: { settled = true }
+        }
+    }
+
+    private func close() {
+        settled = false
+        withAnimation(CardMotion.close) {
+            expanded = false
+        } completion: {
+            isPresented = false
+            onClosed()
+        }
     }
 }
+
+extension View {
+    /// matchedGeometryEffect when a namespace is given; nothing otherwise.
+    @ViewBuilder
+    func matched(_ id: String, in namespace: Namespace.ID?, isSource: Bool) -> some View {
+        if let namespace {
+            matchedGeometryEffect(id: id, in: namespace, isSource: isSource)
+        } else {
+            self
+        }
+    }
+}
+
+extension ActiveWorkoutView {
+    /// Takes an exercise out of the live workout: its entry and every set logged for it.
+    func remove(_ group: ExerciseGroup) {
+        for entry in workout.entries where entry.exercise?.persistentModelID == group.exercise.persistentModelID
+            && entry.variant?.persistentModelID == group.variant?.persistentModelID {
+            context.delete(entry)
+        }
+        for set in group.sets { context.delete(set) }
+        try? context.save()
+    }
+}
+
+/// Drag from the left edge to go back from a deeper page; the page follows the finger.
+private struct EdgeSwipeBack: ViewModifier {
+    var onBack: () -> Void
+    @State private var drag: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: drag)
+            .overlay(alignment: .leading) {
+                Color.clear
+                    .frame(width: 24)
+                    .contentShape(Rectangle())
+                    .ignoresSafeArea()
+                    .gesture(
+                        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                            .onChanged { drag = max(0, $0.translation.width) }
+                            .onEnded { value in
+                                if value.translation.width > 100 || value.predictedEndTranslation.width > 220 {
+                                    onBack()
+                                    withAnimation(CardMotion.push) { drag = 0 }
+                                } else {
+                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { drag = 0 }
+                                }
+                            }
+                    )
+            }
+    }
+}
+
+extension View {
+    /// Dimmed and out of the way while a number is typed in the logger.
+    func typingDim(_ dimmed: Bool) -> some View {
+        opacity(dimmed ? 0.35 : 1)
+            .allowsHitTesting(!dimmed)
+            .animation(.easeOut(duration: 0.2), value: dimmed)
+    }
+
+    func edgeSwipeBack(_ onBack: @escaping () -> Void) -> some View {
+        modifier(EdgeSwipeBack(onBack: onBack))
+    }
+}
+
+extension View {
+    /// The page underneath while going deeper: it slides a third of the way out to the left
+    /// and dims a little, like a navigation push. Both pages move together.
+    func pushedBack(_ deep: Bool) -> some View {
+        visualEffect { content, proxy in
+            content.offset(x: deep ? -proxy.size.width / 3 : 0)
+        }
+        .overlay {
+            Color.black.opacity(deep ? 0.08 : 0)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// The deeper page: slides in from the right edge, and back out to the right.
+    func pushedIn() -> some View {
+        background(Theme.background.ignoresSafeArea())
+            .compositingGroup()
+            .shadow(color: .black.opacity(0.12), radius: 12, x: -4, y: 0)
+            .transition(.move(edge: .trailing))
+    }
+}
+
+enum CardMotion {
+    /// Plate, clock and page fade: critically-ish damped, a hint of overshoot.
+    static let open = Animation.spring(response: 0.5, dampingFraction: 0.8)
+    /// Going deeper and back (horizontal slide): no overshoot, so the pages never bounce apart.
+    static let push = Animation.spring(response: 0.42, dampingFraction: 1)
+    /// Closing: ease-in-out, 0.36 s, after the content has faded (0.05 s).
+    static let close = Animation.timingCurve(0.45, 0, 0.25, 1, duration: 0.36).delay(0.05)
+
+    // Liquid version (after iOS's glass sheets): the pill or icon drips down first on a bouncier
+    // spring and widens a beat later; on close the width pinches in first and the height follows,
+    // so it pulls back into its source like a drop.
+    /// Height, corner radius and clock: bouncier.
+    static let drip = Animation.spring(response: 0.42, dampingFraction: 0.62)
+    /// Width: calmer, 50 ms behind.
+    static let widen = Animation.spring(response: 0.5, dampingFraction: 0.8).delay(0.05)
+    /// Closing width: quick pinch.
+    static let pinch = Animation.timingCurve(0.5, 0, 0.3, 1, duration: 0.26).delay(0.04)
+    /// Closing height: follows, with a hint of overshoot as it lands.
+    static let retract = Animation.timingCurve(0.45, 0, 0.2, 1.15, duration: 0.36).delay(0.08)
+}
+
+extension View {
+    /// Content on a growing card: fades, unblurs and settles 10 pt upwards, 110 ms after the
+    /// plate starts plus 38 ms per row. On close it all goes at once in 120 ms.
+    func buildIn(_ index: Int, shown: Bool) -> some View {
+        opacity(shown ? 1 : 0)
+            .blur(radius: shown ? 0 : 5)
+            .scaleEffect(shown ? 1 : 0.985)
+            .offset(y: shown ? 0 : 8)
+            .animation(shown
+                       ? .easeOut(duration: 0.32).delay(0.11 + 0.038 * Double(index))
+                       : .easeIn(duration: 0.12),
+                       value: shown)
+    }
+
+    /// Floating card shadow, measured from the Figma renders: a tight dark contact shadow
+    /// right under the edge, a medium one that carries most of the depth, and a faint wide one.
+    /// The card is flattened first, so only the plate's silhouette casts the shadow:
+    /// without it SwiftUI shadows every child (text, icons, the outline) on top of the plate.
+    func cardShadow(_ lifted: Bool = true) -> some View {
+        compositingGroup()
+            .shadow(color: .black.opacity(lifted ? 0.3 : 0), radius: 1.5, x: 0, y: 2.5)
+            .shadow(color: .black.opacity(lifted ? 0.18 : 0), radius: 14, x: 0, y: 18)
+            .shadow(color: .black.opacity(lifted ? 0.04 : 0), radius: 40, x: 0, y: 40)
+    }
+
+    /// The 1 pt Base A outline the Figma cards have, inside the card's edge.
+    func cardOutline(cornerRadius: CGFloat, shown: Bool = true) -> some View {
+        overlay(
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(Theme.paper.opacity(shown ? 1 : 0), lineWidth: 1)
+                .allowsHitTesting(false)
+        )
+    }
+}
+
+/// The page under a floating card, faded to 30 % (Base A at 70 % on top). Tap to close.
+/// Swipe a row left to reveal a Delete button; swipe back or tap elsewhere to close.
+/// Only one row is open at a time (`open` holds its id).
+private struct SwipeToDelete<ID: Hashable>: ViewModifier {
+    let id: ID
+    @Binding var open: ID?
+    let onDelete: () -> Void
+    /// When set, a sage "Swap" pill sits left of Delete and the row slides further.
+    var onSwap: (() -> Void)? = nil
+    @State private var drag: CGFloat = 0
+
+    /// Sketch "02 Logger - Delete": a 114 × 40 Accent pill with the bin, flush with the margin.
+    /// With Swap (sketch "14 Workout - Swipe"): two 84 × 34 pills 9 pt apart (swap icon on sage,
+    /// bin on Accent). Gorm (20 Dec): the row slides the full width of the pills plus an 8 pt gap
+    /// (122 / 185) and dims to 30 %.
+    private var buttonWidth: CGFloat { onSwap == nil ? 114 + 8 : 84 + 9 + 84 + 8 }
+    private var pillWidth: CGFloat { onSwap == nil ? 114 : 84 }
+    private var pillHeight: CGFloat { onSwap == nil ? 40 : 34 }
+
+    func body(content: Content) -> some View {
+        let isOpen = open == id
+        let base: CGFloat = isOpen ? -buttonWidth : 0
+        let limit: CGFloat = -buttonWidth - 40
+        let offset: CGFloat = min(0, max(limit, base + drag))
+        let reveal: CGFloat = min(1, -offset / buttonWidth)
+        let dim: Double = 1 - 0.7 * Double(reveal)
+        ZStack(alignment: .trailing) {
+            content
+                .opacity(dim)
+                .offset(x: offset)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 16)
+                        .onChanged { value in
+                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                            drag = value.translation.width
+                        }
+                        .onEnded { value in
+                            let end = (isOpen ? -buttonWidth : 0) + value.predictedEndTranslation.width
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                                open = end < -buttonWidth / 2 ? id : (isOpen ? nil : open)
+                                drag = 0
+                            }
+                        }
+                )
+
+            Button(action: onDelete) {
+                IconView(.delete, size: 24)
+                    .foregroundStyle(Theme.paper)
+                    .frame(width: pillWidth, height: pillHeight)
+                    .background(Theme.accent, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Delete")
+            .opacity(Double(reveal))
+            .scaleEffect(0.85 + 0.15 * reveal, anchor: .trailing)
+            .allowsHitTesting(isOpen)
+
+            if let onSwap {
+                Button {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { open = nil }
+                    onSwap()
+                } label: {
+                    IconView(.swap, size: 24)
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: pillWidth, height: pillHeight)
+                        .background(Theme.sage, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Swap for today")
+                .padding(.trailing, pillWidth + 9)
+                .opacity(Double(reveal))
+                .scaleEffect(0.85 + 0.15 * reveal, anchor: .trailing)
+                .allowsHitTesting(isOpen)
+            }
+        }
+        .onChange(of: open) { _, _ in drag = 0 }
+    }
+}
+
+extension View {
+    /// enabled false: no swipe at all (the last set of an exercise, the last workout of a plan).
+    @ViewBuilder
+    func swipeToDelete<ID: Hashable>(id: ID, open: Binding<ID?>, enabled: Bool = true,
+                                     onDelete: @escaping () -> Void) -> some View {
+        if enabled {
+            modifier(SwipeToDelete(id: id, open: open, onDelete: onDelete))
+        } else {
+            self
+        }
+    }
+
+    /// Swipe left for Swap (sage) and Delete (accent).
+    func swipeActions<ID: Hashable>(id: ID, open: Binding<ID?>, onSwap: @escaping () -> Void,
+                                    onDelete: @escaping () -> Void) -> some View {
+        modifier(SwipeToDelete(id: id, open: open, onDelete: onDelete, onSwap: onSwap))
+    }
+}
+
+struct OverlayDim: View {
+    var onTap: () -> Void
+
+    var body: some View {
+        Theme.background.opacity(0.7)
+            .ignoresSafeArea()
+            .onTapGesture(perform: onTap)
+    }
+}
+
 
 // MARK: - Rest timer
 
-/// Charcoal pill showing the rest countdown. Tap to open the timer card.
+/// Charcoal pill showing the rest countdown: 176 × 56, Mono 32. Tap to open the timer card.
 struct TimerPill: View {
     var action: () -> Void
     @Environment(RestTimer.self) private var timer
 
     var body: some View {
-        Button(action: action) {
-            TimerText(timer: timer)
-                .font(Theme.title)
-                .monospacedDigit()
-                .foregroundStyle(Theme.paper)
-                .frame(width: 176, height: 56)
-                .background(Theme.charcoal, in: Capsule())
+        // Not set: sage with Primary text. Running or paused: Primary. Last three seconds: flashes
+        // Accent / Primary, faster each second (2, 3, then 5 flashes a second), starting on Accent
+        // with each beep. Ran out: Accent until the next rest starts.
+        let notSet = !timer.isActive && !timer.timedOut
+        TimelineView(.animation(paused: !timer.isEnding)) { context in
+            let fill: Color = timer.timedOut ? Theme.accent
+                : timer.isEnding ? (Self.flashOn(timer: timer, now: context.date) ? Theme.accent : Theme.charcoal)
+                : notSet ? Theme.sage : Theme.charcoal
+            Button(action: action) {
+                TimerText(timer: timer)
+                    .type(.mono(32))
+                    .monospacedDigit()
+                    .foregroundStyle(notSet ? Theme.ink : Theme.paper)
+                    .frame(width: 176, height: 56)
+                    .background(fill, in: Capsule())
+                    .animation(.easeOut(duration: timer.isEnding ? 0.06 : 0.18), value: fill)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Rest timer")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Rest timer")
+    }
+
+    /// True for the Accent half of each flash in the last three seconds.
+    static func flashOn(timer: RestTimer, now: Date) -> Bool {
+        guard let end = timer.endDate else { return true }
+        let left = end.timeIntervalSince(now)
+        guard left > 0 else { return true }
+        let rate: Double = left > 2 ? 2 : left > 1 ? 3 : 5          // flashes a second
+        let into = 1 - (left - floor(left))                           // time since the last beep
+        return Int(into * rate * 2) % 2 == 0
     }
 }
 
@@ -701,96 +1480,156 @@ struct TimerText: View {
     }
 }
 
-/// Timer controls and the End workout button.
-struct TimerCard: View {
-    var onClose: () -> Void
+/// Timer controls and the End workout button, grown out of the timer pill.
+/// Figma "02 Today - Workout 1 - Overlay - Timer Settings": charcoal card 361 × 560 at y 56, radius 40.
+///
+/// Opening is one motion: the plate starts exactly where the pill is (176 × 56 at x 201, y 56;
+/// both share the top edge and the right edge at x 377) and grows to the card, the clock moves
+/// to the middle and scales from 32 to 96 pt, the page fades and the shadow builds up, and the
+/// controls fade in as the plate grows over them. Closing runs the same motion backwards.
+struct TimerOverlay: View {
+    @Binding var isPresented: Bool
+    /// Figma y of the pill it grows from: 56 in the logger header, 132 on the workout list.
+    var pillTop: CGFloat = 56
     var onEndWorkout: () -> Void
 
     @Environment(RestTimer.self) private var timer
     @AppStorage("defaultRestSeconds") private var defaultRest = 120
+    @State private var expanded = false
+    /// Width runs on its own spring, a beat behind the height (see CardMotion.drip).
+    @State private var wide = false
+
+    private static let pill = CGSize(width: 176, height: 56)
+    private static let cardHeight: CGFloat = 560
+    /// Figma y 56 against a safe-area top of 59.
+    private static let top = 56 - Theme.safeTop
 
     var body: some View {
-        ZStack {
-            Theme.background.opacity(0.7)
-                .ignoresSafeArea()
-                .onTapGesture(perform: onClose)
+        GeometryReader { proxy in
+            let cardWidth = proxy.size.width - 2 * Theme.margin
+            ZStack(alignment: .topTrailing) {
+                Theme.background.opacity(expanded ? 0.7 : 0)
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: close)
 
-            // Figma: card from y 58 to 615 over the header, clock 96 pt, End workout at the bottom.
-            VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        Text("TIMER").font(Theme.mono(16))
-                        Spacer()
-                        CloseButton(action: onClose)
-                            .offset(x: 8)
-                    }
-                    .frame(height: 44)
-
-                    TimerText(timer: timer)
-                        .font(Theme.mono(96))
-                        .monospacedDigit()
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 30)
-
-                    HStack {
-                        iconButton("square", label: "Stop") { timer.stop() }
-                        Spacer()
-                        if timer.isPaused {
-                            iconButton("play", label: "Resume") { timer.resume() }
-                        } else {
-                            iconButton("pause", label: "Pause") { timer.pause() }
-                        }
-                        Spacer()
-                        iconButton("arrow.counterclockwise", label: "Restart") {
-                            if timer.totalSeconds > 0 { timer.reset() } else { timer.start(seconds: defaultRest) }
-                        }
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.top, 27)
-
-                    Text("Change")
-                        .font(Theme.label)
-                        .padding(.top, 22)
-                    changeRow(sign: 1)
-                        .padding(.top, 16)
-                    changeRow(sign: -1)
-                        .padding(.top, 28)
+                // The plate: pill → card, anchored at its top-right corner.
+                ZStack(alignment: .topLeading) {
+                    controls
+                        .frame(width: cardWidth, height: Self.cardHeight, alignment: .topLeading)
                 }
-                .padding(.horizontal, 31)
-                .padding(.top, 15)
-                .padding(.bottom, 35)
-                .foregroundStyle(Theme.paper)
-                .background(Theme.charcoal, in: RoundedRectangle(cornerRadius: 36))
-                .shadow(color: .black.opacity(0.2), radius: 20, y: 8)
+                .frame(width: wide ? cardWidth : Self.pill.width,
+                       height: expanded ? Self.cardHeight : Self.pill.height,
+                       alignment: .topTrailing)
+                .background(Theme.charcoal)
+                .clipShape(RoundedRectangle(cornerRadius: expanded ? 40 : Self.pill.height / 2))
+                .cardOutline(cornerRadius: expanded ? 40 : Self.pill.height / 2, shown: expanded)
+                .cardShadow(expanded)
+                .padding(.top, expanded ? Self.top : pillTop - Theme.safeTop)
+                .padding(.trailing, Theme.margin)
 
-                Spacer()
+                // The clock: one 96 pt text, a third of the size in the pill.
+                TimerText(timer: timer)
+                    .type(.mono(96))
+                    .monospacedDigit()
+                    .fixedSize()
+                    .scaleEffect(expanded ? 1 : 1 / 3)
+                    .position(expanded
+                              ? CGPoint(x: proxy.size.width / 2, y: Self.top + 104 + 48)
+                              : CGPoint(x: proxy.size.width - Theme.margin - Self.pill.width / 2,
+                                        y: pillTop - Theme.safeTop + Self.pill.height / 2))
+                    .allowsHitTesting(false)
 
-                Button("End workout", action: onEndWorkout)
-                    .buttonStyle(PillButtonStyle(background: Theme.accent))
+                VStack {
+                    Spacer()
+                    Button("End workout") { close(then: onEndWorkout) }
+                        .buttonStyle(PillButtonStyle(background: Theme.accent))
+                }
+                .padding(.horizontal, Theme.margin)
+                .padding(.bottom, Theme.bottomInset)
+                .ignoresSafeArea(edges: .bottom)
+                .buildIn(3, shown: expanded)
             }
-            .padding(.horizontal, Theme.margin)
-            .padding(.bottom, Theme.bottomInset)
-            .ignoresSafeArea(edges: .bottom)
+            .foregroundStyle(Theme.paper)
+        }
+        .figmaOverlay("timer")
+        .onAppear {
+            withAnimation(CardMotion.drip) { expanded = true }
+            withAnimation(CardMotion.widen) { wide = true }
         }
     }
 
-    private func iconButton(_ name: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: name)
-                .font(.system(size: 42, weight: .ultraLight))
-                .frame(width: 56, height: 56)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
+    private func close() {
+        close(then: {})
     }
 
-    /// "+ 15 60" or "− 15 60". Adding time with no timer running starts one.
+    /// Runs the motion backwards, then removes the overlay so the real pill shows again.
+    private func close(then next: @escaping () -> Void) {
+        withAnimation(CardMotion.pinch) { wide = false }
+        withAnimation(CardMotion.retract) {
+            expanded = false
+        } completion: {
+            isPresented = false
+            next()
+        }
+    }
+
+    /// Everything on the card except the clock, in card coordinates.
+    private var controls: some View {
+        ZStack(alignment: .topLeading) {
+            Group {
+                Text("TIMER")
+                    .type(.mono(16))
+                    .at(32, 32)
+                IconButton(.close, label: "Close", action: close)
+                    .trailing(20, 20)
+            }
+            .buildIn(0, shown: expanded)
+
+            IconButton(.stop, size: 56, label: "Stop") { timer.stop() }
+                .at(32, 232)
+                .buildIn(1, shown: expanded)
+            Group {
+                if timer.isPaused {
+                    Button { timer.resume() } label: {
+                        Image(systemName: "play")
+                            .font(.system(size: 30, weight: .ultraLight))
+                            .frame(width: 56, height: 56)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Resume")
+                } else {
+                    IconButton(.pause, size: 56, label: "Pause") { timer.pause() }
+                }
+            }
+            .centered(232)
+            .buildIn(1, shown: expanded)
+            IconButton(.reset, size: 56, label: "Restart") {
+                if timer.totalSeconds > 0 { timer.reset() } else { timer.start(seconds: defaultRest) }
+            }
+            .trailing(32, 232)
+            .buildIn(1, shown: expanded)
+
+            Text("Change")
+                .type(.rounded(16))
+                .at(32, 312)
+                .buildIn(2, shown: expanded)
+            changeRow(sign: 1)
+                .padding(.top, 352)
+                .buildIn(3, shown: expanded)
+            changeRow(sign: -1)
+                .padding(.top, 456)
+                .buildIn(4, shown: expanded)
+        }
+    }
+
+    /// 24 pt + or − at card x 32, then "15" ending at x 219 and "60" ending at x 329 (Mono 64).
+    /// Adding time with no timer running starts one.
     private func changeRow(sign: Int) -> some View {
-        HStack {
-            Image(systemName: sign > 0 ? "plus" : "minus")
-                .font(.system(size: 22, weight: .ultraLight))
-            Spacer()
+        ZStack(alignment: .topLeading) {
+            IconView(sign > 0 ? .plus : .minus, size: 24)
+                .at(32, 10)
             ForEach([15, 60], id: \.self) { step in
+                let right: CGFloat = step == 15 ? 219 : 329
                 Button {
                     let change = sign * step
                     if !timer.isActive {
@@ -800,34 +1639,15 @@ struct TimerCard: View {
                     }
                 } label: {
                     Text("\(step)")
-                        .font(Theme.mono(64))
-                        .frame(width: 100, alignment: .trailing)
+                        .type(.mono(64))
+                        .frame(width: 78, alignment: .trailing)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(sign > 0 ? "Add \(step) seconds" : "Remove \(step) seconds")
+                .padding(.leading, right - 78)
             }
         }
-    }
-}
-
-// MARK: - Glyphs
-
-/// Thin − and + drawn as 1.5 pt lines, like the sketches (SF Symbols are heavier).
-struct LineGlyph: View {
-    enum Kind { case minus, plus }
-    let kind: Kind
-    let size: CGFloat
-    var weight: CGFloat = 1.5
-
-    var body: some View {
-        ZStack {
-            Rectangle().frame(width: size, height: weight)
-            if kind == .plus {
-                Rectangle().frame(width: weight, height: size)
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
     }
 }
 
@@ -835,7 +1655,7 @@ struct LineGlyph: View {
 
 extension Double {
     /// "37.5", "20.0"
-    var oneDecimal: String { formatted(.number.precision(.fractionLength(1))) }
+    var oneDecimal: String { formatted(.number.locale(.werks).precision(.fractionLength(1))) }
 }
 
 extension Int {

@@ -1,7 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// Name and body measurements, newest value with the change since the one before.
+/// Tracking (was Profile, renamed 20 Dec): body measurements, newest value with the change
+/// since the one before.
 struct ProfileView: View {
     @AppStorage("profileName") private var name = ""
     @Query(sort: \BodyMeasurement.date, order: .reverse) private var measurements: [BodyMeasurement]
@@ -21,52 +22,37 @@ struct ProfileView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ScreenHeader(title: "Profile")
-
-                    Button {
-                        draftName = name
-                        editingName = true
-                    } label: {
-                        // Figma: 196 pt circle at y 144; name starts at x 140, its last line
-                        // ends just above the circle's bottom; lines 31 pt apart.
-                        ZStack(alignment: .bottomLeading) {
-                            Circle()
-                                .fill(Theme.sage)
-                                .frame(width: 196, height: 196)
-                            VStack(alignment: .leading, spacing: -7) {
-                                ForEach(Array(nameLines.enumerated()), id: \.offset) { _, line in
-                                    Text(line)
-                                }
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(title: "Tracking")
+                    .padding(.horizontal, Theme.margin)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        VStack(alignment: .leading, spacing: 32) {
+                            ForEach(Self.rows, id: \.kind) { row in
+                                MeasurementRow(title: row.kind,
+                                               unit: row.unit,
+                                               values: values(of: row.kind))
                             }
-                            .font(Theme.title)
-                            .opacity(name.isEmpty ? 0.5 : 1)
-                            .padding(.leading, 124)
-                            .offset(y: 3)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 23)
-                    .padding(.bottom, 32)
-
-                    Hairline()
-
-                    VStack(alignment: .leading, spacing: 29) {
-                        ForEach(Self.rows, id: \.kind) { row in
-                            MeasurementRow(title: row.kind,
-                                           unit: row.unit,
-                                           values: values(of: row.kind))
+                        // Sketch "11 Tracking 1": first label 30 pt under the header line, 0.5 pt line
+                        // 34 pt under the last value.
+                        .padding(.top, 29.5)
+                        Hairline()
+                            .padding(.top, 34)
+                        NavigationLink {
+                            StrengthView()
+                        } label: {
+                            InfoRow(label: "Compare", value: "Strength", detail: "Squat, bench and deadlift against other lifters")
                         }
+                        .buttonStyle(.plain)
+                        .padding(.top, 24)
                     }
-                    .padding(.top, 21)
+                    .padding(.horizontal, Theme.margin)
                 }
-                .padding(.horizontal, Theme.margin)
             }
             .foregroundStyle(Theme.ink)
             .background(Theme.background.ignoresSafeArea())
+            .figmaOverlay("tracking")
             .toolbar(.hidden, for: .navigationBar)
             .alert("Your name", isPresented: $editingName) {
                 TextField("Name", text: $draftName)
@@ -94,28 +80,29 @@ struct MeasurementRow: View {
     let values: [BodyMeasurement]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
+        // Figma: Rounded 12 labels (date at x 139, "Trend" right), Mono 32 values 8 pt below.
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
                 Text(title)
                     .frame(width: 123, alignment: .leading)
                 if let latest = values.first {
                     Text(latest.date.formatted(.dateTime.day().month(.abbreviated).year(.twoDigits)))
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 Text("Trend")
             }
-            .font(Theme.rounded(12, weight: .light))
+            .type(.rounded(12))
 
-            HStack(alignment: .firstTextBaseline) {
+            HStack(spacing: 0) {
                 if let latest = values.first {
-                    Text("\(latest.value.formatted(.number.precision(.fractionLength(1))))\(unit)")
+                    Text("\(latest.value.formatted(.number.locale(.werks).precision(.fractionLength(1))))\(unit)")
                 } else {
                     Text("No data")
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 Text(trend)
             }
-            .font(Theme.title)
+            .type(.mono(32))
         }
     }
 
@@ -124,7 +111,7 @@ struct MeasurementRow: View {
         guard values.count > 1 else { return "0" }
         let change = values[0].value - values[1].value
         if abs(change) < 0.05 { return "0" }
-        let text = abs(change).formatted(.number.precision(.fractionLength(1)))
+        let text = abs(change).formatted(.number.locale(.werks).precision(.fractionLength(1)))
         return change < 0 ? "−\(text)" : "+\(text)"
     }
 }

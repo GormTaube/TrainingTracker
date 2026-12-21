@@ -7,6 +7,7 @@ struct TodayView: View {
     @Query(filter: #Predicate<Workout> { $0.isActive }, sort: \Workout.date, order: .reverse)
     private var active: [Workout]
     @State private var summary: Workout?
+    @Environment(\.openMenu) private var openMenu
 
     var body: some View {
         NavigationStack {
@@ -17,12 +18,28 @@ struct TodayView: View {
                     .toolbar(.hidden, for: .navigationBar)
             }
         }
-        .sheet(item: $summary) { WorkoutSummaryView(workout: $0) }
+        .fullScreenCover(item: $summary) { workout in
+            // In a stack so an exercise row can open its info page.
+            NavigationStack {
+                WorkoutSummaryView(workout: workout)
+                    .toolbar(.hidden, for: .navigationBar)
+            }
+            // The summary is a full-screen cover, above the app's menu layer: a menu button in
+            // here (an exercise page opened from the summary) would open the menu hidden
+            // behind it. Close the summary first, then open the menu.
+            .environment(\.openMenu) {
+                summary = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { openMenu() }
+            }
+        }
     }
 
-    private func start() {
+    /// Starts a workout; from a plan it comes filled with the planned exercises and sets.
+    private func start(_ planned: PlanWorkout?) {
         let now = Date()
-        context.insert(Workout(date: now, startedAt: now, isActive: true))
+        let workout = Workout(date: now, startedAt: now, isActive: true)
+        context.insert(workout)
+        if let planned { workout.fill(from: planned, in: context) }
         try? context.save()
     }
 
@@ -30,8 +47,28 @@ struct TodayView: View {
         let end = Date()
         workout.finishedAt = end
         workout.isActive = false
-        try? context.save()
+        // Sets that were planned but never logged don't belong to the finished workout, so an
+        // exercise with nothing logged drops out of the summary and History.
+        for set in workout.sets where !set.isDone {
+            context.delete(set)
+        }
+        // The added-exercise list only matters while training; groups now come from logged sets.
+        for entry in workout.entries {
+            context.delete(entry)
+        }
         restTimer.stop()
+        // Nothing logged: no summary, and the empty workout isn't kept (or sent to Health).
+        if !workout.sets.contains(where: \.isDone) {
+            context.delete(workout)
+            try? context.save()
+            return
+        }
+        // A planned workout that was trained passes the turn to the plan's next workout.
+        if let name = workout.planWorkoutName {
+            let plans = (try? context.fetch(FetchDescriptor<Plan>(predicate: #Predicate { $0.isCurrent }))) ?? []
+            plans.first?.advance(past: name)
+        }
+        try? context.save()
         summary = workout
 
         let start = workout.startedAt ?? workout.date
@@ -46,102 +83,193 @@ struct TodayView: View {
 // MARK: - Before START
 
 struct StartView: View {
-    var onStart: () -> Void
+    var onStart: (PlanWorkout?) -> Void
 
     @Environment(\.showScreen) private var showScreen
     @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date, order: .reverse)
     private var workouts: [Workout]
+    @Query(filter: #Predicate<Plan> { $0.isCurrent }, sort: \Plan.createdAt, order: .reverse)
+    private var plans: [Plan]
+    /// Weekly check-in (was "Check-ins" on the plan sketch): last week's numbers, once a week.
+    @State private var checkIn: WeekReport?
 
+    /// Sketch "01 Today - Start 2/4/6" (19 Dec): Last workout and Training streak rows under the
+    /// header, then at the bottom what today is (Today · exercises · sets, the day's name in
+    /// Rounded 64) above Start now. Until a plan is set it says No plan set, which opens Plan.
     var body: some View {
         let streak = Streak(workouts: workouts)
         VStack(alignment: .leading, spacing: 0) {
-            ScreenHeader(title: "Today")
+            ScreenHeader(title: "Workout")
 
-            // Figma: first big number's cap at y 317, the second's at y 529.
-            Color.clear.frame(height: workouts.isEmpty ? 140 : 180)
-
-            if workouts.isEmpty {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("No workouts yet")
-                        .font(Theme.rounded(40, weight: .light))
-                    Text("Press Start to log your first one, or bring in your FitNotes 2 history.")
-                        .font(Theme.label)
-                        .foregroundStyle(Theme.secondaryInk)
-                    NavigationLink {
-                        ImportView()
-                    } label: {
-                        HStack {
-                            Text("Import training data").font(Theme.mono(17))
-                            Spacer()
-                            Image(systemName: "arrow.right").font(.system(size: 24, weight: .ultraLight))
-                        }
-                    }
-                    .buttonStyle(.plain)
+            if let last = workouts.first {
+                NavigationLink {
+                    WorkoutSummaryView(workout: last, style: .detail)
+                } label: {
+                    InfoRow(label: "Last workout",
+                            value: last.date.daysAgoText.lowercased() == "today" ? "Today" : last.date.daysAgoText,
+                            detail: Self.lastDetail(last))
                 }
-            } else {
+                .buttonStyle(.plain)
+                .padding(.top, 23)
+
                 Button { showScreen(.history) } label: {
-                    BigStat(value: streak.weeks == 1 ? "1 week" : "\(streak.weeks) weeks",
-                            labels: ["Your streak",
-                                     streak.workouts == 1 ? "1 workout" : "\(streak.workouts) workouts",
-                                     streak.time])
+                    InfoRow(label: "Training streak",
+                            value: streak.weeks == 1 ? "1 week" : "\(streak.weeks) weeks",
+                            detail: "\(streak.workouts) workouts, \(streak.time)")
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 32)
+            } else {
+                NavigationLink {
+                    ImportView()
+                } label: {
+                    InfoRow(label: "No workouts yet", value: "Import training data",
+                            detail: "Bring in your FitNotes 2 history")
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 23)
+            }
+
+            Spacer(minLength: 24)
+
+            if let plan = plans.first, let next = plan.next {
+                planned(plan: plan, next: next)
+            } else {
+                // Sketch "01 Today - Start 5": with no plan, today invites setting one up.
+                Button { showScreen(.plan) } label: {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Today").type(.rounded(16))
+                        Text("No plan set")
+                            .type(.rounded(32))
+                            .padding(.top, 16)
+                        Text("Click to setup a plan")
+                            .type(.rounded(12))
+                            .padding(.top, 8)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
 
-                Color.clear.frame(height: 101)
-
-                if let last = workouts.first {
-                    NavigationLink {
-                        WorkoutDetailView(workout: last)
-                    } label: {
-                        BigStat(value: last.date.daysAgoText,
-                                labels: ["Last workout",
-                                         last.groups.count == 1 ? "1 exercise" : "\(last.groups.count) exercises",
-                                         last.sets.count == 1 ? "1 set" : "\(last.sets.count) sets"])
-                    }
-                    .buttonStyle(.plain)
-                }
+                Button("Start a workout") { onStart(nil) }
+                    .buttonStyle(PillButtonStyle())
+                    .padding(.top, 68)
             }
-
-            Spacer()
-
-            Button("Start", action: onStart)
-                .buttonStyle(PillButtonStyle())
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, Theme.margin)
         .padding(.bottom, Theme.bottomInset)
         .ignoresSafeArea(edges: .bottom)
         .background(Theme.background.ignoresSafeArea())
+        .figmaOverlay("today")
+        .overlay {
+            if let report = checkIn {
+                CheckInCard(report: report) { checkIn = nil }
+            }
+        }
+        .onAppear {
+            guard checkIn == nil, CheckIn.isDue() else { return }
+            if let report = WeekReport.lastWeek(workouts: workouts, plan: plans.first) {
+                checkIn = report
+            } else {
+                CheckIn.markSeen()
+            }
+        }
+    }
+
+    /// Sketches "01 Today - Start 2/4/6": Today with the workout's exercises (x 139) and sets
+    /// (right), its name in Rounded 64 (long names wrap), Start now. On a rest day by the plan's
+    /// cadence: "Rest day" and "Workout anyway", which starts the next workout all the same.
+    @ViewBuilder private func planned(plan: Plan, next: PlanWorkout) -> some View {
+        let dates = workouts.map(\.date)
+        let rest = plan.cadence.isRestDay(workouts: dates)
+        // With a plan the block is plain text (Gorm, 20 Dec); on a rest day it says when the
+        // next workout is due.
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .topLeading) {
+                Text("Today").type(.rounded(16))
+                if rest {
+                    Text("Next workout \(Cadence.dayText(plan.cadence.nextTrainingDay(workouts: dates)))")
+                        .type(.rounded(16))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                } else {
+                    Text("\(next.items.count) exercises").type(.rounded(16))
+                        .padding(.leading, 123)
+                    Text("\(next.setCount) sets").type(.rounded(16))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+            Text(rest ? "Rest day" : next.name)
+                .type(.rounded(64))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 12)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+
+        Button(rest ? "Workout anyway" : "Start now") { onStart(next) }
+            .buttonStyle(PillButtonStyle())
+            .padding(.top, 60)
+    }
+
+    /// "6 exercises, 24 sets, 53min"
+    private static func lastDetail(_ w: Workout) -> String {
+        let sets = w.sets.filter(\.isDone).count
+        var parts = ["\(w.groups.count) \(w.groups.count == 1 ? "exercise" : "exercises")",
+                     "\(sets) \(sets == 1 ? "set" : "sets")"]
+        if let d = w.duration { parts.append("\(Int(d / 60))min") }
+        return parts.joined(separator: ", ")
     }
 }
 
-/// Big number with an arrow, and a row of small labels under it.
+/// Rounded 12 label, Mono 16 value 16 pt below, Rounded 12 detail 8 pt below that, and a 24 pt
+/// arrow on the right level with the value (sketch "01 Today - Start 2").
+struct InfoRow: View {
+    let label: String
+    let value: String
+    let detail: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label).type(.rounded(12))
+            HStack(spacing: 0) {
+                Text(value).type(.mono(16))
+                Spacer(minLength: 8)
+                IconView(.arrowRight, size: 24)
+            }
+            .frame(height: 16)
+            .padding(.top, 16)
+            Text(detail).type(.rounded(12)).padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Big number with an arrow, and a row of small labels 24 pt under it.
 struct BigStat: View {
     let value: String
-    /// Three labels: left, middle (starts at x 140) and right.
+    /// Three labels: left, middle (at Figma x 139) and right.
     let labels: [String]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text(value)
-                    .font(Theme.rounded(66, weight: .light))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Spacer()
-                Image(systemName: "arrow.right")
-                    .font(.system(size: 30, weight: .ultraLight))
-                    .padding(.trailing, 7)
-            }
+        ZStack(alignment: .topLeading) {
+            Text(value)
+                .type(.rounded(64))
+                .minimumScaleFactor(0.6)
+                .padding(.trailing, 56)
+            IconView(.arrowRight)
+                .trailing(0, 15)
             HStack(spacing: 0) {
                 Text(labels.first ?? "")
-                    .frame(width: 124, alignment: .leading)
+                    .frame(width: 123, alignment: .leading)
                 if labels.count > 1 { Text(labels[1]) }
-                Spacer()
+                Spacer(minLength: 0)
                 if labels.count > 2 { Text(labels[2]) }
             }
-            .font(Theme.label)
+            .type(.rounded(16))
+            .padding(.top, 88)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
 }
@@ -197,54 +325,310 @@ extension Date {
 
 // MARK: - After FINISH
 
+/// Figma "04 Workout done 2": totals, new records, exercises and a note,
+/// in a column from x 48 to 345 with 0.5 pt lines between the sections.
+/// Figma "04 Workout done 1" (style .summary, after Finish) and "08 Workout detail 1"
+/// (style .detail, from History: back arrow, the date as title, start and end times).
 struct WorkoutSummaryView: View {
-    let workout: Workout
+    enum Style { case summary, detail }
+
+    @Bindable var workout: Workout
+    var style: Style = .summary
     @Environment(\.dismiss) private var dismiss
+    @State private var editingNote = false
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    LabeledContent("Duration", value: Duration.seconds(workout.duration ?? 0)
-                        .formatted(.time(pattern: .hourMinute)))
-                    LabeledContent("Exercises", value: "\(workout.groups.count)")
-                    LabeledContent("Sets done", value: "\(workout.sets.filter(\.isDone).count)")
-                    LabeledContent("Volume", value: "\(workout.volume.clean) kg")
-                    LabeledContent("Apple Health", value: workout.savedToHealth ? "Saved" : "Saving…")
-                }
-
-                let records = personalRecords
-                if !records.isEmpty {
-                    Section("New records") {
-                        ForEach(records, id: \.self) { Text($0) }
+        VStack(spacing: 0) {
+            Group {
+                if style == .summary {
+                    ScreenHeader(title: "Summary") {
+                        IconButton(.close, label: "Close") { dismiss() }
                     }
-                }
-
-                Section("Exercises") {
-                    ForEach(workout.groups) { group in
-                        VStack(alignment: .leading) {
-                            Text(group.title)
-                            Text(group.sets.map(\.summary).joined(separator: ", "))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                } else {
+                    ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
                 }
             }
-            .navigationTitle("Workout done")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } }
+            .padding(.horizontal, Theme.margin)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if style == .detail {
+                        // Mono 32 date 24 pt under the line, the year in Rounded 16 on the right.
+                        HStack(alignment: .top, spacing: 0) {
+                            Text(workout.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                                .type(.mono(32))
+                            Spacer(minLength: 8)
+                            Text(workout.date.formatted(.dateTime.year())).type(.rounded(16))
+                                .padding(.top, 5)
+                        }
+                        .padding(.top, 24)
+                    }
+                    VStack(spacing: 8) {
+                        if style == .detail {
+                            if let start = workout.startedAt {
+                                totalRow("Started", start.formatted(date: .omitted, time: .shortened))
+                            }
+                            if let end = workout.finishedAt {
+                                totalRow("Ended", end.formatted(date: .omitted, time: .shortened))
+                            }
+                        }
+                        if workout.duration != nil || style == .summary {
+                            totalRow("Duration", Duration.seconds(workout.duration ?? 0).hoursMinutes)
+                        }
+                        totalRow("Exercises", "\(workout.groups.count)")
+                        totalRow("Sets done", "\(workout.sets.filter(\.isDone).count)")
+                        totalRow("Volume", "\(workout.volume.formatted(.number.locale(.werks).precision(.fractionLength(0...1))))kg")
+                        if style == .summary {
+                            totalRow("Apple Health", workout.savedToHealth ? "Saved" : "Saving…")
+                        }
+                    }
+                    .padding(.top, style == .summary ? 15 : 23)
+                    .padding(.bottom, 24)
+
+                    let records = personalRecords
+                    if !records.isEmpty {
+                        Hairline()
+                        section("New record", icon: .star) {
+                            VStack(alignment: .leading, spacing: 24) {
+                                ForEach(records, id: \.name) { record in
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Text(record.name.uppercased()).type(.mono(16))
+                                        HStack(spacing: 0) {
+                                            Text("EST. 1RM").type(.rounded(16))
+                                            Spacer(minLength: 0)
+                                            Text("\(record.oneRepMax.clean)kg").type(.mono(16))
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(.top, 12)
+                            .padding(.bottom, 24)
+                        }
+                    }
+
+                    Hairline()
+                    section("Exercises") {
+                        VStack(alignment: .leading, spacing: 24) {
+                            ForEach(workout.groups) { group in
+                                // Each exercise opens its info page (Gorm, 19/20 Dec), in the summary too.
+                                NavigationLink {
+                                    ExerciseDetailView(exercise: group.exercise, startVariant: group.variant?.name)
+                                } label: {
+                                    groupRow(group)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.top, 30)
+                        .padding(.bottom, 32)
+                    }
+
+                    Hairline()
+                    section("Notes") {
+                        Button {
+                            editingNote = true
+                        } label: {
+                            HStack(spacing: 0) {
+                                Text(workout.notes.isEmpty ? "How was the session?" : workout.notes)
+                                    .type(.rounded(16))
+                                Spacer(minLength: 8)
+                                IconView(workout.notes.isEmpty ? .commentAdd : .comment, size: 16)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 16)
+                        .padding(.bottom, 32)
+                    }
+
+                    Hairline()
+                    Text("Labor omnia vincit")
+                        .type(.rounded(12))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.top, 15.5)
+                }
+                .padding(.horizontal, 48)
+                .padding(.bottom, 32)
+            }
+        }
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .figmaOverlay(style == .summary ? "summary" : "workout-detail")
+        .overlay {
+            if editingNote {
+                NotesCard(text: workout.notes) { workout.notes = $0 } onClosed: { editingNote = false }
             }
         }
     }
 
+    /// Rounded 16 label, Mono 16 value ending at x 345; rows 24 pt apart.
+    private func totalRow(_ label: String, _ value: String) -> some View {
+        HStack(spacing: 0) {
+            Text(label).type(.rounded(16))
+            Spacer(minLength: 0)
+            Text(value).type(.mono(16))
+        }
+    }
+
+    /// Rounded 12 section label 15.5 pt under the line, with an optional 16 pt icon on the right.
+    /// One exercise: name with trend arrow, its sets, then numbered set notes.
+    private func groupRow(_ group: ExerciseGroup) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                GroupDot(group: group.exercise.category?.name)
+                Text(group.title.uppercased())
+                    .type(.mono(16))
+                    .padding(.leading, 12)
+                Spacer(minLength: 8)
+                // Opens the exercise's info page (Gorm, 20 Dec: no trend arrows).
+                IconView(.arrowRight, size: 16)
+            }
+            let done = group.sets.filter(\.isDone)
+            Text(done.map(\.summary).joined(separator: ", "))
+                .type(.rounded(12))
+                .padding(.leading, 25)
+            // Set notes (sketch "04 Workout done 4"): "1. Pain in left shoulder",
+            // numbered by the set they were added on.
+            ForEach(Array(done.enumerated()), id: \.element.persistentModelID) { index, set in
+                if !set.notes.isEmpty {
+                    Text("\(index + 1). \(set.notes)")
+                        .type(.rounded(12))
+                        .padding(.leading, 25)
+                        .padding(.top, 3)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private func section<Content: View>(_ title: String, icon: AppIcon? = nil,
+                                        @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Text(title).type(.rounded(12))
+                Spacer(minLength: 0)
+                if let icon { IconView(icon, size: 16) }
+            }
+            .frame(height: 12)
+            .padding(.top, 15.5)
+            content()
+        }
+    }
+
+    private struct Record {
+        let name: String
+        let oneRepMax: Double
+    }
+
     /// Exercises where today's best estimated 1RM beats every earlier day.
-    private var personalRecords: [String] {
+    private var personalRecords: [Record] {
         workout.groups.compactMap { group in
             let best = group.sets.filter(\.isDone).map(\.estimatedOneRepMax).max() ?? 0
             let before = group.exercise.bestOneRepMax(variant: group.variant, before: workout.date)
             guard best > 0, before > 0, best > before else { return nil }
-            return "\(group.title): est. 1RM \(best.clean) kg (was \(before.clean))"
+            return Record(name: group.title, oneRepMax: best)
         }
+    }
+}
+
+extension Duration {
+    /// "1h 04m"
+    var hoursMinutes: String {
+        let minutes = Int(components.seconds / 60)
+        return "\(minutes / 60)h " + String(format: "%02dm", minutes % 60)
+    }
+}
+
+// MARK: - Add notes (Figma "04 Workout done 3")
+
+/// Sage card at y 192 (361 × 288): ADD NOTES with an X, a bordered 93 pt text field and a Save
+/// pill. Opens like the other cards; the page behind fades to 30 %.
+struct NotesCard: View {
+    var title = "Add notes"
+    var placeholder = "How was the session?"
+    let text: String
+    /// Pill label ("Save and use" when naming a split).
+    var action = "Save"
+    /// One-line field (56 pt) for a name instead of the 93 pt note field.
+    var singleLine = false
+    var onSave: (String) -> Void
+    var onClosed: () -> Void
+
+    @State private var draft = ""
+    @State private var shown = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Theme.background.opacity(shown ? 0.7 : 0)
+                .ignoresSafeArea()
+                .onTapGesture { close() }
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 0) {
+                    Text(title.uppercased())
+                        .type(.mono(16))
+                    Spacer(minLength: 8)
+                    // Figma: 40 pt X centred on the title, 20 pt in from the card's right edge.
+                    IconButton(.close, label: "Close") { close() }
+                        .padding(.trailing, -12)
+                }
+                .frame(height: 16)
+                .buildIn(0, shown: shown)
+
+                field
+                    .font(Theme.rounded(16)).tracking(0.16)
+                    .tint(Theme.accent)
+                    .focused($focused)
+                    .padding(16)
+                    .frame(height: singleLine ? 56 : 93, alignment: singleLine ? .leading : .topLeading)
+                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.ink, lineWidth: 1))
+                    .padding(.top, 35)
+                    .buildIn(1, shown: shown)
+
+                Button(action) {
+                    onSave(draft)
+                    close()
+                }
+                .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                .padding(.top, 16)
+                .buildIn(2, shown: shown)
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(Theme.ink)
+            .background(Theme.sage, in: RoundedRectangle(cornerRadius: 40))
+            .cardOutline(cornerRadius: 40)
+            .cardShadow(shown)
+            .scaleEffect(shown ? 1 : 0.94, anchor: .top)
+            .offset(y: shown ? 0 : 24)
+            .opacity(shown ? 1 : 0)
+            .padding(.horizontal, Theme.margin)
+            .padding(.top, 192 - Theme.safeTop)
+        }
+        .onAppear {
+            draft = text
+            withAnimation(CardMotion.open) { shown = true }
+            focused = true
+        }
+    }
+
+    @ViewBuilder private var field: some View {
+        let prompt = Text(placeholder).foregroundStyle(Theme.ink.opacity(0.4))
+        if singleLine {
+            TextField("", text: $draft, prompt: prompt)
+                .lineLimit(1)
+                .submitLabel(.done)
+        } else {
+            TextField("", text: $draft, prompt: prompt, axis: .vertical)
+                .lineLimit(3...)
+        }
+    }
+
+    private func close() {
+        focused = false
+        withAnimation(CardMotion.close) { shown = false } completion: { onClosed() }
     }
 }

@@ -1,10 +1,11 @@
 import SwiftUI
+import SwiftData
 
 /// The screens reachable from the menu.
 enum AppScreen: String, CaseIterable, Identifiable {
-    case today = "Today"
-    case profile = "Profile"
-    case exercises = "Exercises"
+    case today = "Workout"
+    case tracking = "Tracking"
+    case plan = "Plan"
     case history = "History"
     case settings = "Settings"
 
@@ -19,82 +20,205 @@ extension EnvironmentValues {
 }
 
 /// Shows one screen at a time; the menu replaces the old tab bar.
+/// The menu slides in from the right over the whole screen while the header's menu icon
+/// morphs into the close icon (and back on close).
 struct RootView: View {
     @State private var screen: AppScreen = .today
+    /// The menu is on screen (also while it slides out).
+    @State private var menuShown = false
+    /// Drives the slide and the icon morph.
     @State private var menuOpen = false
 
-    var body: some View {
-        ZStack {
-            current
-                .environment(\.openMenu, {
-                    withAnimation(.easeOut(duration: 0.2)) { menuOpen = true }
-                })
-                .environment(\.showScreen, { screen = $0 })
+    /// Critically damped: no overshoot, so the menu never pulls away from the right edge.
+    private static let slideIn = Animation.spring(response: 0.5, dampingFraction: 1)
+    private static let slideOut = Animation.timingCurve(0.45, 0, 0.25, 1, duration: 0.38)
 
-            if menuOpen {
-                AppMenu(current: screen) { picked in
-                    if let picked { screen = picked }
-                    withAnimation(.easeOut(duration: 0.2)) { menuOpen = false }
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .topTrailing) {
+                // Base A shows around the page while it recedes.
+                Theme.background.ignoresSafeArea()
+
+                // The page steps back to 92 % and fades a little as the menu slides over it.
+                // Pages run to the bottom edge themselves (bottom pills sit 16 pt above it, as in
+                // Figma). Ignoring the bottom inset here as well keeps that stable: without it the
+                // pill jumped up by the home-indicator inset when the menu started to open.
+                current
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .environment(\.openMenu, openMenu)
+                    .environment(\.showScreen, { screen = $0 })
+                    .scaleEffect(menuOpen ? 0.92 : 1)
+                    .opacity(menuOpen ? 0.6 : 1)
+
+                if menuShown {
+                    AppMenu(current: screen) { picked in
+                        if let picked { screen = picked }
+                        closeMenu()
+                    }
+                    // The cards' large soft shadow, cast to the left from the menu's edge.
+                    .shadow(color: .black.opacity(0.18), radius: 14, x: -18, y: 0)
+                    .shadow(color: .black.opacity(0.08), radius: 40, x: -40, y: 0)
+                    .offset(x: menuOpen ? 0 : proxy.size.width + proxy.safeAreaInsets.trailing + 80)
+                    .zIndex(1)
+
+                    // One icon on top of both: menu (ink) → close (paper), in step with the slide.
+                    Button(action: closeMenu) {
+                        MenuMorphIcon(open: menuOpen)
+                            .foregroundStyle(menuOpen ? Theme.paper : Theme.ink)
+                            .frame(width: 40, height: 40)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close menu")
+                    .padding(.top, 64 - Theme.safeTop)
+                    .padding(.trailing, Theme.margin)
+                    .zIndex(2)
                 }
-                .transition(.opacity)
-                .zIndex(1)
             }
+        }
+        // The whole shell runs to the bottom edge, menu or not, so no page ever sees the
+        // home-indicator inset come and go (the Start new / Log set pills jumped when the menu
+        // was added or removed). Pages keep their own 16 pt gap to the edge, as in Figma.
+        .ignoresSafeArea(.container, edges: .bottom)
+        .preference(key: MenuOpenKey.self, value: menuOpen)
+    }
+
+    private func openMenu() {
+        menuShown = true
+        DispatchQueue.main.async {
+            withAnimation(Self.slideIn) { menuOpen = true }
+        }
+    }
+
+    private func closeMenu() {
+        withAnimation(Self.slideOut) {
+            menuOpen = false
+        } completion: {
+            menuShown = false
         }
     }
 
     @ViewBuilder private var current: some View {
         switch screen {
         case .today: TodayView()
-        case .profile: ProfileView()
-        case .exercises: ExercisesView()
+        case .tracking: ProfileView()
+        case .plan: PlanView()
         case .history: HistoryView()
         case .settings: SettingsView()
         }
     }
 }
 
-/// Full-screen charcoal menu.
+/// Full-screen charcoal menu (Figma "01 Today - Start 1 - Menu").
 struct AppMenu: View {
     let current: AppScreen
+    @Query(filter: #Predicate<Workout> { $0.isActive }) private var active: [Workout]
     /// Called with the picked screen, or nil when closed.
     var onClose: (AppScreen?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Same geometry as ScreenHeader: hairline at y 120, rows 124 pt apart.
-            VStack(spacing: 14) {
-                HStack {
-                    Spacer()
-                    Button { onClose(nil) } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 28, weight: .ultraLight))
-                            .padding(.trailing, 6)
-                            .frame(width: 44, height: 44, alignment: .trailing)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Close menu")
-                }
-                .frame(height: 44)
-                Hairline(color: Theme.paper)
+            // The close icon is RootView's morphing icon, drawn on top of this header.
+            ScreenHeader(title: "", lineColor: Theme.paper) {
+                Color.clear.frame(width: 40, height: 40)
             }
-            .padding(.top, 2)
 
-            ForEach(AppScreen.allCases) { screen in
+            // Figma: 0.5 pt lines every 124 pt from y 244; Mono 32 names centred
+            // between them, 1 pt in from the margin.
+            ForEach(Array(AppScreen.allCases.enumerated()), id: \.element) { index, screen in
                 Button { onClose(screen) } label: {
-                    Text(screen.rawValue)
-                        .font(Theme.title)
-                        .padding(.leading, 2)
-                        .frame(maxWidth: .infinity, minHeight: 123, alignment: .leading)
+                    label(for: screen)
+                        .padding(.leading, 1)
+                        .frame(maxWidth: .infinity,
+                               minHeight: index == 0 ? 123 : 123.5,
+                               maxHeight: index == 0 ? 123 : 123.5,
+                               alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                Hairline(color: Theme.paper.opacity(0.5))
+                Hairline(color: Theme.paper)
             }
-            Spacer()
+            Spacer(minLength: 0)
         }
         .foregroundStyle(Theme.paper)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.charcoal.ignoresSafeArea())
+        .background(Theme.charcoal.padding(.trailing, -60).ignoresSafeArea())  // spare width past the right edge
+        .figmaOverlay("menu")
+    }
+
+    /// Sketch "01 Menu - Workout started": while a workout runs, its entry reads "Started Workout"
+    /// in Accent, with an Accent dot, "Duration" and the live elapsed time on the right.
+    @ViewBuilder private func label(for screen: AppScreen) -> some View {
+        if screen == .today, let workout = active.first {
+            let start = workout.startedAt ?? workout.date
+            HStack(alignment: .top, spacing: 0) {
+                Text("Started\nWorkout")
+                    .type(.mono(32))
+                    .foregroundStyle(Theme.accent)
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Circle().fill(Theme.accent).frame(width: 12, height: 12)
+                    Text("Duration").type(.rounded(12)).padding(.top, 13)
+                    TimelineView(.periodic(from: start, by: 1)) { context in
+                        Text(Self.elapsed(from: start, to: context.date))
+                            .type(.mono(16))
+                            .monospacedDigit()
+                    }
+                    .padding(.top, 6)
+                }
+                .padding(.top, 5)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            Text(screen.rawValue).type(.mono(32))
+        }
+    }
+
+    private static func elapsed(from start: Date, to now: Date) -> String {
+        let s = max(0, Int(now.timeIntervalSince(start)))
+        return String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+    }
+}
+
+/// The Figma menu icon (three 2 pt lines, the middle one shorter) that folds into the close
+/// icon: the outer lines meet in the middle and turn 45°, the middle one shrinks away. The
+/// top line is two pieces, so the close icon gets its cut where the "\\" line passes under "/".
+struct MenuMorphIcon: View {
+    var open: Bool
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            // Top line → "\\": x 4–20 + 20–36 closed; 1.6–16.5 and 19–38.4 open (the gap is the cut).
+            ZStack(alignment: .topLeading) {
+                piece(x: open ? 1.6 : 4, width: open ? 14.9 : 16, leading: true, trailing: open)
+                piece(x: open ? 19 : 20, width: open ? 19.4 : 16, leading: false, trailing: true)
+            }
+            .frame(width: 40, height: 2, alignment: .topLeading)
+            .rotationEffect(.degrees(open ? 45 : 0))
+            .offset(y: open ? 19 : 9)
+
+            // Middle line shrinks to the right.
+            piece(x: 12, width: 24, leading: true, trailing: true)
+                .scaleEffect(x: open ? 0.001 : 1, y: 1, anchor: .trailing)
+                .opacity(open ? 0 : 1)
+                .frame(width: 40, height: 2, alignment: .topLeading)
+                .offset(y: 19)
+
+            // Bottom line → "/".
+            piece(x: open ? 1.6 : 4, width: open ? 36.8 : 32, leading: true, trailing: true)
+                .frame(width: 40, height: 2, alignment: .topLeading)
+                .rotationEffect(.degrees(open ? -45 : 0))
+                .offset(y: open ? 19 : 29)
+        }
+        .frame(width: 40, height: 40, alignment: .topLeading)
+    }
+
+    /// A 2 pt line from x to x + width, with rounded ends where asked.
+    private func piece(x: CGFloat, width: CGFloat, leading: Bool, trailing: Bool) -> some View {
+        UnevenRoundedRectangle(topLeadingRadius: leading ? 1 : 0, bottomLeadingRadius: leading ? 1 : 0,
+                               bottomTrailingRadius: trailing ? 1 : 0, topTrailingRadius: trailing ? 1 : 0)
+            .frame(width: width, height: 2)
+            .offset(x: x)
     }
 }
