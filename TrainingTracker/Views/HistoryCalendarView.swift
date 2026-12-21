@@ -211,7 +211,43 @@ struct HistoryCalendarView: View {
             Spacer(minLength: 0)
             IconButton(.chevronRight, size: 24, label: "Next month") { step(1) }
         }
+        .overlay(alignment: todaySide == .some(.trailing) ? .trailing : .leading) {
+            if let side = todaySide {
+                Button("Today", action: goToday)
+                    .type(.mono(16))
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 32) // 48 pt from the screen edge
+                    .transition(.opacity.combined(with: .offset(x: side == .trailing ? 12 : -12)))
+                    .id(side == .trailing)
+            }
+        }
+        .animation(CardMotion.open, value: todaySide)
         .padding(.top, 49)
+    }
+
+    /// "Today" (Gorm, 21 Dec) shows once you've browsed away from this month or picked another
+    /// day: on the right while looking at the past (towards today), on the left for the future.
+    private var todaySide: HorizontalEdge? {
+        let today = calendar.startOfDay(for: .now)
+        guard let thisMonth = calendar.dateInterval(of: .month, for: today)?.start else { return nil }
+        if month == thisMonth {
+            if calendar.isDate(day, inSameDayAs: today) { return nil }
+            return day < today ? .trailing : .leading
+        }
+        return month < thisMonth ? .trailing : .leading
+    }
+
+    /// Back to this month (sliding the right way) with today picked.
+    private func goToday() {
+        let today = calendar.startOfDay(for: .now)
+        guard let thisMonth = calendar.dateInterval(of: .month, for: today)?.start else { return }
+        direction = thisMonth > month ? 1 : -1
+        DispatchQueue.main.async {
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) {
+                month = thisMonth
+                day = today
+            }
+        }
     }
 
     /// Sets the direction first, then changes the month on the next run loop, so the leaving
