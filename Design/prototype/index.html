@@ -216,7 +216,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v64 · 21 Dec 10:24).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v65 · 21 Dec 10:26).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -521,8 +521,8 @@ function histTotal(){
  const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
  /* The calendar is one block (#calblk) so it can slide when the day's entries change height;
     the label (#callab) and the dots (#caldots) slide sideways on a month change. */
- const cal=ibtn('chevron-left',16,0,24,'calm:-1','Previous month')+`<div id="callab" class="a r16" style="left:0;width:393px;text-align:center;pointer-events:none;top:4px">${months[C.m]}</div>`+ibtn('chevron-right',353,0,24,'calm:1','Next month')
-  /* Gorm 21 Dec: month name Rounded 16, weekday letters (Rounded 12) 39 pt under the bar, dots 60 pt under it. */
+ const cal=ibtn('chevron-left',16,0,24,'calm:-1','Previous month')+`<div id="callab" class="a m16" style="left:0;width:393px;text-align:center;pointer-events:none;top:4px">${months[C.m]}</div>`+ibtn('chevron-right',353,0,24,'calm:1','Next month')
+  /* Gorm 21 Dec: month name Mono 16, weekday letters (Rounded 12) 39 pt under the bar, dots 60 pt under it. */
   +['M','T','W','T','F','S','S'].map((l,i)=>`<div class="a r12" style="left:${16+DP*i}px;top:39px;width:${DS}px;text-align:center;pointer-events:none">${l}</div>`).join('');
  const first=(new Date(C.y,C.m,1).getDay()+6)%7,days=new Date(C.y,C.m+1,0).getDate();let dots='';
  for(let d=1;d<=days;d++){const i=first+d-1,cx=16+DP*(i%7),cy=60+DP*Math.floor(i/7),k=key(C.y,C.m,d);
@@ -752,7 +752,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v64 · 21 Dec 10:24</div>`;
+ h+=status(dark)+`<div id="ver">v65 · 21 Dec 10:26</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }

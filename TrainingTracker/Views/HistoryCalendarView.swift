@@ -193,7 +193,7 @@ struct HistoryCalendarView: View {
 
     // MARK: Month
 
-    /// Chevrons (24 pt) at the edges, month name (Rounded 16) centred, 49 pt under the day.
+    /// Chevrons (24 pt) at the edges, month name (Mono 16, Gorm 21 Dec) centred, 49 pt under the day.
     private var monthBar: some View {
         HStack(spacing: 0) {
             IconButton(.chevronLeft, size: 24, label: "Previous month") { step(-1) }
@@ -201,7 +201,7 @@ struct HistoryCalendarView: View {
             // The name slides the same way as the dots, 60 pt, and fades.
             ZStack {
                 Text(month.formatted(.dateTime.month(.wide)) + (calendar.isDate(month, equalTo: .now, toGranularity: .year) ? "" : " \(calendar.component(.year, from: month))"))
-                    .type(.rounded(16))
+                    .type(.mono(16))
                     .id(month)
                     .transition(.asymmetric(
                         insertion: .offset(x: 60 * direction).combined(with: .opacity),
