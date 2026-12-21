@@ -8,21 +8,29 @@ final class HealthService {
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
-    /// Shows the Health permission sheet the first time. Returns false if Health isn't available.
+    /// Health only tells an app whether it may WRITE a type, so "connected" = may save workouts.
+    var status: HKAuthorizationStatus {
+        isAvailable ? store.authorizationStatus(for: HKObjectType.workoutType()) : .sharingDenied
+    }
+
+    var isConnected: Bool { status == .sharingAuthorized }
+
+    /// Shows the Health permission sheet the first time (iOS never shows it again after that).
+    /// Returns whether workouts may now be saved; finishing the sheet without allowing is false.
     func requestAccess() async -> Bool {
         guard isAvailable else { return false }
         do {
             try await store.requestAuthorization(toShare: [HKObjectType.workoutType()],
                                                  read: [HKQuantityType(.bodyMass)])
-            return true
         } catch {
             return false
         }
+        return isConnected
     }
 
     /// Saves a strength training workout from START to FINISH.
     func saveStrengthWorkout(start: Date, end: Date) async -> Bool {
-        guard await requestAccess() else { return false }
+        guard isConnected else { return false }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
         let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())

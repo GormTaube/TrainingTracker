@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 /// on the right, Rounded 12 notes under a row.
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("defaultRestSeconds") private var defaultRest = 120
     @AppStorage("healthConnected") private var healthConnected = false
     @AppStorage("appearance") private var appearance: Appearance = .system
@@ -18,6 +20,14 @@ struct SettingsView: View {
     private var version: String {
         let info = Bundle.main.infoDictionary
         return (info?["CFBundleShortVersionString"] as? String).map { "\($0) Alpha" } ?? "0.1 Alpha"
+    }
+
+    private var healthNote: String {
+        if healthConnected { return "Finished workouts are saved to Health." }
+        if HealthService.shared.status == .sharingDenied {
+            return "Turned off. Allow WERKS in Health: Profile > Apps."
+        }
+        return "Save finished workouts to Health."
     }
 
     var body: some View {
@@ -37,8 +47,18 @@ struct SettingsView: View {
                         SettingsSection("Connections", top: 32) {
                             SettingsRow("Apple Health",
                                         value: healthConnected ? "Connected" : "Connect",
-                                        note: healthConnected ? "Finished workouts are saved to Health." : "Save finished workouts to Health.") {
-                                Task { healthConnected = await HealthService.shared.requestAccess() }
+                                        note: healthNote) {
+                                if HealthService.shared.status == .sharingDenied {
+                                    // iOS asks only once; after "Don't Allow" it's switched on in Health.
+                                    if let url = URL(string: "x-apple-health://") { openURL(url) }
+                                } else {
+                                    Task { healthConnected = await HealthService.shared.requestAccess() }
+                                }
+                            }
+                            // The stored flag could say Connected after "Don't Allow" or a later switch-off.
+                            .onAppear { healthConnected = HealthService.shared.isConnected }
+                            .onChange(of: scenePhase) { _, phase in
+                                if phase == .active { healthConnected = HealthService.shared.isConnected }
                             }
                         }
                         SettingsSection("Data", top: 32) {
