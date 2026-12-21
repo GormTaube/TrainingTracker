@@ -216,7 +216,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v58 · 21 Dec 08:01).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v59 · 21 Dec 08:03).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -503,9 +503,9 @@ function histTotal(){
  const cal=ibtn('chevron-left',16,0,24,'calm:-1','Previous month')+`<div id="callab" class="a r12" style="left:0;width:393px;text-align:center;pointer-events:none;top:6px">${months[C.m]}</div>`+ibtn('chevron-right',353,0,24,'calm:1','Next month');
  const first=(new Date(C.y,C.m,1).getDay()+6)%7,days=new Date(C.y,C.m+1,0).getDate();let dots='';
  for(let d=1;d<=days;d++){const i=first+d-1,cx=17+52.5*(i%7),cy=33+53*Math.floor(i/7),k=key(C.y,C.m,d),bg=k===selK?'var(--acc)':(DAYW[k]||(k===todayK&&S.log.length))?'var(--ink)':'var(--sage)';
-  dots+=`<button class="a" data-act="cald:${d}" aria-label="${d} ${months[C.m]}" style="left:${cx}px;top:${cy}px;width:44px;height:44px;border-radius:22px;background:${bg};transition:background-color .25s"></button>`;}
+  dots+=`<button class="a" data-act="cald:${d}" aria-label="${d} ${months[C.m]}" style="pointer-events:auto;left:${cx}px;top:${cy}px;width:44px;height:44px;border-radius:22px;background:${bg};transition:background-color .25s"></button>`;}
  const gh=33+53*Math.ceil((first+days)/7),H=mY+gh+40;
- return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:history','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px;overflow-x:hidden"><div class="rel" style="top:-121px;height:${H}px">${h}<div id="calblk" class="a" style="left:0;top:${mY}px;width:393px;height:${gh}px">${cal}<div id="caldots" class="a" style="left:0;top:0;width:393px;height:${gh}px;touch-action:pan-y">${dots}</div></div></div></div></div>`;}
+ return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:history','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px;overflow-x:hidden"><div class="rel" style="top:-121px;height:${H}px">${h}<div id="calblk" class="a" style="left:0;top:${mY}px;width:393px;height:${gh}px">${cal}<div id="caldots" class="a" style="left:0;top:0;width:393px;height:${gh}px;touch-action:pan-y;pointer-events:none">${dots}</div></div></div></div></div>`;}
 /* Day or month change on the calendar: keep the scroll, slide the calendar block from where it
    was to where it lands (entries above it changed), and on a month change slide the old dots out
    and the new ones in (dir 1 = next: to the left), the label the same way but 60 pt and fading. */
@@ -726,7 +726,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v58 · 21 Dec 08:01</div>`;
+ h+=status(dark)+`<div id="ver">v59 · 21 Dec 08:03</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -968,7 +968,7 @@ function blobSelect(el){const box=$('#bubbles');if(BL.el===el){blobClear();retur
  clearTimeout(BL.t);BL.t=setTimeout(blobClear,4500);}
 // swipe the calendar dots sideways to change month
 let CALP=null,CALSW=0;
-ph.addEventListener('pointerdown',e=>{const d=e.target.closest('#caldots');CALP=d?{x:e.clientX,y:e.clientY}:null;});
+ph.addEventListener('pointerdown',e=>{const d=e.target.closest('#calblk');CALP=d?{x:e.clientX,y:e.clientY}:null;});
 ph.addEventListener('pointerup',e=>{if(!CALP)return;const sc=ph.getBoundingClientRect().width/393,dx=(e.clientX-CALP.x)/sc,dy=(e.clientY-CALP.y)/sc;CALP=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5){CALSW=performance.now();calMonth(dx<0?1:-1);}});
 ph.addEventListener('click',e=>{const bub=e.target.closest('#bubbles .bub');if(BL.el){blobClear();if(bub||!e.target.closest('[data-act]'))return;}if(bub){blobSelect(bub);return;}
  const sw=e.target.closest('.sw');if(sw&&performance.now()-(+sw.dataset.swiped||0)<300){e.stopPropagation();return;}
