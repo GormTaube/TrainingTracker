@@ -92,7 +92,7 @@ struct PlanView: View {
 }
 
 /// "This week": Monday to Sunday as 44 pt circles, edge to edge, the day letter 10 pt below.
-/// Ink = trained, sage = a planned workout (once the plan has started), outline = rest; DayMarks
+/// Ink = trained, sage = a planned workout (once the plan has started), outline = rest; DateMark
 /// for today and the picked day. Rest days can't be picked. Below: "Next:" and the next workout
 /// with its exercises, or, after a tap on a day, that day: what was trained, or the workout
 /// planned for it.
@@ -101,16 +101,14 @@ struct WeekStrip: View {
     @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date) private var workouts: [Workout]
     @State private var picked: Date?
 
-    private let size: CGFloat = 44
 
     var body: some View {
         let days = plan.week(workouts: workouts.map(\.date))
         let started = workouts.contains { $0.planWorkoutName != nil && $0.date >= plan.createdAt }
         VStack(alignment: .leading, spacing: 0) {
             Text("This week").type(.rounded(12))
-            HStack(spacing: 0) {
-                ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
-                    if index > 0 { Spacer(minLength: 0) }
+            HStack(spacing: DateMark.gutter) {
+                ForEach(days) { day in
                     Button { pick(day, started: started) } label: {
                         VStack(spacing: 10) {
                             circle(day, started: started)
@@ -131,19 +129,10 @@ struct WeekStrip: View {
         .animation(CardMotion.open, value: picked)
     }
 
-    @ViewBuilder
     private func circle(_ day: PlanDay, started: Bool) -> some View {
-        ZStack {
-            if day.state == .done {
-                Circle().fill(Theme.ink)
-            } else if day.state == .planned && started {
-                Circle().fill(Theme.sage)
-            } else {
-                Circle().strokeBorder(Theme.sage, lineWidth: 1)
-            }
-            DayMarks(isToday: day.isToday, isPicked: picked == day.date)
-        }
-        .frame(width: size, height: size)
+        let status: DateMark.Status = day.state == .done ? .logged
+            : (day.state == .planned && started) ? .planned : .none
+        return DateMark(status: status, isToday: day.isToday, isSelected: picked == day.date)
     }
 
     /// Trained days show their workout, planned days theirs; an empty day does nothing.
@@ -1182,25 +1171,57 @@ struct PlanWorkoutView: View {
     }
 }
 
-/// Marks on a 44 pt day dot, on the week strip and the History calendar (Gorm chose A, 21 Dec):
-/// the fill is the status; today = a 6 pt Accent dot in the centre, the picked day = a 1.5 pt
-/// Accent ring 5 pt outside the dot. Nothing dims.
-struct DayMarks: View {
+/// One day on the week strip and the History calendar (Gorm's "Date Marks" component, 21 Dec).
+/// Dots fill their width (7 in a row with 8 pt gutters). The fill is the status: logged = ink,
+/// planned = sage, none = a 1 pt sage outline. Today = the left half Accent (all Accent on an
+/// empty day). Selected = a 1 pt ink ring on the outer edge, the dot shrunk inside it with a 2 pt
+/// gap. Nothing dims.
+struct DateMark: View {
+    enum Status { case logged, planned, none }
+    static let gutter: CGFloat = 8
+
+    let status: Status
     let isToday: Bool
-    let isPicked: Bool
+    let isSelected: Bool
+
+    private var colour: Color? {
+        switch status {
+        case .logged: Theme.ink
+        case .planned: Theme.sage
+        case .none: nil
+        }
+    }
 
     var body: some View {
         ZStack {
-            if isPicked {
+            if isSelected {
                 Circle()
-                    .strokeBorder(Theme.accent, lineWidth: 1.5)
-                    .padding(-5)
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    .strokeBorder(Theme.ink, lineWidth: 1)
+                    .transition(.scale(scale: 0.86).combined(with: .opacity))
             }
-            if isToday {
-                Circle().fill(Theme.accent).frame(width: 6, height: 6)
-            }
+            fill.padding(isSelected ? 3 : 0)
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isPicked)
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isSelected)
+    }
+
+    @ViewBuilder
+    private var fill: some View {
+        if isToday {
+            if let colour {
+                HStack(spacing: 0) {
+                    Theme.accent
+                    colour
+                }
+                .clipShape(Circle())
+            } else {
+                Circle().fill(Theme.accent)
+            }
+        } else if let colour {
+            Circle().fill(colour)
+        } else {
+            Circle().strokeBorder(Theme.sage, lineWidth: 1)
+        }
     }
 }

@@ -6,7 +6,7 @@ import SwiftData
 /// Opened from the Total row on History. Totals as a list, then the picked day's workouts
 /// (today to begin with) and a month calendar: one 44 pt dot per day, coloured as the Plan
 /// page's week strip (Gorm, 21 Dec): charcoal = trained, sage = planned (once the plan has
-/// started), sage outline = nothing; DayMarks for today and the picked day.
+/// started), sage outline = nothing; DateMark for today and the picked day.
 struct HistoryCalendarView: View {
     let workoutCount: Int
     let setCount: Int
@@ -224,16 +224,14 @@ struct HistoryCalendarView: View {
         }
     }
 
-    /// 7 columns of 44 pt dots, 9 pt between rows, 9 pt under the month bar.
+    /// 7 columns of DateMarks with 8 pt gutters both ways, 9 pt under the month bar.
     private var grid: some View {
         let days = calendar.range(of: .day, in: .month, for: month)?.count ?? 30
         let lead = (calendar.component(.weekday, from: month) - calendar.firstWeekday + 7) % 7
         let trained = Set(workouts.map { calendar.startOfDay(for: $0.date) })
         let cells: [Date?] = Array(repeating: nil, count: lead)
             + (0..<days).map { calendar.date(byAdding: .day, value: $0, to: month) }
-        // 7 columns spread over the full 361 pt width: 8.83 pt between dots.
-        let gap = (361 - 7 * 44) / 6.0
-        let columns = (0..<7).map { GridItem(.fixed(44), spacing: $0 < 6 ? gap : 0) }
+        let columns = Array(repeating: GridItem(.flexible(), spacing: DateMark.gutter), count: 7)
         // The month's dots slide in from the side as the old ones slide out (a full screen width);
         // swiping the dots sideways changes month too.
         return ZStack(alignment: .topLeading) {
@@ -258,29 +256,20 @@ struct HistoryCalendarView: View {
     private func monthGrid(cells: [Date?], trained: Set<Date>, planned: [Date: PlanWorkout],
                            columns: [GridItem]) -> some View {
         let today = calendar.startOfDay(for: .now)
-        return LazyVGrid(columns: columns, alignment: .leading, spacing: 9) {
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: DateMark.gutter) {
             ForEach(Array(cells.enumerated()), id: \.offset) { _, date in
                 if let date {
                     let isPicked = calendar.isDate(date, inSameDayAs: day)
                     Button {
                         withAnimation(CardMotion.open) { day = calendar.startOfDay(for: date) }
                     } label: {
-                        ZStack {
-                            if trained.contains(date) {
-                                Circle().fill(Theme.ink)
-                            } else if planned[date] != nil {
-                                Circle().fill(Theme.sage)
-                            } else {
-                                Circle().strokeBorder(Theme.sage, lineWidth: 1)
-                            }
-                            DayMarks(isToday: date == today, isPicked: isPicked)
-                        }
-                        .frame(width: 44, height: 44)
+                        DateMark(status: trained.contains(date) ? .logged : planned[date] != nil ? .planned : .none,
+                                 isToday: date == today, isSelected: isPicked)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
                 } else {
-                    Color.clear.frame(width: 44, height: 44)
+                    Color.clear.aspectRatio(1, contentMode: .fit)
                 }
             }
         }
