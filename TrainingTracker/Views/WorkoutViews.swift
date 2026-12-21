@@ -412,6 +412,8 @@ struct ExerciseLogView: View {
     @AppStorage("logger.plateStack") private var showStack = false
     @State private var showPlateWarning = false
     @State private var showPlateList = false
+    /// The stepper being typed into; everything else dims (Gorm's sketch, 21 Dec).
+    @State private var typingField: String?
     /// Read so the stack redraws when the gym's plates change (Update weight stack).
     @AppStorage(GymSettings.platesKey) private var gymPlates = ""
     @AppStorage(GymSettings.collarKey) private var gymCollar = 0.0
@@ -440,6 +442,7 @@ struct ExerciseLogView: View {
                     .opacity(showTimer ? 0 : 1)
                     .matched("pill", in: depth, isSource: true)
             })
+            .typingDim(typingField != nil)
 
             ExerciseTitleRow(title: group.title, category: exercise.category?.name) {
                 if aim != nil {
@@ -456,6 +459,7 @@ struct ExerciseLogView: View {
             }
             .matched("title-\(group.title)", in: depth, isSource: true)
             .padding(.top, 23)
+            .typingDim(typingField != nil)
 
             // Sketch "16 Logger - Plates Calculator ON": the bar and one side's plates, 128 pt
             // that push everything under them down.
@@ -474,6 +478,7 @@ struct ExerciseLogView: View {
                         }
                     }
                     .transition(.opacity.combined(with: .offset(y: -8)))
+                    .typingDim(typingField != nil)
             }
 
             // Labels at y 212 and 324, line at 436.
@@ -483,6 +488,7 @@ struct ExerciseLogView: View {
                                  value: weight.oneDecimal,
                                  onMinus: { weight = max(0, weight - weightStep) },
                                  onPlus: { weight += weightStep },
+                                 active: $typingField,
                                  onCommit: { text in
                                      if let value = Double(text.replacingOccurrences(of: ",", with: ".")), value >= 0 {
                                          weight = value
@@ -494,6 +500,7 @@ struct ExerciseLogView: View {
                                  onMinus: { reps = max(0, reps - 1) },
                                  onPlus: { reps += 1 },
                                  keyboard: .numberPad,
+                                 active: $typingField,
                                  onCommit: { text in
                                      if let value = Int(text), value >= 0 { reps = value }
                                  })
@@ -512,6 +519,7 @@ struct ExerciseLogView: View {
             .padding(.top, 52)
             .padding(.bottom, 28)
 
+            Group {
             Hairline()
 
             // Figma: "Sets" at y 460, 24 pt import icon ending at x 377, top at y 456.
@@ -539,8 +547,15 @@ struct ExerciseLogView: View {
             Button(editing == nil ? "Log set" : "Update set") { logSet(group) }
                 .buttonStyle(PillButtonStyle())
                 .padding(.top, 8)
+            }
+            .typingDim(typingField != nil)
         }
         .padding(.horizontal, Theme.margin)
+        // Tapping anywhere outside the number ends typing (keeps what was typed).
+        .background {
+            Color.clear.contentShape(Rectangle())
+                .onTapGesture { if typingField != nil { typingField = nil } }
+        }
         .padding(.bottom, Theme.bottomInset)
         .ignoresSafeArea(edges: .bottom)
         .foregroundStyle(Theme.ink)
@@ -830,11 +845,15 @@ struct StepperField: View {
     var onMinus: () -> Void
     var onPlus: () -> Void
     var keyboard: UIKeyboardType = .decimalPad
-    /// Gorm (21 Dec): tap the number to type a new one in place (Accent while typing).
+    /// Which stepper is being typed into: the others dim (set here, cleared by the page to end).
+    var active: Binding<String?>? = nil
+    /// Gorm (21 Dec): tap the number to type a new one in place: the number stays, with an
+    /// Accent cursor at its end, and the rest of the page dims.
     var onCommit: ((String) -> Void)? = nil
 
     @State private var editing = false
     @State private var draft = ""
+    @State private var selection: TextSelection?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -850,20 +869,23 @@ struct StepperField: View {
                 .trailing(0, 28)
         }
         .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .topLeading)
+        .typingDim((active?.wrappedValue).map { $0 != label } ?? false)
         .onChange(of: focused) { _, isFocused in
             if !isFocused && editing { commit() }
+        }
+        .onChange(of: active?.wrappedValue) { _, now in
+            if editing && now != label { focused = false }
         }
     }
 
     @ViewBuilder private var number: some View {
         if editing {
-            // Empty to start, the old value as the placeholder: typing replaces it.
-            TextField(value, text: $draft)
+            TextField(value, text: $draft, selection: $selection)
                 .type(.mono(64))
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
                 .keyboardType(keyboard)
-                .foregroundStyle(Theme.accent)
+                .tint(Theme.accent)
                 .focused($focused)
                 .frame(width: 220)
                 .onSubmit { focused = false }
@@ -880,20 +902,31 @@ struct StepperField: View {
                 .monospacedDigit()
                 .minimumScaleFactor(0.5)
                 .contentShape(Rectangle())
-                .onTapGesture {
+                .onTapGesture(coordinateSpace: .local) { point in
                     guard onCommit != nil else { return }
-                    draft = ""
+                    draft = value
+                    // The cursor goes where the number was tapped (Mono: every character is
+                    // the same width, so the tap's x gives the gap between characters).
+                    let width = Self.characterWidth
+                    let index = min(value.count, max(0, Int((point.x / width).rounded())))
+                    let at = value.index(value.startIndex, offsetBy: index)
+                    selection = TextSelection(insertionPoint: at)
                     editing = true
+                    active?.wrappedValue = label
                 }
                 .accessibilityAddTraits(onCommit == nil ? [] : .isButton)
                 .accessibilityHint(onCommit == nil ? "" : "Type a new value")
         }
     }
 
+    /// SF Mono's advance is 0.6 em, less the style's 2 % tracking: 37.12 pt at 64.
+    static let characterWidth: CGFloat = 64 * 0.6 - 64 * 0.02
+
     private func commit() {
         let text = draft.trimmingCharacters(in: .whitespaces)
         editing = false
-        if !text.isEmpty { onCommit?(text) }
+        if active?.wrappedValue == label { active?.wrappedValue = nil }
+        if !text.isEmpty && text != value { onCommit?(text) }
     }
 }
 
@@ -1152,6 +1185,13 @@ private struct EdgeSwipeBack: ViewModifier {
 }
 
 extension View {
+    /// Dimmed and out of the way while a number is typed in the logger.
+    func typingDim(_ dimmed: Bool) -> some View {
+        opacity(dimmed ? 0.35 : 1)
+            .allowsHitTesting(!dimmed)
+            .animation(.easeOut(duration: 0.2), value: dimmed)
+    }
+
     func edgeSwipeBack(_ onBack: @escaping () -> Void) -> some View {
         modifier(EdgeSwipeBack(onBack: onBack))
     }

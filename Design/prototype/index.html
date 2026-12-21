@@ -228,7 +228,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v74 · 21 Dec 13:42).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v75 · 21 Dec 13:43).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -329,11 +329,19 @@ let AC=null;function beep(f,d){try{AC=AC||new (window.AudioContext||window.webki
    value as placeholder, so typing replaces it). Enter, Done or tapping elsewhere keeps it. */
 const numField=(k,y,v)=>`<button class="a m64 tr" data-act="numedit:${k}" aria-label="${k==='w'?'Weight':'Reps'} ${v}, tap to type" style="right:108px;top:${y}px;height:64px">${v}</button>`;
 function numEdit(k){const b=ph.querySelector(`[data-act="numedit:${k}"]`);if(!b)return;const v=b.textContent;
- const i=document.createElement('input');i.className='a m64';i.placeholder=v;i.inputMode=k==='w'?'decimal':'numeric';i.setAttribute('aria-label',k==='w'?'Weight':'Reps');
- i.style.cssText=`right:108px;top:${b.style.top};width:230px;height:64px;text-align:right;background:none;border:0;outline:0;padding:0;color:var(--acc);caret-color:var(--acc)`;
- b.replaceWith(i);i.focus();let done=false;
- const commit=()=>{if(done)return;done=true;const x=i.value.trim().replace(',','.');if(x){const n=k==='w'?parseFloat(x):parseInt(x,10);if(!isNaN(n)&&n>=0){if(k==='w')S.weight=n;else S.reps=n;}}render();};
- i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i.blur();}if(e.key==='Escape'){i.value='';i.blur();}});i.addEventListener('blur',commit);}
+ /* the cursor goes where the number was tapped (Mono: equal-width characters) */
+ const r=b.getBoundingClientRect(),sc=r.width/b.offsetWidth,at=Math.max(0,Math.min(v.length,Math.round((LASTX-r.left)/sc/37.12)));
+ const i=document.createElement('input');i.className='a m64';i.value=v;i.inputMode=k==='w'?'decimal':'numeric';i.setAttribute('aria-label',k==='w'?'Weight':'Reps');
+ i.style.cssText=`right:108px;top:${b.style.top};width:230px;height:64px;text-align:right;background:none;border:0;outline:0;padding:0;color:var(--ink);caret-color:var(--acc);z-index:41`;
+ /* everything but this row dims (Gorm's sketch): a Base A veil, the row lifted over it */
+ const veil=document.createElement('div');veil.className='a';veil.style.cssText='inset:0;z-index:40;background:color-mix(in srgb,var(--bg) 65%,transparent);animation:fadein .2s ease-out';
+ const lbl=k==='w'?'Weight':'Reps',row=[...ph.querySelectorAll('.r16')].filter(e=>e.textContent===lbl||e.textContent==='Weight per side');
+ const lift=[...row,ph.querySelector(`[data-act="${k}-"]`),ph.querySelector(`[data-act="${k}+"]`)].filter(Boolean);
+ b.replaceWith(i);ph.appendChild(veil);lift.forEach(e=>{e.style.zIndex=41;});
+ i.focus();i.setSelectionRange(at,at);let done=false;
+ const commit=()=>{if(done)return;done=true;const x=i.value.trim().replace(',','.');if(x&&x!==v){const n=k==='w'?parseFloat(x):parseInt(x,10);if(!isNaN(n)&&n>=0){if(k==='w')S.weight=n;else S.reps=n;}}veil.remove();render();};
+ veil.addEventListener('click',e=>{e.stopPropagation();i.blur();},true);
+ i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i.blur();}if(e.key==='Escape'){i.value=v;i.blur();}});i.addEventListener('blur',commit);}
 function logger(){
  const g=S.w.groups[S.cur];g.sets.forEach((s,i)=>s.n=g.sets.slice(0,i).filter(x=>!x.wu).length+1);
  const bb=BARBELL(g.name),pon=bb&&S.platesOn,DY=pon?128:0;
@@ -853,7 +861,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v74 · 21 Dec 13:42</div>`;
+ h+=status(dark)+`<div id="ver">v75 · 21 Dec 13:43</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1116,7 +1124,7 @@ function blobSelect(el){const box=$('#bubbles');if(BL.el===el){blobClear();retur
 let CALP=null,CALSW=0;
 ph.addEventListener('pointerdown',e=>{const d=e.target.closest('#calblk');CALP=d?{x:e.clientX,y:e.clientY}:null;});
 ph.addEventListener('pointerup',e=>{if(!CALP)return;const sc=ph.getBoundingClientRect().width/393,dx=(e.clientX-CALP.x)/sc,dy=(e.clientY-CALP.y)/sc;CALP=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5){CALSW=performance.now();calMonth(dx<0?1:-1);}});
-ph.addEventListener('click',e=>{const bub=e.target.closest('#bubbles .bub');if(BL.el){blobClear();if(bub||!e.target.closest('[data-act]'))return;}if(bub){blobSelect(bub);return;}
+let LASTX=0;ph.addEventListener('click',e=>{LASTX=e.clientX;const bub=e.target.closest('#bubbles .bub');if(BL.el){blobClear();if(bub||!e.target.closest('[data-act]'))return;}if(bub){blobSelect(bub);return;}
  const sw=e.target.closest('.sw');if(sw&&performance.now()-(+sw.dataset.swiped||0)<300){e.stopPropagation();return;}
  if(performance.now()-DR.end<350){e.stopPropagation();return;}
  const b=e.target.closest('[data-act]');if(swOpen&&!(b&&(b.dataset.act.startsWith('delset')||b.dataset.act.startsWith('pdel')||b.dataset.act.startsWith('pwdel')||b.dataset.act.startsWith('gswap')||b.dataset.act.startsWith('gdel')))){swClose();if(sw||!b)return;}swOpen=null;if(b)act(b.dataset.act);},true);
