@@ -108,6 +108,30 @@ extension Plan {
         }
         return days
     }
+
+    /// Days from today through `end` that the cadence plans a workout on, each with the plan
+    /// workout due (the History calendar's sage days). Today counts only when not trained yet.
+    func plannedDays(through end: Date, workouts: [Date], now: Date = .now,
+                     calendar: Calendar = .current) -> [Date: PlanWorkout] {
+        let order = orderedWorkouts
+        guard !order.isEmpty else { return [:] }
+        var day = calendar.startOfDay(for: now)
+        var turn = nextIndex
+        var projected = workouts
+        var result: [Date: PlanWorkout] = [:]
+        while day <= end {
+            let trained = workouts.contains { calendar.isDate($0, inSameDayAs: day) }
+            let noon = day.addingTimeInterval(12 * 3600)
+            if !trained, !cadence.isRestDay(workouts: projected, now: noon, calendar: calendar) {
+                result[day] = order[((turn % order.count) + order.count) % order.count]
+                projected.append(noon)
+                turn += 1
+            }
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        return result
+    }
 }
 
 /// A training plan: workouts done in turn at a cadence. Made from a split template and then

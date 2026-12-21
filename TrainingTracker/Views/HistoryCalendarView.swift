@@ -4,8 +4,10 @@ import SwiftData
 // MARK: - History total and calendar (sketches "07 History 6 - Calendar", "07 History 7", 20 Dec)
 
 /// Opened from the Total row on History. Totals as a list, then the picked day's workouts
-/// (today to begin with) and a month calendar: one 44 pt dot per day, Primary on days with a
-/// workout, sage on the others, Accent on the picked day.
+/// (today to begin with) and a month calendar: one 44 pt dot per day, coloured as the Plan
+/// page's week strip (Gorm, 21 Dec): charcoal = trained, sage = planned (once the plan has
+/// started), sage outline = nothing, a 1 pt Accent ring on today. Picking another day fades the
+/// rest to 35 %.
 struct HistoryCalendarView: View {
     let workoutCount: Int
     let setCount: Int
@@ -15,6 +17,8 @@ struct HistoryCalendarView: View {
 
     @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date)
     private var workouts: [Workout]
+
+    @Query(filter: #Predicate<Plan> { $0.isCurrent }) private var current: [Plan]
 
     @State private var day = Calendar.current.startOfDay(for: .now)
     @State private var month = Calendar.current.dateInterval(of: .month, for: .now)?.start ?? .now
@@ -80,6 +84,16 @@ struct HistoryCalendarView: View {
         workouts.filter { calendar.isDate($0.date, inSameDayAs: day) }
     }
 
+    /// Planned days from today to the end of the shown (or picked) month, once the plan has
+    /// started (its first workout logged).
+    private var planned: [Date: PlanWorkout] {
+        guard let plan = current.first,
+              workouts.contains(where: { $0.planWorkoutName != nil && $0.date >= plan.createdAt }) else { return [:] }
+        let last = max(month, day)
+        guard let end = calendar.dateInterval(of: .month, for: last)?.end else { return [:] }
+        return plan.plannedDays(through: end, workouts: workouts.map(\.date), calendar: calendar)
+    }
+
     /// "Today" or "Thu 22 Oct" (Rounded 12), then each workout: name in Mono 32 with a 40 pt
     /// arrow, duration, exercises and sets in Rounded 12 20 pt apart, the note beside the
     /// duration at x 139. Workouts are 32 pt apart.
@@ -87,7 +101,10 @@ struct HistoryCalendarView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(calendar.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
                 .type(.rounded(12))
-            if picked.isEmpty {
+            if picked.isEmpty, let due = planned[day] {
+                plannedEntry(due)
+                    .padding(.top, 16)
+            } else if picked.isEmpty {
                 // Same style as a workout's name (Gorm, 20 Dec).
                 Text("Rest day")
                     .type(.mono(32))
@@ -106,6 +123,23 @@ struct HistoryCalendarView: View {
             }
         }
         .padding(.top, 32)
+    }
+
+    /// A planned day: the plan workout's name (Mono 32), "Planned", exercises and sets.
+    private func plannedEntry(_ workout: PlanWorkout) -> some View {
+        let items = workout.orderedItems
+        let sets = items.reduce(0) { $0 + $1.sets }
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(workout.name)
+                .type(.mono(32))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(height: 32)
+            Text("Planned").type(.rounded(12))
+            Text("\(items.count) \(items.count == 1 ? "exercise" : "exercises")").type(.rounded(12))
+            Text("\(sets) \(sets == 1 ? "set" : "sets")").type(.rounded(12))
+        }
+        .frame(height: 92, alignment: .topLeading)
     }
 
     private func entry(_ workout: Workout) -> some View {
@@ -204,7 +238,7 @@ struct HistoryCalendarView: View {
         // The month's dots slide in from the side as the old ones slide out (a full screen width);
         // swiping the dots sideways changes month too.
         return ZStack(alignment: .topLeading) {
-            monthGrid(cells: cells, trained: trained, columns: columns)
+            monthGrid(cells: cells, trained: trained, planned: planned, columns: columns)
                 .id(month)
                 .transition(.asymmetric(
                     insertion: .offset(x: 393 * direction),
@@ -222,17 +256,31 @@ struct HistoryCalendarView: View {
         )
     }
 
-    private func monthGrid(cells: [Date?], trained: Set<Date>, columns: [GridItem]) -> some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 9) {
+    private func monthGrid(cells: [Date?], trained: Set<Date>, planned: [Date: PlanWorkout],
+                           columns: [GridItem]) -> some View {
+        let today = calendar.startOfDay(for: .now)
+        let pickedToday = calendar.isDate(day, inSameDayAs: today)
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: 9) {
             ForEach(Array(cells.enumerated()), id: \.offset) { _, date in
                 if let date {
                     let isPicked = calendar.isDate(date, inSameDayAs: day)
                     Button {
                         withAnimation(CardMotion.open) { day = calendar.startOfDay(for: date) }
                     } label: {
-                        Circle()
-                            .fill(isPicked ? Theme.accent : trained.contains(date) ? Theme.ink : Theme.sage)
-                            .frame(width: 44, height: 44)
+                        ZStack {
+                            if trained.contains(date) {
+                                Circle().fill(Theme.ink)
+                            } else if planned[date] != nil {
+                                Circle().fill(Theme.sage)
+                            } else {
+                                Circle().strokeBorder(Theme.sage, lineWidth: 1)
+                            }
+                            if date == today {
+                                Circle().strokeBorder(Theme.accent, lineWidth: 1).padding(-1)
+                            }
+                        }
+                        .frame(width: 44, height: 44)
+                        .opacity(pickedToday || isPicked ? 1 : 0.35)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(date.formatted(date: .complete, time: .omitted))

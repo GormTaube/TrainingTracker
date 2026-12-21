@@ -216,7 +216,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v60 · 21 Dec 08:05).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v61 · 21 Dec 08:08).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -486,25 +486,39 @@ function planScrOld(){return `<div class="scr">${hdr('Plan',ibtn('menu',337,64,4
 const DAYW={};[1,3,5,8,10,12,15,17,19].forEach(d=>DAYW['2026-12-'+d]=[{n:'Legs & Back',min:63,ex:5,sets:20}]);
 DAYW['2026-12-'+18]=[{n:'Legs & Back',min:66,ex:3,sets:9,note:'Felt strong today'},{n:'Walk',min:42,ex:1,sets:1}];
 [1,3,6,8,10,13,15,17,20,22,24,27,29].forEach(d=>DAYW['2026-10-'+d]=[{n:'Chest & Back',min:58,ex:6,sets:24}]);DAYW['2026-10-22']=[{n:'Legs & Biceps',min:64,ex:6,sets:24,note:'Felt strong today'}];
+/* Planned days ahead for the History calendar (from tomorrow, or today when it isn't a rest day):
+   every day, every other day, or N days a week on fixed weekdays. Returns {key: workout}. */
+function plannedAhead(P,toKey){const out={};if(!P||!(P.started||S.log.length))return out;
+ const WK={2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,3,4],6:[0,1,2,3,4,5]};let n=0,d=new Date(2026,11,20);
+ if(restDay(P))d.setDate(d.getDate()+1);
+ for(let k=0;k<70;k++,d.setDate(d.getDate()+1)){const off=Math.round((d-new Date(2026,11,20))/864e5),wd=(d.getDay()+6)%7;
+  const on=P.c==='daily'?true:P.c==='alternate'?(off%2===(restDay(P)?1:0)):WK[P.c].includes(wd);
+  if(on){out[toKey(d.getFullYear(),d.getMonth(),d.getDate())]=P.w[(P.next+n)%P.w.length];n++;}}
+ return out;}
 function histTotal(){
  /* C.y/C.m = the month shown; C.s = the picked day, kept while browsing months (Gorm, 21 Dec). */
  const C=S.cal||(S.cal={y:2026,m:11,s:{y:2026,m:11,d:20}}),P=C.s,key=(y,m,d)=>`${y}-${m+1}-${d}`;
  const todayK=key(2026,11,20),selK=key(P.y,P.m,P.d),sel=selK===todayK;
  const list=(DAYW[selK]||[]).concat(sel&&S.log.length?S.log.map(l=>({n:'Legs',min:Math.max(1,Math.round((l.end-l.start)/60)),ex:l.groups.length,sets:l.groups.reduce((a,g)=>a+g.sets.filter(x=>x.done).length,0),note:l.note,i:l.i})):[]);
+ const AH=plannedAhead(S.plan,key),plw=!list.length&&!DAYW[selK]?AH[selK]:null;
  const date=new Date(P.y,P.m,P.d),lab=sel?'Today':date.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}).replace(',','');
  let h=t('r12',16,144,'Total')+t('m16',16,172,(268+S.log.length)+' workouts')+t('r12',16,196,'1 234 sets')+t('r12',16,216,'2 236 569 reps')+t('r12',16,236,'4 345 kg')+t('r12',16,280,lab);
  let y=306;
- if(!list.length){h+=t('m32',16,y,'Rest day');y+=92;}
+ if(plw){h+=t('m32',16,y,plw.n)+t('r12',16,y+40,'Planned')+t('r12',16,y+60,plw.it.length+(plw.it.length==1?' exercise':' exercises'))+t('r12',16,y+80,plw.it.reduce((a,x)=>a+x.s,0)+' sets');y+=92;}
+ else if(!list.length){h+=t('m32',16,y,'Rest day');y+=92;}
  list.forEach(w=>{const d=w.min>=60?Math.floor(w.min/60)+'h '+String(w.min%60).padStart(2,'0')+'min':w.min+'min';
   h+=`<button class="a" data-act="${w.i!=null?'wd:'+w.i:'wd'}" style="left:0;top:${y}px;width:393px;height:92px">${t('m32',16,0,w.n)}${icon('arrow-right',337,-4,40)}${t('r12',16,40,d)}${t('r12',16,60,w.ex+(w.ex==1?' exercise':' exercises'))}${t('r12',16,80,w.sets+(w.sets==1?' set':' sets'))}${w.note?t('r12',139,40,w.note):''}</button>`;y+=125;});
- const mY=(list.length?306+125*(list.length-1)+92:398)+49;
+ const mY=(list.length&&!plw?306+125*(list.length-1)+92:398)+49;
  const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
  /* The calendar is one block (#calblk) so it can slide when the day's entries change height;
     the label (#callab) and the dots (#caldots) slide sideways on a month change. */
  const cal=ibtn('chevron-left',16,0,24,'calm:-1','Previous month')+`<div id="callab" class="a r12" style="left:0;width:393px;text-align:center;pointer-events:none;top:6px">${months[C.m]}</div>`+ibtn('chevron-right',353,0,24,'calm:1','Next month');
  const first=(new Date(C.y,C.m,1).getDay()+6)%7,days=new Date(C.y,C.m+1,0).getDate();let dots='';
- for(let d=1;d<=days;d++){const i=first+d-1,cx=17+52.5*(i%7),cy=33+53*Math.floor(i/7),k=key(C.y,C.m,d),bg=k===selK?'var(--acc)':(DAYW[k]||(k===todayK&&S.log.length))?'var(--ink)':'var(--sage)';
-  dots+=`<button class="a" data-act="cald:${d}" aria-label="${d} ${months[C.m]}" style="pointer-events:auto;left:${cx}px;top:${cy}px;width:44px;height:44px;border-radius:22px;background:${bg};transition:background-color .25s"></button>`;}
+ for(let d=1;d<=days;d++){const i=first+d-1,cx=17+52.5*(i%7),cy=33+53*Math.floor(i/7),k=key(C.y,C.m,d);
+  /* Same as the week strip: charcoal = trained, sage = planned, sage outline = nothing, orange
+     ring = today. Picking a day other than today fades the rest to 35 %. */
+  const bg=(DAYW[k]||(k===todayK&&S.log.length))?'background:var(--ink)':AH[k]?'background:var(--sage)':'background:transparent;box-shadow:inset 0 0 0 1px var(--sage)',fade=!sel&&k!==selK?'opacity:.35;':'';
+  dots+=`<button class="a" data-act="cald:${d}" aria-label="${d} ${months[C.m]}" style="pointer-events:auto;left:${cx}px;top:${cy}px;width:44px;height:44px;border-radius:22px;${bg};${fade}transition:opacity .25s,background-color .25s">${k===todayK?'<span class="dot" style="left:-1px;top:-1px;width:46px;height:46px;background:transparent;box-shadow:inset 0 0 0 1px var(--acc)"></span>':''}</button>`;}
  const gh=33+53*Math.ceil((first+days)/7),H=mY+gh+40;
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:history','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px;overflow-x:hidden"><div class="rel" style="top:-121px;height:${H}px">${h}<div id="calblk" class="a" style="left:0;top:${mY}px;width:393px;height:${gh}px">${cal}<div id="caldots" class="a" style="left:0;top:0;width:393px;height:${gh}px;touch-action:pan-y;pointer-events:none">${dots}</div></div></div></div></div>`;}
 /* Day or month change on the calendar: keep the scroll, slide the calendar block from where it
@@ -727,7 +741,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v60 · 21 Dec 08:05</div>`;
+ h+=status(dark)+`<div id="ver">v61 · 21 Dec 08:08</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
