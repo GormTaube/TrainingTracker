@@ -216,7 +216,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v61 · 21 Dec 08:08).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v62 · 21 Dec 08:10).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -450,7 +450,7 @@ function maxesScr(){const rows=[['Bench press 1RM','bench'],['Squat 1RM','squat'
    44 pt apart; long press lifts a row (drag to reorder, or onto the trash pill to delete); swipe left deletes
    too; after a delete a sage Undo pill stands in for "Stop using this plan" for 4 s. */
 function pgroups(w){return [...new Set(w.it.map(x=>x.c))].slice(0,3);}
-function peditScr(){const P=S.plan;let h=`<input class="a m32 pname" data-name="plan" value="${esc(P.n)}" aria-label="Plan name" style="left:16px;top:140px;width:361px;height:40px;border:0;background:transparent;color:var(--ink);caret-color:var(--acc);outline:none;padding:0;font-size:${fitPx(P.n)}px">`+`<div class="dimable"><button class="a" data-act="pcad" style="left:0;top:203px;width:393px;height:60px">${t('r12',16,4,'Cadence')}${t('m16',16,34,cadL(P.c))}</button>`+t('r12',16,283,'Workouts');let y=300;
+function peditScr(){const P=S.plan;let h=`<input class="a m32 pname" spellcheck="false" autocorrect="off" autocapitalize="words" data-name="plan" value="${esc(P.n)}" aria-label="Plan name" style="left:16px;top:140px;width:361px;height:40px;border:0;background:transparent;color:var(--ink);caret-color:var(--acc);outline:none;padding:0;font-size:${fitPx(P.n)}px">`+`<div class="dimable"><button class="a" data-act="pcad" style="left:0;top:203px;width:393px;height:60px">${t('r12',16,4,'Cadence')}${t('m16',16,34,cadL(P.c))}</button>`+t('r12',16,283,'Workouts');let y=300;
  P.w.forEach((w,k)=>{if(S.undo&&S.undo.w===w)return;const g=pgroups(w),nx=k===P.next%P.w.length;let dots='';g.forEach((c,j)=>{dots+=dot(c,337-12-(g.length-1-j)*16,16);});
   const many=P.w.length-(S.undo?1:0)>1;h+=`${many?`<button class="a delbtn" data-act="pwdel:${k}" aria-label="Delete workout" style="left:263px;top:${y+2}px;width:114px;height:40px;border-radius:20px;background:var(--acc);color:var(--bg);opacity:0;z-index:3;pointer-events:none">${icon('delete',45,8,24)}</button>`:''}<div class="${many?'sw ':''}prow" data-many="${many?1:0}" data-list="w" data-i="${k}" style="position:absolute;left:0;top:${y}px;width:393px;height:44px;background:var(--bg);border-radius:22px"><button class="a" data-act="pw:${k}" style="left:0;top:0;width:393px;height:44px">${t('m16',16,12,esc(w.n))}${nx?t('m16',32+w.n.length*9.6,12,'Next','color:var(--acc)'):''}${dots}${icon('arrow-right',353,10,24)}</button></div>`;y+=44;});
  h+=`<button class="a" data-act="padd" style="left:0;top:${y+16}px;width:200px;height:24px">${icon('plus',16,2,16)}${t('r12',40,4,'Add workout')}</button></div>`;y+=60;
@@ -464,7 +464,7 @@ function pdeleteW(k){const P=S.plan,w=P.w[k];if(!w)return;clearTimeout(S.undoT);
 function pfinish(){const u=S.undo;if(!u)return;S.undo=null;clearTimeout(S.undoT);const P=S.plan;if(!P)return;const i=P.w.indexOf(u.w);if(i>=0)P.w.splice(i,1);const n=P.w.indexOf(u.nextW);P.next=n>=0?n:0;}
 /* One workout (sketches "02/03 Plan - Workout edit"): name Mono 32 (tap to rename, the rest dims), "Exercises"
    rows 32 pt apart; tap one to open Sets / Reps / up to steppers with the trash in place of "4 X 10". */
-function pworkScr(){const P=S.ptgt==='draft'?S.draft:S.plan,w=P.w[S.pw];let y=228,h=`<input class="a m32 pname" data-name="work" value="${esc(w.n)}" placeholder="Name" aria-label="Workout name" style="left:16px;top:140px;width:361px;height:40px;border:0;background:transparent;color:var(--ink);caret-color:var(--acc);outline:none;padding:0;font-size:${fitPx(w.n)}px">`+`<div class="dimable">`+t('r12',16,207,'Exercises');
+function pworkScr(){const P=S.ptgt==='draft'?S.draft:S.plan,w=P.w[S.pw];let y=228,h=`<input class="a m32 pname" spellcheck="false" autocorrect="off" autocapitalize="words" data-name="work" value="${esc(w.n)}" placeholder="Name" aria-label="Workout name" style="left:16px;top:140px;width:361px;height:40px;border:0;background:transparent;color:var(--ink);caret-color:var(--acc);outline:none;padding:0;font-size:${fitPx(w.n)}px">`+`<div class="dimable">`+t('r12',16,207,'Exercises');
  w.it.forEach((x,k)=>{const open=S.pix===k,H=open?266:32;let inner=`<button class="a" data-act="pix:${k}" style="left:0;top:0;width:${open?340:393}px;height:32px">${dot(x.c,16,10)}${t('m16',40,8,esc(x.e.toUpperCase()),'max-width:'+(open?290:(321-16-((x.s+' X '+repsTxt(x)).length*9.6)))+'px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis')}${open?'':tr('m16',377,8,x.s+' X '+repsTxt(x))}</button>`;
   if(open){const rng=x.m&&x.m>x.r,top=rng?x.m:x.r;
    const unit=(lab,lx,ty,val,dim,minus,plus)=>t('r16',lx+2,ty,lab)+ibtn('minus',lx,ty+27,32,minus,'Fewer '+lab)+tr('m32',lx+102,ty+29,val,dim?'opacity:.4':'')+ibtn('plus',lx+106,ty+27,32,plus,'More '+lab);
@@ -741,7 +741,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v61 · 21 Dec 08:08</div>`;
+ h+=status(dark)+`<div id="ver">v62 · 21 Dec 08:10</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -960,7 +960,9 @@ function focusName(){const all=[...ph.querySelectorAll(':scope>.scr input.pname'
 ph.addEventListener('input',e=>{const n=e.target.closest('input.pname');if(!n)return;n.style.fontSize=fitPx(n.value)+'px';if(n.dataset.name==='plan'&&S.plan)S.plan.n=n.value;else{const P=S.ptgt==='draft'?S.draft:S.plan;if(P&&P.w[S.pw])P.w[S.pw].n=n.value;}});
 ph.addEventListener('focusin',e=>{if(e.target.closest('input.pname')){const sc=e.target.closest('.scr');if(sc)sc.classList.add('renaming');}});
 ph.addEventListener('focusout',e=>{if(e.target.closest('input.pname')){const sc=e.target.closest('.scr');if(sc)sc.classList.remove('renaming');}});
-ph.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('input.pname'))e.target.blur();});
+/* Enter on a workout's name: done renaming; an empty workout goes straight on to Add exercise. */
+ph.addEventListener('keydown',e=>{const n=e.target.closest('input.pname');if(e.key!=='Enter'||!n)return;n.blur();
+ if(n.dataset.name==='work'){const P=S.ptgt==='draft'?S.draft:S.plan,w=P&&P.w[S.pw];if(w&&!w.it.length){const b=$('[data-act="padex"]');if(b)setTimeout(()=>b.click(),250);}}});
 // tap a blob: the others fade, its name and share appear beside it until a tap elsewhere or 3 s
 let BL={el:null,t:0};
 function blobClear(){const box=$('#bubbles');if(!box)return;box.classList.remove('focus');box.querySelectorAll('.bub.sel').forEach(b=>b.classList.remove('sel'));

@@ -641,6 +641,7 @@ struct PlanEditView: View {
                         .frame(height: 32)
                         .focused($renaming)
                         .submitLabel(.done)
+                        .autocorrectionDisabled()
                         .padding(.top, 24)
                     Group {
                         PlanField(label: "Cadence") { CadenceMenu(raw: $plan.cadenceRaw) }
@@ -918,6 +919,15 @@ struct PlanWorkoutView: View {
                         .frame(height: 32)
                         .focused($renaming)
                         .submitLabel(.done)
+                        .autocorrectionDisabled()
+                        .onSubmit {
+                            // An empty workout goes straight on to Add exercise (Gorm, 21 Dec).
+                            guard workout.items.isEmpty else { return }
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(250))
+                                showPicker = true
+                            }
+                        }
                         .padding(.top, 24)
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Exercises").type(.rounded(12))
