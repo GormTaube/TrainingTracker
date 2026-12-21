@@ -225,15 +225,12 @@ struct HistoryCalendarView: View {
         .padding(.top, 49)
     }
 
-    /// "Today" (Gorm, 21 Dec) shows once you've browsed away from this month or picked another
-    /// day: on the right while looking at the past (towards today), on the left for the future.
+    /// "Today" (Gorm, 21 Dec) shows only when today's month isn't on screen: on the right while
+    /// looking at the past (towards today), on the left for the future.
     private var todaySide: HorizontalEdge? {
         let today = calendar.startOfDay(for: .now)
         guard let thisMonth = calendar.dateInterval(of: .month, for: today)?.start else { return nil }
-        if month == thisMonth {
-            if calendar.isDate(day, inSameDayAs: today) { return nil }
-            return day < today ? .trailing : .leading
-        }
+        if month == thisMonth { return nil }
         return month < thisMonth ? .trailing : .leading
     }
 

@@ -216,7 +216,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v67 · 21 Dec 10:31).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v68 · 21 Dec 10:35).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -521,7 +521,7 @@ function histTotal(){
  const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
  /* The calendar is one block (#calblk) so it can slide when the day's entries change height;
     the label (#callab) and the dots (#caldots) slide sideways on a month change. */
- const cal=ibtn('chevron-left',16,0,24,'calm:-1','Previous month')+`<div id="callab" class="a m16" style="left:0;width:393px;text-align:center;pointer-events:none;top:4px">${months[C.m]}</div>`+ibtn('chevron-right',353,0,24,'calm:1','Next month')+todayLink(C,selK===todayK)
+ const cal=ibtn('chevron-left',16,0,24,'calm:-1','Previous month')+`<div id="callab" class="a m16" style="left:0;width:393px;text-align:center;pointer-events:none;top:4px">${months[C.m]}</div>`+ibtn('chevron-right',353,0,24,'calm:1','Next month')+todayLink(C)
   /* Gorm 21 Dec: month name Mono 16, weekday letters (Rounded 12) 39 pt under the bar, dots 60 pt under it. */
   +['M','T','W','T','F','S','S'].map((l,i)=>`<div class="a r12" style="left:${16+DP*i}px;top:39px;width:${DS}px;text-align:center;pointer-events:none">${l}</div>`).join('');
  const first=(new Date(C.y,C.m,1).getDay()+6)%7,days=new Date(C.y,C.m+1,0).getDate();let dots='';
@@ -545,12 +545,12 @@ function calChange(fn,dir){const box=ph.querySelector('.scroll'),st=box?box.scro
  [[od,nd,393,false],[ol,nl,60,true]].forEach(([o,n,dist,fade])=>{if(!o||!n)return;o.removeAttribute('id');o.style.pointerEvents='none';n.parentNode.insertBefore(o,n);
   o.animate([{transform:'none',opacity:1},{transform:`translateX(${-dir*dist}px)`,opacity:fade?0:1}],{duration:420,easing:CALE,fill:'forwards'}).onfinish=()=>o.remove();
   n.animate([{transform:`translateX(${dir*dist}px)`,opacity:fade?0:1},{transform:'none',opacity:1}],{duration:420,easing:CALE});});}
-/* "Today" (Mono 16) beside a chevron, 48 pt from the screen edge (Gorm, 21 Dec): shown once you
-   have browsed away from this month or picked another day. Viewing the past it sits on the right
+/* "Today" (Mono 16) beside a chevron, 48 pt from the screen edge (Gorm, 21 Dec): shown only when
+   today's month is not on screen. Viewing the past it sits on the right
    (towards today), the future on the left. Tap: back to this month with today picked. */
 const TODAY={y:2026,m:11,d:20};
-function todayLink(C,onToday){const v=C.y*12+C.m,t=TODAY.y*12+TODAY.m;if(v===t&&onToday)return '';
- const P=C.s,past=v<t||(v===t&&(P.y*12+P.m)*40+P.d<t*40+TODAY.d);
+function todayLink(C){const v=C.y*12+C.m,t=TODAY.y*12+TODAY.m;if(v===t)return '';
+ const past=v<t;
  return `<button class="a m16" data-act="caltoday" style="${past?'left:241px;text-align:right':'left:48px;text-align:left'};top:0;width:104px;height:24px;line-height:24px">Today</button>`;}
 function calToday(){const C=S.cal,dir=Math.sign((TODAY.y*12+TODAY.m)-(C.y*12+C.m));calChange(()=>{C.y=TODAY.y;C.m=TODAY.m;C.s={...TODAY};},dir);}
 function calMonth(dir){calChange(()=>{const C=S.cal;C.m+=dir;if(C.m<0){C.m=11;C.y--;}if(C.m>11){C.m=0;C.y++;}},dir);}
@@ -760,7 +760,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v67 · 21 Dec 10:31</div>`;
+ h+=status(dark)+`<div id="ver">v68 · 21 Dec 10:35</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
