@@ -193,7 +193,7 @@ struct HistoryCalendarView: View {
 
     // MARK: Month
 
-    /// Chevrons (24 pt) at the edges, month name (Rounded 12) centred, 49 pt under the day.
+    /// Chevrons (24 pt) at the edges, month name (Rounded 16) centred, 49 pt under the day.
     private var monthBar: some View {
         HStack(spacing: 0) {
             IconButton(.chevronLeft, size: 24, label: "Previous month") { step(-1) }
@@ -201,7 +201,7 @@ struct HistoryCalendarView: View {
             // The name slides the same way as the dots, 60 pt, and fades.
             ZStack {
                 Text(month.formatted(.dateTime.month(.wide)) + (calendar.isDate(month, equalTo: .now, toGranularity: .year) ? "" : " \(calendar.component(.year, from: month))"))
-                    .type(.rounded(12))
+                    .type(.rounded(16))
                     .id(month)
                     .transition(.asymmetric(
                         insertion: .offset(x: 60 * direction).combined(with: .opacity),
@@ -224,7 +224,7 @@ struct HistoryCalendarView: View {
         }
     }
 
-    /// 7 columns of DateMarks with 8 pt gutters both ways, 9 pt under the month bar.
+    /// Weekday letters, then 7 columns of DateMarks with 8 pt gutters both ways.
     private var grid: some View {
         let days = calendar.range(of: .day, in: .month, for: month)?.count ?? 30
         let lead = (calendar.component(.weekday, from: month) - calendar.firstWeekday + 7) % 7
@@ -234,14 +234,23 @@ struct HistoryCalendarView: View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: DateMark.gutter), count: 7)
         // The month's dots slide in from the side as the old ones slide out (a full screen width);
         // swiping the dots sideways changes month too.
-        return ZStack(alignment: .topLeading) {
-            monthGrid(cells: cells, trained: trained, planned: planned, columns: columns)
-                .id(month)
-                .transition(.asymmetric(
-                    insertion: .offset(x: 393 * direction),
-                    removal: .offset(x: -393 * direction)))
+        // Gorm 21 Dec: weekday letters (Rounded 12) 15 pt under the bar, the dots 9 pt under them.
+        return VStack(spacing: 9) {
+            LazyVGrid(columns: columns, spacing: 0) {
+                ForEach(Array(["M", "T", "W", "T", "F", "S", "S"].enumerated()), id: \.offset) { _, letter in
+                    Text(letter).type(.rounded(12)).frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityHidden(true)
+            ZStack(alignment: .topLeading) {
+                monthGrid(cells: cells, trained: trained, planned: planned, columns: columns)
+                    .id(month)
+                    .transition(.asymmetric(
+                        insertion: .offset(x: 393 * direction),
+                        removal: .offset(x: -393 * direction)))
+            }
         }
-        .padding(.top, 9)
+        .padding(.top, 15)
         .contentShape(Rectangle())
         .simultaneousGesture(
             DragGesture(minimumDistance: 20)
