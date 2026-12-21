@@ -101,12 +101,14 @@ struct PlateStack: View {
                     Text("\(row.count) x \(row.kg.formatted(.number.locale(.werks)))")
                         .type(.mono(16))
                         .opacity(rows.count > 6 && index >= 6 ? (index == 6 ? 0.45 : index == 7 ? 0.15 : 0) : 1)
+                        .contentTransition(.identity)
+                        .transition(.identity)
                 }
             }
             .frame(width: Self.listEnd, alignment: .trailing)
             .offset(y: rows.count > 6 ? 10 : Self.barY - 8 - CGFloat(rows.count - 1) * 10)
-            // The rows change in place (a cross-fade doubled them up on Gorm's phone).
-            .transaction { $0.animation = nil }
+            // The rows change in place: no cross-fade (it doubled them up on Gorm's phone), and no
+            // animation blocker either, which stopped the list from sliding in with the page.
         }
         .frame(maxWidth: .infinity, minHeight: 128, maxHeight: 128, alignment: .topLeading)
         .animation(ready ? .spring(response: 0.5, dampingFraction: 0.86) : nil, value: load)
