@@ -37,7 +37,7 @@ struct ImportView: View {
                         .lineSpacing(0)
                         .padding(.top, 23)
                     Text("Data saved in CSV format (FitNotes 2 workouts and body tracker) can be imported and added to the training history")
-                        .font(Theme.rounded(12))
+                        .font(Theme.rounded(12)).tracking(0.24)
                         .frame(maxWidth: 240, alignment: .leading)
                         .padding(.top, 12)
 
@@ -82,15 +82,15 @@ struct ImportView: View {
                             }
                         }
                         Text("One-arm and one-leg copies become a variant of the main exercise, with weight logged per side.")
-                            .font(Theme.rounded(12))
+                            .font(Theme.rounded(12)).tracking(0.24)
                             .frame(maxWidth: 240, alignment: .leading)
                             .padding(.top, 32)
                     }
                     if let resultText {
-                        Text(resultText).font(Theme.rounded(16)).padding(.top, 32)
+                        Text(resultText).font(Theme.rounded(16)).tracking(0.16).padding(.top, 32)
                     }
                     if let errorText {
-                        Text(errorText).font(Theme.rounded(16)).foregroundStyle(Theme.accent).padding(.top, 32)
+                        Text(errorText).font(Theme.rounded(16)).tracking(0.16).foregroundStyle(Theme.accent).padding(.top, 32)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -332,7 +332,7 @@ struct ImportProgressView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Import failed").type(.mono(32))
                 Text(message)
-                    .font(Theme.rounded(16))
+                    .font(Theme.rounded(16)).tracking(0.16)
                     .foregroundStyle(Theme.accent)
                     .padding(.top, 24)
             }
@@ -404,7 +404,7 @@ struct ConfirmCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).type(.mono(16)).buildIn(0, shown: shown)
                     Text(message)
-                        .font(Theme.rounded(16))
+                        .font(Theme.rounded(16)).tracking(0.16)
                         .lineSpacing(4)
                         .padding(.top, 24)
                         .buildIn(1, shown: shown)

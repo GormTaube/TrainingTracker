@@ -122,11 +122,17 @@ enum FigmaType {
         }
     }
 
-    /// Figma letter spacing: −2 % on the mono styles.
+    /// Figma letter spacing: −2 % on the mono styles; Rounded 12 +2 % and Rounded 16 +1 %
+    /// (Gorm, 21 Dec); other rounded sizes 0.
     var tracking: CGFloat {
         switch self {
         case .mono(let size): -0.02 * size
-        case .rounded: 0
+        case .rounded(let size):
+            switch size {
+            case 12: 0.02 * size
+            case 16: 0.01 * size
+            default: 0
+            }
         }
     }
 }

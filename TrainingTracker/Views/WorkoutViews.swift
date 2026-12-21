@@ -876,7 +876,7 @@ struct AimOverlay: View {
                         Text("Last · \(date.formatted(.dateTime.day().month())) – \(previous.map(\.summary).joined(separator: ", "))")
                     }
                 }
-                .font(Theme.rounded(12))
+                .font(Theme.rounded(12)).tracking(0.24)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(height: 24, alignment: .top)

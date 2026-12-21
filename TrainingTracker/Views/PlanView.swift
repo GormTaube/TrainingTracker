@@ -168,7 +168,7 @@ struct WeekStrip: View {
                 } else {
                     Text(name).type(.mono(16)).padding(.top, 20)
                     Text("The plan starts once the first workout is completed.")
-                        .font(Theme.rounded(12))
+                        .font(Theme.rounded(12)).tracking(0.24)
                         .frame(maxWidth: 200, alignment: .leading)
                         .padding(.top, 8)
                 }
@@ -541,7 +541,7 @@ struct StartingWeightsView: View {
                 Text("Nothing is logged yet, so the plan sets its starting weight from these lifts.")
                 Text("You can change any weights as you start training.")
             }
-            .font(Theme.rounded(12))
+            .font(Theme.rounded(12)).tracking(0.24)
             .frame(maxWidth: 210, alignment: .leading)
             .padding(.leading, 16)
             .padding(.top, 54)
@@ -1124,7 +1124,7 @@ struct PlanWorkoutView: View {
                     }
                     .padding(.top, 24)
                     Text("Weight increases once every set reaches \(item.hasRange ? item.repsMax : item.reps) reps.")
-                        .font(Theme.rounded(12))
+                        .font(Theme.rounded(12)).tracking(0.24)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(width: 170, alignment: .leading)
                         .padding(.top, 23)

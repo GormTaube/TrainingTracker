@@ -82,7 +82,7 @@ struct ExercisePickerView: View {
                 .overlay {
                     if all.isEmpty {
                         Text("No exercises yet. Tap + to make one, or import from FitNotes 2 in Settings.")
-                            .font(Theme.rounded(16))
+                            .font(Theme.rounded(16)).tracking(0.16)
                             .multilineTextAlignment(.center)
                             .padding(32)
                     }

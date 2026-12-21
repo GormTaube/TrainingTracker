@@ -571,7 +571,7 @@ struct NotesCard: View {
                 .buildIn(0, shown: shown)
 
                 field
-                    .font(Theme.rounded(16))
+                    .font(Theme.rounded(16)).tracking(0.16)
                     .tint(Theme.accent)
                     .focused($focused)
                     .padding(16)

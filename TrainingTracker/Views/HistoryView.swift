@@ -116,7 +116,7 @@ struct HistoryView: View {
                     .padding(.horizontal, Theme.margin)
                 if workouts.isEmpty {
                     Text("No workouts yet. Press Start on Today, or import your FitNotes 2 history in Settings.")
-                        .font(Theme.rounded(16))
+                        .font(Theme.rounded(16)).tracking(0.16)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Theme.margin)
                         .padding(.top, 24)

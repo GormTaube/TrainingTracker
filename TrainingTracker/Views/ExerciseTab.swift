@@ -87,7 +87,7 @@ struct ExercisesView: View {
                         if all.isEmpty {
                             VStack(spacing: 16) {
                                 Text("No exercises yet. Import from FitNotes 2 in Settings, or make one.")
-                                    .font(Theme.rounded(16))
+                                    .font(Theme.rounded(16)).tracking(0.16)
                                     .multilineTextAlignment(.center)
                                 Button("New exercise") { showNew = true }
                                     .font(Theme.mono(16))
@@ -549,7 +549,7 @@ struct ClearConfirmCard: View {
                     Text(kind == .records
                          ? "This will erase the stored records, it will not affect any logged workouts.\n\nOnce cleared they can’t be restored."
                          : "This will erase every logged set of this exercise from your workouts.\n\nOnce cleared they can’t be restored.")
-                        .font(Theme.rounded(16))
+                        .font(Theme.rounded(16)).tracking(0.16)
                         .lineSpacing(4)
                         .padding(.top, 24)
                         .buildIn(1, shown: shown)
