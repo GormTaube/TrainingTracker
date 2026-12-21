@@ -115,8 +115,9 @@ struct HistoryCalendarView: View {
                 // Same style as a workout's name (Gorm, 20 Dec).
                 Text("Rest day")
                     .type(.mono(32))
+                    .frame(height: 32)
+                    .frame(height: Self.entryHeight, alignment: .topLeading)
                     .padding(.top, 16)
-                    .frame(height: 92, alignment: .topLeading)
             } else {
                 VStack(alignment: .leading, spacing: 32) {
                     ForEach(picked) { workout in
@@ -126,6 +127,8 @@ struct HistoryCalendarView: View {
                         .buttonStyle(.plain)
                     }
                 }
+                // One workout or a rest day: the calendar stays put (Gorm, 21 Dec).
+                .frame(minHeight: Self.entryHeight, alignment: .topLeading)
                 .padding(.top, 16)
             }
         }
@@ -144,24 +147,27 @@ struct HistoryCalendarView: View {
             Text(workout.name)
                 .type(.mono(32))
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
                 .frame(height: 32)
             Text("Planned").type(.rounded(12))
             Text("\(items.count) \(items.count == 1 ? "exercise" : "exercises")").type(.rounded(12))
             Text("\(sets) \(sets == 1 ? "set" : "sets")").type(.rounded(12))
         }
-        .frame(height: 92, alignment: .topLeading)
+        .frame(height: Self.entryHeight, alignment: .topLeading)
     }
+
+    /// A workout's block: name (32) + 8 + up to three Rounded 12 lines 8 apart (52).
+    static let entryHeight: CGFloat = 92
 
     private func entry(_ workout: Workout) -> some View {
         let sets = workout.sets.filter(\.isDone).count
         let exercises = workout.groups.count
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
+                // Full size like "Rest day"; a long name is cut, not shrunk (Gorm, 21 Dec).
                 Text(Self.name(of: workout))
                     .type(.mono(32))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .layoutPriority(1)
                 Spacer(minLength: 8)
                 IconView(.arrowRight)
             }
