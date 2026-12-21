@@ -7,6 +7,7 @@ struct TodayView: View {
     @Query(filter: #Predicate<Workout> { $0.isActive }, sort: \Workout.date, order: .reverse)
     private var active: [Workout]
     @State private var summary: Workout?
+    @Environment(\.openMenu) private var openMenu
 
     var body: some View {
         NavigationStack {
@@ -22,6 +23,13 @@ struct TodayView: View {
             NavigationStack {
                 WorkoutSummaryView(workout: workout)
                     .toolbar(.hidden, for: .navigationBar)
+            }
+            // The summary is a full-screen cover, above the app's menu layer: a menu button in
+            // here (an exercise page opened from the summary) would open the menu hidden
+            // behind it. Close the summary first, then open the menu.
+            .environment(\.openMenu) {
+                summary = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { openMenu() }
             }
         }
     }
