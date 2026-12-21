@@ -1223,28 +1223,34 @@ extension ActiveWorkoutView {
 private struct EdgeSwipeBack: ViewModifier {
     var onBack: () -> Void
     @State private var drag: CGFloat = 0
+    @State private var fromEdge = false
 
+    /// No overlay strip at the edge: it sat over the back arrow (x 16) and swallowed taps
+    /// (Gorm, 21 Dec). The drag watches the whole page and only counts if it starts at the edge.
     func body(content: Content) -> some View {
         content
             .offset(x: drag)
-            .overlay(alignment: .leading) {
-                Color.clear
-                    .frame(width: 24)
-                    .contentShape(Rectangle())
-                    .ignoresSafeArea()
-                    .gesture(
-                        DragGesture(minimumDistance: 8, coordinateSpace: .global)
-                            .onChanged { drag = max(0, $0.translation.width) }
-                            .onEnded { value in
-                                if value.translation.width > 100 || value.predictedEndTranslation.width > 220 {
-                                    onBack()
-                                    withAnimation(CardMotion.push) { drag = 0 }
-                                } else {
-                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { drag = 0 }
-                                }
-                            }
-                    )
-            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                    .onChanged { value in
+                        if drag == 0 && !fromEdge {
+                            fromEdge = value.startLocation.x < 20
+                                && value.translation.width > abs(value.translation.height)
+                        }
+                        guard fromEdge else { return }
+                        drag = max(0, value.translation.width)
+                    }
+                    .onEnded { value in
+                        defer { fromEdge = false }
+                        guard fromEdge else { return }
+                        if value.translation.width > 100 || value.predictedEndTranslation.width > 220 {
+                            onBack()
+                            withAnimation(CardMotion.push) { drag = 0 }
+                        } else {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { drag = 0 }
+                        }
+                    }
+            )
     }
 }
 
