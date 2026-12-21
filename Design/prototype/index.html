@@ -216,7 +216,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v59 · 21 Dec 08:03).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v60 · 21 Dec 08:05).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -487,10 +487,11 @@ const DAYW={};[1,3,5,8,10,12,15,17,19].forEach(d=>DAYW['2026-12-'+d]=[{n:'Legs &
 DAYW['2026-12-'+18]=[{n:'Legs & Back',min:66,ex:3,sets:9,note:'Felt strong today'},{n:'Walk',min:42,ex:1,sets:1}];
 [1,3,6,8,10,13,15,17,20,22,24,27,29].forEach(d=>DAYW['2026-10-'+d]=[{n:'Chest & Back',min:58,ex:6,sets:24}]);DAYW['2026-10-22']=[{n:'Legs & Biceps',min:64,ex:6,sets:24,note:'Felt strong today'}];
 function histTotal(){
- const C=S.cal||(S.cal={y:2026,m:11,d:20}),key=(y,m,d)=>`${y}-${m+1}-${d}`;
- const todayK=key(2026,11,20),selK=key(C.y,C.m,C.d),sel=C.m===11&&C.d===20&&C.y===2026;
+ /* C.y/C.m = the month shown; C.s = the picked day, kept while browsing months (Gorm, 21 Dec). */
+ const C=S.cal||(S.cal={y:2026,m:11,s:{y:2026,m:11,d:20}}),P=C.s,key=(y,m,d)=>`${y}-${m+1}-${d}`;
+ const todayK=key(2026,11,20),selK=key(P.y,P.m,P.d),sel=selK===todayK;
  const list=(DAYW[selK]||[]).concat(sel&&S.log.length?S.log.map(l=>({n:'Legs',min:Math.max(1,Math.round((l.end-l.start)/60)),ex:l.groups.length,sets:l.groups.reduce((a,g)=>a+g.sets.filter(x=>x.done).length,0),note:l.note,i:l.i})):[]);
- const date=new Date(C.y,C.m,C.d),lab=sel?'Today':date.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}).replace(',','');
+ const date=new Date(P.y,P.m,P.d),lab=sel?'Today':date.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}).replace(',','');
  let h=t('r12',16,144,'Total')+t('m16',16,172,(268+S.log.length)+' workouts')+t('r12',16,196,'1 234 sets')+t('r12',16,216,'2 236 569 reps')+t('r12',16,236,'4 345 kg')+t('r12',16,280,lab);
  let y=306;
  if(!list.length){h+=t('m32',16,y,'Rest day');y+=92;}
@@ -519,7 +520,7 @@ function calChange(fn,dir){const box=ph.querySelector('.scroll'),st=box?box.scro
  [[od,nd,393,false],[ol,nl,60,true]].forEach(([o,n,dist,fade])=>{if(!o||!n)return;o.removeAttribute('id');o.style.pointerEvents='none';n.parentNode.insertBefore(o,n);
   o.animate([{transform:'none',opacity:1},{transform:`translateX(${-dir*dist}px)`,opacity:fade?0:1}],{duration:420,easing:CALE,fill:'forwards'}).onfinish=()=>o.remove();
   n.animate([{transform:`translateX(${dir*dist}px)`,opacity:fade?0:1},{transform:'none',opacity:1}],{duration:420,easing:CALE});});}
-function calMonth(dir){calChange(()=>{const C=S.cal;C.m+=dir;if(C.m<0){C.m=11;C.y--;}if(C.m>11){C.m=0;C.y++;}C.d=Math.min(C.d,new Date(C.y,C.m+1,0).getDate());},dir);}
+function calMonth(dir){calChange(()=>{const C=S.cal;C.m+=dir;if(C.m<0){C.m=11;C.y--;}if(C.m>11){C.m=0;C.y++;}},dir);}
 function exercisesScr(){const {h,y}=groupList('x','xopen');
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:history','Back')}${ibtn('search',289,64,40,'noop','Search')}${ibtn('plus',337,64,40,'noop','New exercise')}${line(120,1)}${t('r12',16,144,'Exercises')}${t('m16',16,172,'162 exercises')}${line(220)}
  <div class="scroll" style="left:0;top:220.5px;width:393px;height:631px"><div class="rel" style="height:${y-121+40}px;top:-121px">${h}</div></div></div>`;}
@@ -726,7 +727,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v59 · 21 Dec 08:03</div>`;
+ h+=status(dark)+`<div id="ver">v60 · 21 Dec 08:05</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
 }
@@ -879,7 +880,7 @@ function act(a){
  case 'sx':{const base=v.split(' · ')[0],vn=v.split(' · ')[1];let hit=null;Object.keys(LIB).forEach(c=>LIB[c].forEach(([n],k)=>{if(n===base)hit=[c,k];}));if(!hit)return;S.exFrom=S.scr;depth(1,0,()=>{S.ex=hit;S.exv=vn?1:0;S.lastChart=null;S.scr='exdetail';});return;}
  case 'htot':depth(1,0,()=>{S.scr='htotal';});return;
  case 'calm':calMonth(+v);return;
- case 'cald':if(performance.now()-CALSW<350)return;calChange(()=>{S.cal.d=+v;},0);return;
+ case 'cald':if(performance.now()-CALSW<350)return;calChange(()=>{S.cal.s={y:S.cal.y,m:S.cal.m,d:+v};},0);return;
  case 'hex':S.exFrom=null;depth(1,0,()=>{S.scr='exercises';});return;
  case 'back':if(S.scr==='pwork'){const P=S.ptgt==='draft'?S.draft:S.plan,w=P&&P.w[S.pw];if(w&&!w.n.trim())w.n='Workout '+(S.pw+1);}if(S.scr==='pedit'){pfinish();if(!S.plan.n.trim())S.plan.n=S.plan.split;}if(v==='plan'&&S.scr==='split')S.draft=null;if(v==='exercises'&&S.scr==='exdetail'&&S.exFrom){const back=S.exFrom;S.exFrom=null;depth(-1,0,()=>{S.scr=back;});return;}if(v==='today'&&S.scr==='wdetail'){depth(-1,0,()=>{S.scr='today';});return;}if(v==='history'&&S.scr==='exercises'){depth(-1,0,()=>{S.scr='history';});return;}if(v==='exercises'&&S.scr==='exdetail'){depth(-1,0,()=>{S.scr='exercises';});return;}if(!v&&S.scr==='logger'){const gi=S.cur;depth(-1,gi,()=>{S.scr='workout';});return;}if(DEEP[S.scr]){const to=v||'workout';depth(-1,0,()=>{S.scr=to;});return;}S.scr=v||'workout';break;
  case 'log':depth(1,+v,()=>{S.cur=+v;S.scr='logger';const g=S.w.groups[S.cur],f=g.sets.find(s=>!s.done)||g.sets[g.sets.length-1];if(f){S.weight=f.w;S.reps=f.r;}});return;
