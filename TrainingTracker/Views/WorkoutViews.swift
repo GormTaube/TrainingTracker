@@ -204,7 +204,7 @@ struct WorkoutGroupBlock: View {
             if !done.isEmpty {
                 VStack(alignment: .leading, spacing: 24) {
                     ForEach(Array(done.enumerated()), id: \.element.persistentModelID) { index, set in
-                        SetLine(number: SetLine.workingNumber(index, in: done), set: set, columns: .workout,
+                        SetLine(number: workingSetNumber(index, in: done), set: set, columns: .workout,
                                 isRecord: set.persistentModelID == record?.persistentModelID) {
                             // Sketch "02 Workout 3 - Comment Added": a set with a note shows the comment icon.
                             if !set.notes.isEmpty {
@@ -304,6 +304,12 @@ struct SetColumns {
 
 /// One set, 32 pt high: number, record star, then the big numbers with small units.
 /// Sets not logged yet are faded.
+/// The number of the set at `index` counting working sets only.
+/// (Outside SetLine: a static on the generic type can't infer `Trailing`.)
+func workingSetNumber(_ index: Int, in sets: [SetEntry]) -> Int {
+    sets.prefix(index).filter { !$0.isWarmup }.count + 1
+}
+
 struct SetLine<Trailing: View>: View {
     let number: Int
     let set: SetEntry
@@ -335,11 +341,6 @@ struct SetLine<Trailing: View>: View {
         }
         .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .topLeading)
         .opacity(set.isDone ? 1 : 0.4)
-    }
-
-    /// The number of the set at `index` counting working sets only.
-    static func workingNumber(_ index: Int, in sets: [SetEntry]) -> Int {
-        sets.prefix(index).filter { !$0.isWarmup }.count + 1
     }
 
     /// Up to two numbers with units, in the order weight/distance, then reps/time.
@@ -507,33 +508,7 @@ struct ExerciseLogView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
-                        SetLine(number: SetLine.workingNumber(index, in: group.sets), set: set, columns: .logger,
-                                isRecord: set.persistentModelID == record?.persistentModelID) {
-                            // A set with a note shows the filled comment icon in Accent.
-                            IconButton(set.notes.isEmpty ? .commentAdd : .comment, size: 24, label: "Note") {
-                                noteText = set.notes
-                                noteSet = set
-                            }
-                            .foregroundStyle(set.notes.isEmpty ? Theme.ink : Theme.accent)
-                        }
-                        .background(editing?.persistentModelID == set.persistentModelID ? Theme.sage.opacity(0.6) : .clear)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            if swipedSet != nil {
-                                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { swipedSet = nil }
-                            } else {
-                                edit(set)
-                            }
-                        }
-                        // The last set stays (Gorm, 20 Dec: no dead end with an empty exercise).
-                        .swipeToDelete(id: set.persistentModelID, open: $swipedSet, enabled: group.sets.count > 1) {
-                            withAnimation(.snappy(duration: 0.3)) { delete(set) }
-                        }
-                        .contextMenu {
-                            if group.sets.count > 1 {
-                                Button("Delete set", systemImage: "trash", role: .destructive) { delete(set) }
-                            }
-                        }
+                        setRow(set, index: index, group: group, record: record)
                     }
                 }
             }
@@ -629,6 +604,38 @@ struct ExerciseLogView: View {
 
     /// Updates the set being edited, or logs the next planned set, or adds a new one.
     /// Starts the rest timer for new sets.
+    /// One set in the logger: tap to edit, swipe or long press to delete.
+    /// (Its own function: inline, the modifier chain was too much for the type checker.)
+    private func setRow(_ set: SetEntry, index: Int, group: ExerciseGroup, record: SetEntry?) -> some View {
+        SetLine(number: workingSetNumber(index, in: group.sets), set: set, columns: .logger,
+                isRecord: set.persistentModelID == record?.persistentModelID) {
+            // A set with a note shows the filled comment icon in Accent.
+            IconButton(set.notes.isEmpty ? .commentAdd : .comment, size: 24, label: "Note") {
+                noteText = set.notes
+                noteSet = set
+            }
+            .foregroundStyle(set.notes.isEmpty ? Theme.ink : Theme.accent)
+        }
+        .background(editing?.persistentModelID == set.persistentModelID ? Theme.sage.opacity(0.6) : .clear)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if swipedSet != nil {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { swipedSet = nil }
+            } else {
+                edit(set)
+            }
+        }
+        // The last set stays (Gorm, 20 Dec: no dead end with an empty exercise).
+        .swipeToDelete(id: set.persistentModelID, open: $swipedSet, enabled: group.sets.count > 1) {
+            withAnimation(.snappy(duration: 0.3)) { delete(set) }
+        }
+        .contextMenu {
+            if group.sets.count > 1 {
+                Button("Delete set", systemImage: "trash", role: .destructive) { delete(set) }
+            }
+        }
+    }
+
     private func logSet(_ group: ExerciseGroup) {
         if let set = editing {
             store(into: set)
