@@ -412,6 +412,7 @@ struct ExerciseLogView: View {
         _seconds = State(initialValue: start.seconds)
         _distance = State(initialValue: start.distance)
         _barKg = State(initialValue: GymSettings.barKg(for: exercise.name))
+        _stackOn = State(initialValue: UserDefaults.standard.bool(forKey: "logger.plateStack"))
     }
 
     /// Same order as `loadStartingValues`: the next planned set, the last set today, the aim,
@@ -449,6 +450,9 @@ struct ExerciseLogView: View {
     @State private var showImport = false
     /// The plate stack under the title (barbell lifts); Gorm's sketches keep it on or off for all.
     @AppStorage("logger.plateStack") private var showStack = false
+    /// What's drawn. An @AppStorage change reaches the view outside withAnimation, so the
+    /// toggle flips this @State (animated) and stores the choice alongside.
+    @State private var stackOn = false
     @State private var showPlateWarning = false
     @State private var showPlateList = false
     /// The stepper being typed into; everything else dims (Gorm's sketch, 21 Dec).
@@ -502,7 +506,7 @@ struct ExerciseLogView: View {
 
             // Sketch "16 Logger - Plates Calculator ON": the bar and one side's plates, 128 pt
             // that push everything under them down.
-            if usesPlates && showStack {
+            if usesPlates && stackOn {
                 let _ = (gymPlates, gymCollar)
                 let load = plateLoad
                 PlateStack(load: load, onBarTap: swapBar)
@@ -652,8 +656,9 @@ struct ExerciseLogView: View {
 
     /// Plates icon: shows or hides the stack (Plates Off while it shows).
     private var plateToggle: some View {
-        IconButton(showStack ? .platesOff : .plates, label: showStack ? "Hide plates" : "Show plates") {
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { showStack.toggle() }
+        IconButton(stackOn ? .platesOff : .plates, label: stackOn ? "Hide plates" : "Show plates") {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { stackOn.toggle() }
+            showStack = stackOn
         }
     }
 
@@ -1520,7 +1525,16 @@ struct TimerOverlay: View {
                 .frame(width: wide ? cardWidth : Self.pill.width,
                        height: expanded ? Self.cardHeight : Self.pill.height,
                        alignment: .topTrailing)
-                .background(Theme.charcoal)
+                // Gorm (21 Dec): the card follows the pill: flashes in the last three seconds,
+                // Accent once the rest has run out.
+                .background {
+                    TimelineView(.animation(paused: !timer.isEnding)) { context in
+                        let fill: Color = timer.timedOut ? Theme.accent
+                            : timer.isEnding ? (TimerPill.flashOn(timer: timer, now: context.date) ? Theme.accent : Theme.charcoal)
+                            : Theme.charcoal
+                        fill.animation(.easeOut(duration: timer.isEnding ? 0.06 : 0.18), value: fill)
+                    }
+                }
                 .clipShape(RoundedRectangle(cornerRadius: expanded ? 40 : Self.pill.height / 2))
                 .cardOutline(cornerRadius: expanded ? 40 : Self.pill.height / 2, shown: expanded)
                 .cardShadow(expanded)
