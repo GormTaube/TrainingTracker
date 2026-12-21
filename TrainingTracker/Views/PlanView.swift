@@ -602,6 +602,8 @@ struct PlanEditView: View {
     /// The lifted pill sits centred under the finger; its width.
     private let grabOffset: CGFloat = 0
     @State private var liftedWidth: CGFloat = 381
+    @State private var pulledIn = false
+    private var pillWidth: CGFloat { pulledIn ? (liftedWidth * 2 / 3).rounded() : liftedWidth }
     /// Deleted by a drop on the trash; removed for good when the Undo pill goes.
     @State private var removed: PlanWorkout?
     @State private var undoTask: Task<Void, Never>?
@@ -659,16 +661,19 @@ struct PlanEditView: View {
                     Capsule().fill(Theme.background).cardOutline(cornerRadius: 22)
                     row(workout)
                         .padding(.horizontal, 10)
-                        .frame(width: liftedWidth)
+                        .frame(width: pillWidth)
                         .opacity(onTrash ? 0 : 1)
                 }
-                .frame(width: onTrash ? 44 : liftedWidth, height: 44)
+                .frame(width: onTrash ? 44 : pillWidth, height: 44)
                 .clipShape(Capsule())
                 .shadow(color: .black.opacity(0.16), radius: 16, y: 10)
                 .position(x: onTrash ? dragPoint.x : liftedWidth / 2 + Theme.margin - 10,
                           y: dragPoint.y - grabOffset)
                 .animation(.spring(response: 0.32, dampingFraction: 0.68), value: onTrash)
                 .allowsHitTesting(false)
+                // Gorm (21 Dec): once lifted, the pill pulls in to 2/3 of the width, centred.
+                .onAppear { withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { pulledIn = true } }
+                .onDisappear { pulledIn = false }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { liftedWidth = $0 - 2 * Theme.margin + 20 }
@@ -884,6 +889,8 @@ struct PlanWorkoutView: View {
     @State private var dragPoint: CGPoint = .zero
     @State private var trashFrame: CGRect = .zero
     @State private var liftedWidth: CGFloat = 381
+    @State private var pulledIn = false
+    private var pillWidth: CGFloat { pulledIn ? (liftedWidth * 2 / 3).rounded() : liftedWidth }
     @FocusState private var renaming: Bool
 
     private let rowHeight: CGFloat = 40   // the swipe pill sets the row pitch
@@ -979,15 +986,18 @@ struct PlanWorkoutView: View {
                     Capsule().fill(Theme.background).cardOutline(cornerRadius: 22)
                     itemLabel(item, counts: true)
                         .padding(.horizontal, 10)
-                        .frame(width: liftedWidth)
+                        .frame(width: pillWidth)
                         .opacity(onTrash ? 0 : 1)
                 }
-                .frame(width: onTrash ? 44 : liftedWidth, height: 44)
+                .frame(width: onTrash ? 44 : pillWidth, height: 44)
                 .clipShape(Capsule())
                 .shadow(color: .black.opacity(0.16), radius: 16, y: 10)
                 .position(x: onTrash ? dragPoint.x : liftedWidth / 2 + Theme.margin - 10, y: dragPoint.y)
                 .animation(.spring(response: 0.32, dampingFraction: 0.68), value: onTrash)
                 .allowsHitTesting(false)
+                // Gorm (21 Dec): once lifted, the pill pulls in to 2/3 of the width, centred.
+                .onAppear { withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { pulledIn = true } }
+                .onDisappear { pulledIn = false }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { liftedWidth = $0 - 2 * Theme.margin + 20 }
