@@ -221,14 +221,17 @@ struct WorkoutGroupBlock: View {
         .contentShape(Rectangle())
     }
 
-    @ViewBuilder private var titleRow: some View {
-        let row = ExerciseTitleRow(title: group.title, category: group.exercise.category?.name) {
+    private var plainTitleRow: ExerciseTitleRow<IconView> {
+        ExerciseTitleRow(title: group.title, category: group.exercise.category?.name) {
             IconView(.arrowRight, size: 24)
         }
+    }
+
+    @ViewBuilder private var titleRow: some View {
         if let swipe {
-            row.swipeActions(id: group.id, open: swipe.open, onSwap: swipe.onSwap, onDelete: swipe.onDelete)
+            plainTitleRow.swipeActions(id: group.id, open: swipe.open, onSwap: swipe.onSwap, onDelete: swipe.onDelete)
         } else {
-            row
+            plainTitleRow
         }
     }
 }
@@ -691,13 +694,17 @@ struct ExerciseLogView: View {
             })
         }
         let group = workout.group(exercise, variant)
-        if kind.usesWeight, !group.sets.contains(where: \.isWarmup) {
+        if exercise.kind.usesWeight, !group.sets.contains(where: \.isWarmup) {
             // Nothing lighter to ramp up with (the empty bar, or no weight yet): say why.
-            let note: String? = warmUpRamp().isEmpty
-                ? (exercise.equipment == .barbell
-                    ? "Set a working weight above the empty bar (\(GymSettings.barKg.formatted(.number.locale(.werks))) kg) first."
-                    : "Set a working weight first.")
-                : nil
+            var note: String? = nil
+            if warmUpRamp().isEmpty {
+                if exercise.equipment == .barbell {
+                    let bar = GymSettings.barKg.formatted(.number.locale(.werks))
+                    note = "Set a working weight above the empty bar (\(bar) kg) first."
+                } else {
+                    note = "Set a working weight first."
+                }
+            }
             options.append(ChoiceCard.Option(title: "Warm-up sets", note: note) {
                 addWarmUps()
                 showImport = false
@@ -1166,11 +1173,14 @@ private struct SwipeToDelete<ID: Hashable>: ViewModifier {
 
     func body(content: Content) -> some View {
         let isOpen = open == id
-        let offset = min(0, max(-buttonWidth - 40, (isOpen ? -buttonWidth : 0) + drag))
-        let reveal = min(1, -offset / buttonWidth)
+        let base: CGFloat = isOpen ? -buttonWidth : 0
+        let limit: CGFloat = -buttonWidth - 40
+        let offset: CGFloat = min(0, max(limit, base + drag))
+        let reveal: CGFloat = min(1, -offset / buttonWidth)
+        let dim: Double = 1 - 0.7 * Double(reveal)
         ZStack(alignment: .trailing) {
             content
-                .opacity(1 - 0.7 * Double(reveal))
+                .opacity(dim)
                 .offset(x: offset)
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 16)
