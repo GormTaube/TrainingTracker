@@ -146,6 +146,10 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #cl.open .drop{transform:none;opacity:1;box-shadow:var(--lift)}
 #nt::placeholder{color:color-mix(in srgb,var(--ink) 40%,transparent)}
 #cl.open .rise.p{box-shadow:none}
+/* Gorm 21 Dec: the end card grows out of the Accent circle (x 16, y 756) to 361 x 310 at y 271 */
+#cl .ecard{position:absolute;left:16px;top:756px;width:80px;height:80px;border-radius:40px;overflow:hidden;background:var(--acc);color:var(--bg);box-shadow:var(--flat);transition:top .55s var(--spring),width .55s var(--spring),height .55s var(--spring),box-shadow .5s ease-out}
+#cl.open .ecard{top:271px;width:361px;height:310px;box-shadow:var(--lift)}
+#cl.closing .ecard{transition:top .34s var(--close),width .34s var(--close),height .34s var(--close),box-shadow .2s}
 #cl.closing .rise{transition:transform .3s var(--close),opacity .22s ease-in .06s,box-shadow .2s ease-in}
 #cl .dimL.dark{background:color-mix(in srgb,var(--ink) 70%,transparent)}
 .bub{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--ink);transition:all .5s var(--spring)}
@@ -228,7 +232,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v76 · 21 Dec 16:10).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v77 · 21 Dec 16:59).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -304,7 +308,7 @@ function strengthScr(){const B={squat:S.noSquat?0:145,bench:110,deadlift:190},T=
  ${t('r12',16,228,'Sex')+t('m16',16,248,'Male')+t('r12',139,228,'Born')+t('m16',139,248,'1985')+t('r12',262,228,'Weight')+t('m16',262,248,'78.2kg')}${line(296)}${h}${t('r12',16,y+16,'Data: OpenPowerlifting, OpenIPF raw results to 2026-12-19, public domain. Best estimated 1RM from your sets in the last 12 months.','width:361px;white-space:normal;line-height:14px;opacity:.6')}</div></div></div>`;}
 function setLine(s,i,T,cols,trail=''){
  const [nr,sx,st,wr,rr]=cols;
- return `<div class="${s.done?'':'pl'}">${tr('r12',nr,T,s.wu?'W':(s.n||i+1),s.wu?'color:var(--acc)':'')}${s.rec?icon('star',sx,T+st,24):''}${tr('m32',wr,T,fmt1(s.w))}${t('r12',wr+4,T+2,'kg')}${tr('m32',rr,T,s.r)}${t('r12',rr+4,T+2,'reps')}${trail}</div>`;}
+ return `<div class="${s.done?'':'pl'}">${tr('r12',nr,T,s.wu?'W':(s.n||i+1),'')}${s.rec?icon('star',sx,T+st,24):''}${tr('m32',wr,T,fmt1(s.w))}${t('r12',wr+4,T+2,'kg')}${tr('m32',rr,T,s.r)}${t('r12',rr+4,T+2,'reps')}${trail}</div>`;}
 const WCOLS=[24,42,4,187,260],LCOLS=[21,42,0,186,259];
 function workout(){
  const st=new Date(S.w.start*1000),el=Math.max(0,Math.round(now()-S.w.start));
@@ -315,9 +319,10 @@ function workout(){
   done.forEach((s,i)=>h+=setLine(s,i,56+56*i,WCOLS,s.note?icon('comment',353,56+56*i,24):''));
   const end=D+56+56*Math.max(0,done.length-1)+(done.length?32:0)+16;
   body+=`<button class="a" data-act="log:${gi}" style="left:0;top:${D}px;width:393px;height:${end-D}px">${h}</button><div class="delbtn" style="position:absolute;left:0;top:${D+7}px;width:393px;height:34px;opacity:0;z-index:3;pointer-events:none"><button class="a" data-act="gswap:${gi}" aria-label="Swap exercise" style="left:201px;top:0;width:84px;height:34px;border-radius:17px;background:var(--sage);color:var(--ink)">${icon('swap',30,5,24)}</button><button class="a" data-act="gdel:${gi}" aria-label="Delete exercise" style="left:293px;top:0;width:84px;height:34px;border-radius:17px;background:var(--acc);color:var(--bg)">${icon('delete',30,5,24)}</button></div><div class="sw" data-ow="185" style="position:absolute;left:0;top:${D+1}px;width:393px;height:47px;background:var(--bg)"><button class="a" data-act="log:${gi}" style="left:0;top:-1px;width:393px;height:48px">${title}</button></div>${line(end)}`;y=end;});
- return `<div class="scr">${hdr('Workout',ibtn('menu',337,64,40,'menu','Menu'))}${pillHTML(132)}${t('r16',16,136,'Started '+st.toTimeString().slice(0,5))}${t('m16',16,156,Math.floor(el/3600)+':'+String(Math.floor(el/60)%60).padStart(2,'0')+':'+String(el%60).padStart(2,'0'))}${line(200)}
+ return `<div class="scr">${hdr('Workout',ibtn('menu',337,64,40,'menu','Menu'))}${pillHTML(132)}<button class="a" data-act="endask" aria-label="Workout started, tap to end" style="left:0;top:128px;width:190px;height:64px">${t('r16',16,8,'Started '+st.toTimeString().slice(0,5))}${t('m16',16,28,Math.floor(el/3600)+':'+String(Math.floor(el/60)%60).padStart(2,'0')+':'+String(el%60).padStart(2,'0'))}</button>${line(200)}
  ${S.w.groups.length?'':t('r16',16,225,'Tap + to add an exercise.','opacity:.6')}<div class="scroll" style="left:0;top:201px;width:393px;height:651px"><div class="rel" style="top:-201px;height:${y+140}px">${body}</div></div>
- <button class="a" data-act="add" aria-label="Add exercise" style="left:297px;top:756px;width:80px;height:80px;border-radius:40px;background:var(--ink);color:var(--bg)">${icon('plus',20,20)}</button></div>`;}
+ <button class="a" data-act="add" aria-label="Add exercise" style="left:297px;top:756px;width:80px;height:80px;border-radius:40px;background:var(--ink);color:var(--bg)">${icon('plus',20,20)}</button>
+ <button class="a" data-act="endask" aria-label="End workout" style="left:16px;top:756px;width:80px;height:80px;border-radius:40px;background:var(--acc);color:var(--bg);${S.ov==='endcard'?'visibility:hidden':''}">${icon('close',20,20)}</button></div>`;}
 /* pill states: not set = sage with Primary text; running = Primary; last 3 s = Accent/Primary with each beep; timed out = Accent */
 function pillState(){if(S.rest.paused!=null)return 'run';if(!S.rest.end)return 'idle';const L=S.rest.end-now();if(L<=0)return 'out';
  if(L<=3){const rate=L>2?2:L>1?3:5,into=1-(L-Math.floor(L));return Math.floor(into*rate*2)%2===0?'acc':'run';}return 'run';}
@@ -553,6 +558,16 @@ function peditScr(){const P=S.plan;let h=`<input class="a m32 pname" spellcheck=
  h+=`<button class="a" data-act="padd" style="left:0;top:${y+16}px;width:200px;height:24px">${icon('plus',16,2,16)}${t('r12',40,4,'Add workout')}</button></div>`;y+=60;
  const bottom=S.undo?`<button class="pill r32 fadein" data-act="pundo" style="background:var(--sage);color:var(--ink)">Undo</button>`:`<button class="pill r32" data-act="pstop" style="background:var(--acc);color:var(--bg)">Stop using this plan</button>`;
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:plan','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:635px"><div class="rel" style="top:-121px;height:${y+20}px">${h}</div></div><div class="a" style="left:0;top:690px;width:393px;height:66px;background:linear-gradient(to bottom,rgba(230,229,227,0),var(--bg) 85%);pointer-events:none;z-index:1"></div>${bottom}<div id="trash" class="pill" style="background:var(--acc);color:var(--bg);opacity:0;pointer-events:none;transition:opacity .2s">${icon('delete',160,20,40)}</div><span id="ghost" class="dot" style="display:none;width:44px;height:44px;background:var(--bg);box-shadow:0 0 0 1px var(--bg),0 3px 3px -1px rgba(0,0,0,.25),0 16px 28px -6px rgba(0,0,0,.18);z-index:9;pointer-events:none"></span></div>`;}
+/* Gorm's End workout sketches (21 Dec): Accent card from the circle (End now on a Base A pill), or in a
+   plan workout once every planned set is logged, a sage card in the logger (End now + outlined Not yet). */
+function endCard(){const el=Math.max(0,Math.round(now()-S.w.start)),n=S.w.groups.reduce((a,g)=>a+g.sets.filter(x=>x.done).length,0),auto=S.endAuto;
+ const dur=Math.floor(el/3600)+':'+String(Math.floor(el/60)%60).padStart(2,'0')+':'+String(el%60).padStart(2,'0');
+ const inner=st(0,t('m16',32,34,'END WORKOUT')+ibtn('close',301,20,40,'closeov','Close'))+st(1,t('r16',32,98,auto?'Every planned set is logged.':'Unlogged sets are dropped.'))
+  +st(2,t('r12',32,134,'Duration')+t('m32',32,152,dur)+t('r12',247,134,'Sets')+t('m32',247,152,''+n))
+  +st(3,`<button class="a r16" data-act="endnow" style="left:32px;top:231px;width:297px;height:48px;border-radius:16px;background:${auto?'var(--ink)':'var(--bg)'};color:${auto?'var(--bg)':'var(--ink)'}">End now</button>`+(auto?`<button class="a r16" data-act="closeov" style="left:32px;top:287px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Not yet</button>`:''));
+ return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>`+(auto
+  ?`<div class="card rise" style="left:16px;top:243px;width:361px;height:366px;background:var(--sage);color:var(--ink)">${inner}</div>`
+  :`<div class="ecard"><div style="position:absolute;left:0;top:0;width:361px;height:310px">${inner}</div></div>`)+`</div>`;}
 function stopCard(){return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
  <div class="card rise" style="left:16px;top:453px;width:361px;height:286px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'STOP USING THIS PLAN'))}
  ${st(1,`<div class="a r16" style="left:32px;top:72px;width:297px;line-height:20px;white-space:normal">${esc(S.plan.n)} is kept under My splits. The Workout page goes back to a free workout.<br><br>Logged workouts stay.</div>`)}
@@ -806,7 +821,7 @@ function timerLayer(){
  ${st(2,t('r16',32,312,'Change'))}
  ${[[1,352],[-1,456]].map(([sg,y],k)=>st(3+k,icon(sg>0?'plus':'minus',32,y+10,24)+[15,60].map(n=>`<button class="a m64 tr" data-act="tadd:${sg*n}" style="left:${(n==15?219:329)-78}px;top:${y}px;width:78px;height:64px">${n}</button>`).join(''))).join('')}</div></div>
  <div id="clock" class="m96">${clockText()}</div>
- ${st(3,'<button class="pill r32" id="tend" data-act="endworkout">End workout</button>')}</div>`;}
+ </div>`;}
 function aimLayer(){
  const g=S.w.groups[S.cur],l=LAST[g.name];
  return `<div id="al" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeaim"></div>
@@ -851,6 +866,7 @@ function render(){
  if(S.ov==='splitname')h+=nameCard();
  if(S.ov==='replace')h+=replaceCard();
  if(S.ov==='stopplan')h+=stopCard();
+ if(S.ov==='endcard')h+=endCard();
  if(S.ov==='checkin')h+=checkinCard();
  if(S.ov==='plates')h+=plateCard();
  if(S.ov==='swapdone')h+='';
@@ -861,7 +877,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v76 · 21 Dec 16:10</div>`;
+ h+=status(dark)+`<div id="ver">v77 · 21 Dec 16:59</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1050,7 +1066,11 @@ function act(a){
  case 'lastsets':closeOv(()=>plan(LAST[S.w.groups[S.cur].name]));return;
  case 'logset':{const g=S.w.groups[S.cur];let s=g.sets.find(s=>!s.done);if(!s){s={};g.sets.push(s);}Object.assign(s,{w:S.weight,r:S.reps,done:true});
   const l=LAST[g.name],best=l?Math.max(...l.map(x=>x[0])):0;g.sets.forEach(x=>x.rec=false);const top=g.sets.filter(x=>x.done).sort((a,b)=>b.w-a.w)[0];if(top&&top.w>best&&best>0)top.rec=true;g.up=top&&top.w>best;
-  S.rest={end:now()+120,paused:null};const n=g.sets.find(s=>!s.done);if(n){S.weight=n.w;S.reps=n.r;}break;}
+  S.rest={end:now()+120,paused:null};const n=g.sets.find(s=>!s.done);if(n){S.weight=n.w;S.reps=n.r;}
+  if(S.w.plan&&!S.w.endAsked&&S.w.groups.every(G=>G.sets.length&&G.sets.every(x=>x.done))){S.w.endAsked=true;S.endAuto=true;setTimeout(()=>{if(S.w&&!S.ov&&S.scr==='logger')openOv('endcard');},700);}
+  break;}
+ case 'endask':S.endAuto=false;openOv('endcard');return;
+ case 'endnow':closeOv(()=>{S.w.groups=S.w.groups.map(g=>({...g,sets:g.sets.filter(x=>x.done)})).filter(g=>g.sets.length);S.ov=null;if(!S.w.groups.length){S.w=null;S.scr='today';S.rest={end:0,paused:null};}else S.scr='summary';render();});return;
  case 'timer':openTimer();return;
  case 'closetimer':closeTimer();return;
  case 'endworkout':closeTimer(()=>{S.w.groups=S.w.groups.map(g=>({...g,sets:g.sets.filter(x=>x.done)})).filter(g=>g.sets.length);S.ov=null;if(!S.w.groups.length){S.w=null;S.scr='today';S.rest={end:0,paused:null};}else S.scr='summary';});return;
