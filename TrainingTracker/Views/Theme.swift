@@ -34,7 +34,7 @@ enum Theme {
 
     /// SF Pro Rounded Light: "App/Rounded/12", "/16", "/32", "/64".
     static func rounded(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .light, design: .rounded)
+        .system(size: size, weight: .regular, design: .rounded)
     }
 
     // MARK: Layout (points on the 393 × 852 Figma frame)
