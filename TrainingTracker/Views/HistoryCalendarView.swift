@@ -43,8 +43,14 @@ struct HistoryCalendarView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         totals
                         dayWorkouts
-                        monthBar
-                        grid
+                        // The calendar slides over the day's workouts as they change (Gorm, 21 Dec:
+                        // no text showing through it), so it's opaque and drawn on top.
+                        VStack(alignment: .leading, spacing: 0) {
+                            monthBar
+                            grid
+                        }
+                        .background(Theme.background.padding(.horizontal, -Theme.margin))
+                        .zIndex(1)
                     }
                     .padding(.horizontal, Theme.margin)
                     .padding(.bottom, 40)
@@ -97,6 +103,8 @@ struct HistoryCalendarView: View {
     /// arrow, duration, exercises and sets in Rounded 12 20 pt apart, the note beside the
     /// duration at x 139. Workouts are 32 pt apart.
     private var dayWorkouts: some View {
+        // A new day replaces the old one outright (no cross-fade of two names on top of each
+        // other) and fades in while the calendar slides to its new place.
         VStack(alignment: .leading, spacing: 0) {
             Text(calendar.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
                 .type(.rounded(12))
@@ -121,6 +129,10 @@ struct HistoryCalendarView: View {
                 .padding(.top, 16)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .id(day)
+        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.25).delay(0.1)),
+                                removal: .identity))
         .padding(.top, 32)
     }
 
@@ -264,19 +276,18 @@ struct HistoryCalendarView: View {
         let trained = Set(workouts.map { calendar.startOfDay(for: $0.date) })
         let cells: [Date?] = Array(repeating: nil, count: lead)
             + (0..<days).map { calendar.date(byAdding: .day, value: $0, to: month) }
-        let columns = Array(repeating: GridItem(.flexible(), spacing: DateMark.gutter), count: 7)
         // The month's dots slide in from the side as the old ones slide out (a full screen width);
         // swiping the dots sideways changes month too.
         // Gorm 21 Dec: weekday letters (Rounded 12) 15 pt under the bar, the dots 9 pt under them.
         return VStack(spacing: 9) {
-            LazyVGrid(columns: columns, spacing: 0) {
+            HStack(spacing: DateMark.gutter) {
                 ForEach(Array(["M", "T", "W", "T", "F", "S", "S"].enumerated()), id: \.offset) { _, letter in
                     Text(letter).type(.rounded(12)).frame(maxWidth: .infinity)
                 }
             }
             .accessibilityHidden(true)
             ZStack(alignment: .topLeading) {
-                monthGrid(cells: cells, trained: trained, planned: planned, columns: columns)
+                monthGrid(cells: cells, trained: trained, planned: planned)
                     .id(month)
                     .transition(.asymmetric(
                         insertion: .offset(x: 393 * direction),
@@ -295,25 +306,36 @@ struct HistoryCalendarView: View {
         )
     }
 
-    private func monthGrid(cells: [Date?], trained: Set<Date>, planned: [Date: PlanWorkout],
-                           columns: [GridItem]) -> some View {
-        let today = calendar.startOfDay(for: .now)
-        return LazyVGrid(columns: columns, alignment: .leading, spacing: DateMark.gutter) {
-            ForEach(Array(cells.enumerated()), id: \.offset) { _, date in
-                if let date {
-                    let isPicked = calendar.isDate(date, inSameDayAs: day)
-                    Button {
-                        withAnimation(CardMotion.open) { day = calendar.startOfDay(for: date) }
-                    } label: {
-                        DateMark(status: trained.contains(date) ? .logged : planned[date] != nil ? .planned : .none,
-                                 isToday: date == today, isSelected: isPicked)
+    /// Plain rows, not a lazy grid: lazy cells faded in and out while the calendar moved.
+    private func monthGrid(cells: [Date?], trained: Set<Date>, planned: [Date: PlanWorkout]) -> some View {
+        let padded = cells + Array(repeating: nil, count: (7 - cells.count % 7) % 7)
+        let rows = stride(from: 0, to: padded.count, by: 7).map { Array(padded[$0..<$0 + 7]) }
+        return VStack(spacing: DateMark.gutter) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: DateMark.gutter) {
+                    ForEach(Array(row.enumerated()), id: \.offset) { _, date in
+                        cell(date, trained: trained, planned: planned)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
-                } else {
-                    Color.clear.aspectRatio(1, contentMode: .fit)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func cell(_ date: Date?, trained: Set<Date>, planned: [Date: PlanWorkout]) -> some View {
+        let today = calendar.startOfDay(for: .now)
+        if let date {
+            let isPicked = calendar.isDate(date, inSameDayAs: day)
+            Button {
+                withAnimation(CardMotion.open) { day = calendar.startOfDay(for: date) }
+            } label: {
+                DateMark(status: trained.contains(date) ? .logged : planned[date] != nil ? .planned : .none,
+                         isToday: date == today, isSelected: isPicked)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
+        } else {
+            Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
         }
     }
 }
