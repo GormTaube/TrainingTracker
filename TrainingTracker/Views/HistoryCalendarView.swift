@@ -18,6 +18,8 @@ struct HistoryCalendarView: View {
 
     @State private var day = Calendar.current.startOfDay(for: .now)
     @State private var month = Calendar.current.dateInterval(of: .month, for: .now)?.start ?? .now
+    /// 1 = going to the next month (the dots leave to the left), -1 = the previous one.
+    @State private var direction: CGFloat = 1
 
     private var calendar: Calendar {
         var c = Calendar.current
@@ -31,7 +33,9 @@ struct HistoryCalendarView: View {
                 ScreenHeader(leading: {
                     IconButton(.arrowLeft, label: "Back", action: onBack)
                 }, trailing: { EmptyView() })
+                .padding(.horizontal, Theme.margin)
 
+                // Margins inside the scroll view, so sliding months run to the screen edges.
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         totals
@@ -39,10 +43,10 @@ struct HistoryCalendarView: View {
                         monthBar
                         grid
                     }
+                    .padding(.horizontal, Theme.margin)
                     .padding(.bottom, 40)
                 }
             }
-            .padding(.horizontal, Theme.margin)
             .foregroundStyle(Theme.ink)
             .background(Theme.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
@@ -161,17 +165,30 @@ struct HistoryCalendarView: View {
         HStack(spacing: 0) {
             IconButton(.chevronLeft, size: 24, label: "Previous month") { step(-1) }
             Spacer(minLength: 0)
-            Text(month.formatted(.dateTime.month(.wide)) + (calendar.isDate(month, equalTo: .now, toGranularity: .year) ? "" : " \(calendar.component(.year, from: month))"))
-                .type(.rounded(12))
+            // The name slides the same way as the dots, 60 pt, and fades.
+            ZStack {
+                Text(month.formatted(.dateTime.month(.wide)) + (calendar.isDate(month, equalTo: .now, toGranularity: .year) ? "" : " \(calendar.component(.year, from: month))"))
+                    .type(.rounded(12))
+                    .id(month)
+                    .transition(.asymmetric(
+                        insertion: .offset(x: 60 * direction).combined(with: .opacity),
+                        removal: .offset(x: -60 * direction).combined(with: .opacity)))
+            }
+            .frame(maxWidth: .infinity)
             Spacer(minLength: 0)
             IconButton(.chevronRight, size: 24, label: "Next month") { step(1) }
         }
         .padding(.top, 49)
     }
 
+    /// Sets the direction first, then changes the month on the next run loop, so the leaving
+    /// month already slides the right way.
     private func step(_ by: Int) {
         guard let next = calendar.date(byAdding: .month, value: by, to: month) else { return }
-        withAnimation(CardMotion.open) { month = next }
+        direction = by > 0 ? 1 : -1
+        DispatchQueue.main.async {
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { month = next }
+        }
     }
 
     /// 7 columns of 44 pt dots, 9 pt between rows, 9 pt under the month bar.
@@ -184,7 +201,29 @@ struct HistoryCalendarView: View {
         // 7 columns spread over the full 361 pt width: 8.83 pt between dots.
         let gap = (361 - 7 * 44) / 6.0
         let columns = (0..<7).map { GridItem(.fixed(44), spacing: $0 < 6 ? gap : 0) }
-        return LazyVGrid(columns: columns, alignment: .leading, spacing: 9) {
+        // The month's dots slide in from the side as the old ones slide out (a full screen width);
+        // swiping the dots sideways changes month too.
+        return ZStack(alignment: .topLeading) {
+            monthGrid(cells: cells, trained: trained, columns: columns)
+                .id(month)
+                .transition(.asymmetric(
+                    insertion: .offset(x: 393 * direction),
+                    removal: .offset(x: -393 * direction)))
+        }
+        .padding(.top, 9)
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 20)
+                .onEnded { value in
+                    let dx = value.translation.width, dy = value.translation.height
+                    guard abs(dx) > 40, abs(dx) > abs(dy) * 1.5 else { return }
+                    step(dx < 0 ? 1 : -1)
+                }
+        )
+    }
+
+    private func monthGrid(cells: [Date?], trained: Set<Date>, columns: [GridItem]) -> some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 9) {
             ForEach(Array(cells.enumerated()), id: \.offset) { _, date in
                 if let date {
                     let isPicked = calendar.isDate(date, inSameDayAs: day)
@@ -202,7 +241,6 @@ struct HistoryCalendarView: View {
                 }
             }
         }
-        .padding(.top, 9)
     }
 }
 
