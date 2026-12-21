@@ -144,6 +144,7 @@ struct GymSection: View {
     @AppStorage(GymSettings.machineStepKey) private var machineStep = 5.0
     /// Read so the Plates row updates when coming back from the plate list.
     @AppStorage(GymSettings.platesKey) private var platesText = ""
+    @AppStorage(GymSettings.collarKey) private var collar = 0.0
 
     var body: some View {
         SettingsSection("Gym", top: 32) {
@@ -158,6 +159,10 @@ struct GymSection: View {
                         .map(\.clean).joined(separator: ", "))
                 }
                 .buttonStyle(.plain)
+                SettingsRow("Collars", value: collar < 0 ? "None" : collar == 0 ? "Clips" : collar.clean + "kg each",
+                             note: "Clips weigh nothing; competition collars count") {
+                    collar = cycle(collar, [0, 2.5, -1])
+                }
                 SettingsRow("Barbell step", value: barbellStep.clean + "kg") {
                     barbellStep = cycle(barbellStep, [1, 1.25, 2, 2.5, 5])
                 }

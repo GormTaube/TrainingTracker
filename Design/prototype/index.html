@@ -228,7 +228,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v73 · 21 Dec 13:33).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v74 · 21 Dec 13:42).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -325,6 +325,15 @@ const PILLC={idle:'background:var(--sage);color:var(--ink)',run:'background:var(
 function pillHTML(top=56){return `<button id="pill" class="a m32" data-act="timer" aria-label="Rest timer" style="left:201px;top:${top}px;width:176px;height:56px;border-radius:28px;transition:background-color .18s ease-out,color .18s ease-out;${PILLC[pillState()]};${S.timerOpen?'visibility:hidden':''}"><span id="pillclock">${clockText()}</span></button>`;}
 setInterval(()=>{const pl=$('#pill');if(!pl||!S.rest.end)return;const L=S.rest.end-now();if(L>3.2||L<-0.3)return;const v=PILLC[pillState()].split(';');pl.style.transition='background-color .06s,color .06s';pl.style.background=v[0].split(':')[1];pl.style.color=v[1].split(':')[1];},30);
 let AC=null;function beep(f,d){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.connect(g);g.connect(AC.destination);const t0=AC.currentTime;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.25,t0+.01);g.gain.setValueAtTime(.25,t0+d-.04);g.gain.linearRampToValueAtTime(0,t0+d);o.start(t0);o.stop(t0+d+.02);}catch(e){}}
+/* Gorm 21 Dec: tap the big number to type a new one in place (Accent while typing; empty with the old
+   value as placeholder, so typing replaces it). Enter, Done or tapping elsewhere keeps it. */
+const numField=(k,y,v)=>`<button class="a m64 tr" data-act="numedit:${k}" aria-label="${k==='w'?'Weight':'Reps'} ${v}, tap to type" style="right:108px;top:${y}px;height:64px">${v}</button>`;
+function numEdit(k){const b=ph.querySelector(`[data-act="numedit:${k}"]`);if(!b)return;const v=b.textContent;
+ const i=document.createElement('input');i.className='a m64';i.placeholder=v;i.inputMode=k==='w'?'decimal':'numeric';i.setAttribute('aria-label',k==='w'?'Weight':'Reps');
+ i.style.cssText=`right:108px;top:${b.style.top};width:230px;height:64px;text-align:right;background:none;border:0;outline:0;padding:0;color:var(--acc);caret-color:var(--acc)`;
+ b.replaceWith(i);i.focus();let done=false;
+ const commit=()=>{if(done)return;done=true;const x=i.value.trim().replace(',','.');if(x){const n=k==='w'?parseFloat(x):parseInt(x,10);if(!isNaN(n)&&n>=0){if(k==='w')S.weight=n;else S.reps=n;}}render();};
+ i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i.blur();}if(e.key==='Escape'){i.value='';i.blur();}});i.addEventListener('blur',commit);}
 function logger(){
  const g=S.w.groups[S.cur];g.sets.forEach((s,i)=>s.n=g.sets.slice(0,i).filter(x=>!x.wu).length+1);
  const bb=BARBELL(g.name),pon=bb&&S.platesOn,DY=pon?128:0;
@@ -334,8 +343,8 @@ function logger(){
  ${bb?ibtn(pon?'plates-off':'plates',337,LAST[g.name]?180:132,40,'plates',pon?'Hide plates':'Show plates'):''}
  ${pon?stackHTML(S.weight)+(plateExact(S.weight)?'':ibtn('warning',337,283,40,'pwarn',"The plates can't make this weight",'color:var(--acc)')):''}
  <div class="lw a" style="left:0;top:${DY}px;width:393px;height:${748-DY}px">
- ${t('r16',17,212,'Weight')}${ibtn('minus',17,240,56,'w-','Less weight')}${tr('m64',285,236,fmt1(S.weight))}${ibtn('plus',321,240,56,'w+','More weight')}
- ${t('r16',17,324,'Reps')}${ibtn('minus',17,352,56,'r-','Fewer reps')}${tr('m64',285,348,S.reps)}${ibtn('plus',321,352,56,'r+','More reps')}
+ ${t('r16',17,212,'Weight')}${ibtn('minus',17,240,56,'w-','Less weight')}${numField('w',236,fmt1(S.weight))}${ibtn('plus',321,240,56,'w+','More weight')}
+ ${t('r16',17,324,'Reps')}${ibtn('minus',17,352,56,'r-','Fewer reps')}${numField('r',348,S.reps)}${ibtn('plus',321,352,56,'r+','More reps')}
  ${line(436)}${t('r16',17,460,'Sets')}${ibtn('import',353,456,24,'import','Import sets')}
  <div class="scroll" style="left:0;top:500px;width:393px;height:${248-DY}px"><div class="rel" style="height:${8+56*g.sets.length}px">${sets}</div></div></div>
  <button class="pill r32" data-act="logset">${g.sets.some(s=>!s.done)?'Log set':'Log set'}</button></div>`;}
@@ -433,23 +442,23 @@ const PLW={25:24,20:20,15:16,10:12,5:8,2.5:6,2:6,1.25:6,1:6,0.5:2};
 const PLH=p=>p>=10?116:p>=2?54:32;
 const plImg=p=>PLIMG[String(p)]||PLIMG[p>=2?'2.5':'1.25'];
 const kgs=x=>String(Math.round(x*100)/100);
-function stackGeo(side){let w=0;side.forEach((p,i)=>{w+=PLW[p]+(i?1:0);});const sw=w+(side.length?1:0)+11;
+function stackGeo(side,col=true){let w=0;side.forEach((p,i)=>{w+=PLW[p]+(i?1:0);});const sw=col?w+(side.length?1:0)+11:w;
  const barR=Math.min(40,Math.max(4,164-sw)),left=232-barR-2-sw;let x=left;
  const pl=side.map(p=>{const o={p,x,w:PLW[p],h:PLH(p)};x+=PLW[p]+1;return o;});
  return {pl,collar:side.length?x:left,barR,barL:left-2};}
 function plateRows(side){const g=[];side.forEach(p=>{const l=g[g.length-1];if(l&&l[1]===p)l[0]++;else g.push([1,p]);});return g;}
-function stackHTML(kg){const L=plateLoad(kg),G=stackGeo(L.side),rows=plateRows(L.side),n=rows.length;
+function stackHTML(kg){const L=plateLoad(kg),G=stackGeo(L.side,L.col),rows=plateRows(L.side),n=rows.length;
  let h=`<div class="a sbar" id="sbl" style="left:16px;top:244px;width:${Math.max(0,G.barL-24)}px;height:8px"></div><div class="a sshd" id="ssh" style="left:${G.barL-8}px;top:235px;width:8px;height:26px"></div>`;
  G.pl.forEach((o,i)=>{h+=`<img class="a spl" data-i="${i}" src="${plImg(o.p)}" style="left:${o.x}px;top:${248-o.h/2}px;width:${o.w}px;height:${o.h}px" alt="">`;});
- h+=`<img class="a" id="scol" src="${PLIMG.collar}" style="left:${G.collar}px;top:236px;width:11px;height:24px" alt=""><div class="a sbar r" id="sbr" style="left:${232-G.barR}px;top:242px;width:${G.barR}px;height:12px"></div>`;
- h+=t('m16',16,261,kgs(GYM.bar));
+ h+=(L.col?`<img class="a" id="scol" src="${PLIMG.collar}" style="left:${G.collar}px;top:236px;width:11px;height:24px" alt="">`:'')+`<div class="a sbar r" id="sbr" style="left:${232-G.barR}px;top:242px;width:${G.barR}px;height:12px"></div>`;
+ h+=`<button class="a m16" data-act="swapbar" aria-label="Bar ${kgs(L.bar)} kg, tap to swap" style="left:4px;top:249px;padding:12px;pointer-events:auto">${kgs(L.bar)}</button>`;
  /* up to 6 rows centred on the bar; more start at the top and fade out at the bottom */
  const top0=n>6?170:240-(n-1)*10;
  h+=`<div id="slist">`+rows.map((r,i)=>tr('m16',312,top0+20*i,`${r[0]} x ${kgs(r[1])}`,n>6&&i>=6?`opacity:${i===6?.45:i===7?.15:0}`:'')).join('')+`</div>`;
  return `<div class="a stk" style="left:0;top:0;width:393px;height:340px;overflow:hidden;pointer-events:none">${h}</div>`;}
-function plateExact(kg){const L=plateLoad(kg);return kg>=GYM.bar-1e-6&&Math.abs(L.total-kg)<1e-3;}
-function warnLayer(){const kg=S.weight,L=plateLoad(kg),under=kg<GYM.bar;const use=under?GYM.bar:L.total;
- const txt=under?`The empty bar is ${kgs(GYM.bar)}kg, so ${kgs(kg)}kg can't be loaded.`:`Your current plate selection can't reach ${kgs(kg)}kg. Closest under is ${kgs(L.total)}kg.`;
+function plateExact(kg){const L=plateLoad(kg);return kg>=L.empty-1e-6&&Math.abs(L.total-kg)<1e-3;}
+function warnLayer(){const kg=S.weight,L=plateLoad(kg),under=kg<L.empty-1e-6;const use=under?L.empty:L.total;
+ const txt=under?`${GYM.collar>0?'The bar with collars':'The empty bar'} is ${kgs(L.empty)}kg, so ${kgs(kg)}kg can't be loaded.`:`Your current plate selection can't reach ${kgs(kg)}kg. Closest under is ${kgs(L.total)}kg.`;
  const B=(y,label,a)=>`<button class="a r16" data-act="${a}" style="left:32px;top:${y}px;width:297px;height:48px;border-radius:16px;background:var(--bg);color:var(--ink)">${label}</button>`;
  return `<div id="wl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closewarn"></div>
  <div class="ghost">${icon('warning',0,0,40)}</div>
@@ -462,8 +471,8 @@ function warnLayer(){const kg=S.weight,L=plateLoad(kg),under=kg<GYM.bar;const us
 let PS=null;
 function animStack(){
  const g=S.scr==='logger'&&S.w&&S.w.groups[S.cur];const on=!!(g&&S.platesOn&&BARBELL(g.name));
- const cur={k:g?g.name:null,on,kg:S.weight,G:on?stackGeo(plateLoad(S.weight).side):null};const prev=PS;PS=cur;
- if(!prev||!on||!prev.on||prev.k!==cur.k||prev.kg===cur.kg)return;
+ const cur={k:g?g.name:null,on,kg:S.weight,G:on?(L=>stackGeo(L.side,L.col))(plateLoad(S.weight)):null,bar:curBar(),col:GYM.collar};const prev=PS;PS=cur;
+ if(!prev||!on||!prev.on||prev.k!==cur.k||(prev.kg===cur.kg&&prev.bar===cur.bar&&prev.col===cur.col))return;
  const stk=ph.querySelector('.stk');if(!stk)return;
  const E='cubic-bezier(.22,.95,.3,1)',D=520,a=prev.G,b=cur.G;let k=0;
  b.pl.forEach((o,i)=>{const el=stk.querySelector(`.spl[data-i="${i}"]`),old=a.pl[i];if(!el)return;
@@ -473,16 +482,18 @@ function animStack(){
   const img=document.createElement('img');img.className='a';img.src=plImg(o.p);img.style.cssText=`left:${o.x}px;top:${248-o.h/2}px;width:${o.w}px;height:${o.h}px`;stk.prepend(img);
   img.animate([{transform:'none',opacity:1},{transform:`translateX(36px)`,opacity:0}],{duration:300,delay:20*r++,easing:'cubic-bezier(.45,0,.6,1)',fill:'forwards'}).onfinish=()=>img.remove();});
  const mv=(id,dx)=>{const e=stk.querySelector(id);if(e&&dx)e.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],{duration:D,easing:E});};
- mv('#scol',a.collar-b.collar);mv('#ssh',a.barL-b.barL);
+ if(prev.col===cur.col)mv('#scol',a.collar-b.collar);mv('#ssh',a.barL-b.barL);
  const wl=stk.querySelector('#sbl');if(wl&&a.barL!==b.barL)wl.animate([{width:Math.max(0,a.barL-24)+'px'},{width:Math.max(0,b.barL-24)+'px'}],{duration:D,easing:E});
  const br=stk.querySelector('#sbr');if(br&&a.barR!==b.barR)br.animate([{left:(232-a.barR)+'px',width:a.barR+'px'},{left:(232-b.barR)+'px',width:b.barR+'px'}],{duration:D,easing:E});
  const ls=stk.querySelector('#slist');if(ls)ls.animate([{opacity:.2,filter:'blur(2px)'},{opacity:1,filter:'none'}],{duration:320,easing:'ease-out'});}
 const BARBELL=n=>/barbell|deadlift|squat/i.test(n)&&!/dumbbell|machine|smith|goblet/i.test(n);
-const GYM={bar:20,plates:[25,20,15,10,5,2.5,1.25],bstep:2.5,dstep:2,mstep:5};
+const GYM={collar:0,bar:20,plates:[25,20,15,10,5,2.5,1.25],bstep:2.5,dstep:2,mstep:5};
 const exStepOf=n=>/dumbbell|kettlebell/i.test(n)?GYM.dstep:/cable|machine|pulldown|leg press|extension|leg curl|pec deck|push ?down|smith/i.test(n)?GYM.mstep:GYM.bstep;
 const ALLPL=[25,20,15,10,5,2.5,2,1.25,1,0.5];
-function plateLoad(kg){let left=Math.max(0,(kg-GYM.bar)/2);const side=[];for(const p of [...GYM.plates].sort((a,b)=>b-a)){while(left+1e-4>=p){side.push(p);left-=p;}}return {side,total:GYM.bar+2*side.reduce((a,b)=>a+b,0)};}
-function warmups(w,bar){const r=x=>Math.floor(x/2.5)*2.5;if(bar){if(w<=GYM.bar)return [];const o=[[GYM.bar,10]];[[.5,5],[.7,3],[.85,2]].forEach(([f,n])=>{const k=r(w*f);if(k>o[o.length-1][0]&&k<w)o.push([k,n]);});return o;}const o=[];[[.5,8],[.75,4]].forEach(([f,n])=>{const k=r(w*f);if(k>(o.length?o[o.length-1][0]:0)&&k<w)o.push([k,n]);});return o;}
+const BARS={};const curBar=()=>{const g=S.scr==='logger'&&S.w&&S.w.groups[S.cur];return g&&BARS[g.name]||GYM.bar;};
+/* Collars (Settings > Gym, 21 Dec): -1 none, 0 clips (drawn, no weight), 2.5 competition collars. */
+function plateLoad(kg){const B=curBar(),c=GYM.collar<0?0:GYM.collar,fixed=B+2*c;let left=Math.max(0,(kg-fixed)/2);const side=[];for(const p of [...GYM.plates].sort((a,b)=>b-a)){while(left+1e-4>=p){side.push(p);left-=p;}}return {side,total:fixed+2*side.reduce((a,b)=>a+b,0),bar:B,col:GYM.collar>=0,empty:fixed};}
+function warmups(w,bar){const r=x=>Math.floor(x/2.5)*2.5;if(bar){const B=curBar();if(w<=B)return [];const o=[[B,10]];[[.5,5],[.7,3],[.85,2]].forEach(([f,n])=>{const k=r(w*f);if(k>o[o.length-1][0]&&k<w)o.push([k,n]);});return o;}const o=[];[[.5,8],[.75,4]].forEach(([f,n])=>{const k=r(w*f);if(k>(o.length?o[o.length-1][0]:0)&&k<w)o.push([k,n]);});return o;}
 function pnext(P){return P.w[P.next%P.w.length];}
 const pfield=(y,label,val)=>t('r12',16,y,label)+t('m16',16,y+31,val);
 const fitPx=(n,max=32)=>Math.max(18,Math.min(max,Math.floor(361/(Math.max(1,String(n).length)*0.62))));
@@ -752,8 +763,8 @@ function history(){
  <div class="pass" style="position:absolute;left:0;top:85px;width:393px;height:${y}px">${t('r12',16,300,periods[per])}${ibtn('adjust',353,294,24,'period','Change period')}<div id="bubbles">${circ}</div>${rows}</div></div></div></div>`;}
 function settings(){
  const row=(y,a,b,act='noop')=>`<button class="a" data-act="${act}" style="left:0;top:${y-8}px;width:393px;height:32px">${t('m16',16,8,a)}${b}</button>`;const f=x=>(''+x);
- const g=t('r12',16,220,'Gym')+row(248,'Barbell',tr('m16',377,8,GYM.bar+'kg'),'gymbar')+t('r12',16,272,'Used by the plate calculator and warm-ups')+row(312,'Plates',tr('m16',377,8,GYM.plates.join(', ')),'gymplates')+row(352,'Barbell step',tr('m16',377,8,f(GYM.bstep)+'kg'),'gymstep:bstep')+row(392,'Dumbbell step',tr('m16',377,8,f(GYM.dstep)+'kg'),'gymstep:dstep')+row(432,'Machine and cable step',tr('m16',377,8,f(GYM.mstep)+'kg'),'gymstep:mstep')+t('r12',16,456,'Exercises follow these steps unless you set one on the exercise');
- const o=280;
+ const g=t('r12',16,220,'Gym')+row(248,'Barbell',tr('m16',377,8,GYM.bar+'kg'),'gymbar')+t('r12',16,272,'Used by the plate calculator and warm-ups')+row(312,'Plates',tr('m16',377,8,GYM.plates.join(', ')),'gymplates')+row(352,'Collars',tr('m16',377,8,GYM.collar<0?'None':GYM.collar===0?'Clips':GYM.collar+'kg each'),'gymcollar')+t('r12',16,376,'Clips weigh nothing; competition collars count')+row(416,'Barbell step',tr('m16',377,8,f(GYM.bstep)+'kg'),'gymstep:bstep')+row(456,'Dumbbell step',tr('m16',377,8,f(GYM.dstep)+'kg'),'gymstep:dstep')+row(496,'Machine and cable step',tr('m16',377,8,f(GYM.mstep)+'kg'),'gymstep:mstep')+t('r12',16,520,'Exercises follow these steps unless you set one on the exercise');
+ const o=344;
  return `<div class="scr">${hdr('Settings',ibtn('menu',337,64,40,'menu','Menu'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${640+o}px">
  ${t('r12',16,144,'Workouts')}${row(172,'Default rest',tr('m16',377,8,'120s'))}${g}
  ${t('r12',16,220+o,'Connections')}${row(248+o,'Apple Health',tr('m16',377,8,'Connected'))}${t('r12',16,272+o,'Finished workouts are saved to Health.')}
@@ -842,7 +853,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v73 · 21 Dec 13:33</div>`;
+ h+=status(dark)+`<div id="ver">v74 · 21 Dec 13:42</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -960,6 +971,7 @@ function act(a){
  case 'gswap':S.swapG=+v;S.pkFor='swap';openPicker(S.w.groups[+v].cat);return;
  case 'gdel':{const row=ph.querySelectorAll('.sw')[+v];if(row){row.style.transition='opacity .2s,transform .3s cubic-bezier(.2,.9,.3,1)';row.style.transform='translateX(-393px)';row.style.opacity=0;}setTimeout(()=>{S.w.groups.splice(+v,1);render();},260);return;}
  case 'strength':depth(1,0,()=>{S.scr='strength';});return;
+ case 'gymcollar':{const L=[0,2.5,-1];GYM.collar=L[(L.indexOf(GYM.collar)+1)%L.length];render();return;}
  case 'gymbar':{const L=[20,15,10];GYM.bar=L[(L.indexOf(GYM.bar)+1)%L.length];render();return;}
  case 'gymstep':{const L={bstep:[1,1.25,2,2.5,5],dstep:[1,1.5,2,2.5,5],mstep:[1,2.5,5,10]}[v];GYM[v]=L[(L.indexOf(GYM[v])+1)%L.length];render();return;}
  case 'gymplates':S.platesFrom=null;depth(1,0,()=>{S.scr='platesSet';});return;
@@ -1021,9 +1033,11 @@ function act(a){
    const w=ph.querySelector('[data-act="pwarn"]');if(w)w.animate([{opacity:0,transform:'scale(.6)'},{opacity:1,transform:'none'}],{duration:420,delay:200,easing:E,fill:'backwards'});}
   else [ghost,gw].forEach(gh=>{if(!gh||!scr)return;gh.style.pointerEvents='none';scr.appendChild(gh);gh.animate([{opacity:1},{opacity:0,filter:'blur(3px)'}],{duration:220,easing:'ease-in',fill:'forwards'}).onfinish=()=>gh.remove();});
   return;}
+ case 'swapbar':{const g=S.w.groups[S.cur],o=[GYM.bar,...[20,15,10].filter(x=>x!==GYM.bar)],b=curBar();BARS[g.name]=o[(o.indexOf(b)+1)%o.length];break;}
+ case 'numedit':numEdit(v);return;
  case 'pwarn':openLayer('warnOpen');return;
  case 'closewarn':closeLayer('warnOpen');return;
- case 'useplates':{const L=plateLoad(S.weight),use=S.weight<GYM.bar?GYM.bar:L.total;closeLayer('warnOpen',()=>{S.weight=use;});return;}
+ case 'useplates':{const L=plateLoad(S.weight),use=S.weight<L.empty-1e-6?L.empty:L.total;closeLayer('warnOpen',()=>{S.weight=use;});return;}
  case 'platestack':closeLayer('warnOpen',()=>{S.platesFrom='logger';depth(1,0,()=>{S.scr='platesSet';});});return;
  case 'lastsets':closeOv(()=>plan(LAST[S.w.groups[S.cur].name]));return;
  case 'logset':{const g=S.w.groups[S.cur];let s=g.sets.find(s=>!s.done);if(!s){s={};g.sets.push(s);}Object.assign(s,{w:S.weight,r:S.reps,done:true});

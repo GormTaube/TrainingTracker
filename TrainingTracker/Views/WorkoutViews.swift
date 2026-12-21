@@ -414,19 +414,15 @@ struct ExerciseLogView: View {
     @State private var showPlateList = false
     /// Read so the stack redraws when the gym's plates change (Update weight stack).
     @AppStorage(GymSettings.platesKey) private var gymPlates = ""
+    @AppStorage(GymSettings.collarKey) private var gymCollar = 0.0
+    /// The bar this exercise is loaded on (tap the bar weight to swap it).
+    @State private var barKg = GymSettings.barKg
     @State private var showTimer = false
     @State private var noteSet: SetEntry?
     @State private var noteText = ""
-    @State private var typing: Field?
-    @State private var typedText = ""
 
     /// Weight step for the − and + buttons: the exercise's own, or the gym's for its kit.
     private var weightStep: Double { exercise.step }
-
-    enum Field: String, Identifiable {
-        case weight = "Weight", reps = "Reps"
-        var id: String { rawValue }
-    }
 
     var body: some View {
         let group = workout.group(exercise, variant)
@@ -464,9 +460,9 @@ struct ExerciseLogView: View {
             // Sketch "16 Logger - Plates Calculator ON": the bar and one side's plates, 128 pt
             // that push everything under them down.
             if usesPlates && showStack {
-                let _ = gymPlates
-                let load = PlateLoad.make(target: weight)
-                PlateStack(load: load)
+                let _ = (gymPlates, gymCollar)
+                let load = plateLoad
+                PlateStack(load: load, onBarTap: swapBar)
                     .overlay(alignment: .topTrailing) {
                         if !plateExact(load) {
                             IconButton(.warning, label: "The plates can't make this weight") {
@@ -487,13 +483,20 @@ struct ExerciseLogView: View {
                                  value: weight.oneDecimal,
                                  onMinus: { weight = max(0, weight - weightStep) },
                                  onPlus: { weight += weightStep },
-                                 onTap: { startTyping(.weight) })
+                                 onCommit: { text in
+                                     if let value = Double(text.replacingOccurrences(of: ",", with: ".")), value >= 0 {
+                                         weight = value
+                                     }
+                                 })
                 }
                 if kind.usesReps {
                     StepperField(label: "Reps", value: "\(reps)",
                                  onMinus: { reps = max(0, reps - 1) },
                                  onPlus: { reps += 1 },
-                                 onTap: { startTyping(.reps) })
+                                 keyboard: .numberPad,
+                                 onCommit: { text in
+                                     if let value = Int(text), value >= 0 { reps = value }
+                                 })
                 }
                 if kind.usesDistance {
                     StepperField(label: "Distance (m)", value: distance.clean,
@@ -545,6 +548,7 @@ struct ExerciseLogView: View {
         .figmaOverlay("logger")
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
+            barKg = GymSettings.barKg(for: exercise.name)
             guard !didLoad else { return }
             didLoad = true
             loadStartingValues(group: group, aim: aim)
@@ -568,7 +572,7 @@ struct ExerciseLogView: View {
             }
             if showPlateWarning {
                 PlateWarningOverlay(isPresented: $showPlateWarning, target: weight,
-                                    load: PlateLoad.make(target: weight),
+                                    load: plateLoad,
                                     onUse: { kg in withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { weight = kg } },
                                     onUpdateStack: { showPlateList = true })
             }
@@ -583,12 +587,6 @@ struct ExerciseLogView: View {
             }
         }
         .fullScreenCover(isPresented: $showPlateList) { PlatesView() }
-        .alert(typing?.rawValue ?? "", isPresented: Binding(get: { typing != nil }, set: { if !$0 { typing = nil } })) {
-            TextField(typing?.rawValue ?? "", text: $typedText)
-                .keyboardType(typing == .weight ? .decimalPad : .numberPad)
-            Button("OK") { finishTyping() }
-            Button("Cancel", role: .cancel) {}
-        }
     }
 
     private var perSide: Bool { variant?.isPerSide ?? false }
@@ -605,7 +603,17 @@ struct ExerciseLogView: View {
 
     /// The bar and plates make the weight exactly.
     private func plateExact(_ load: PlateLoad) -> Bool {
-        weight >= load.bar - 0.0001 && abs(load.total - weight) < 0.001
+        weight >= load.empty - 0.0001 && abs(load.total - weight) < 0.001
+    }
+
+    private var plateLoad: PlateLoad { PlateLoad.make(target: weight, bar: barKg) }
+
+    /// Next bar (gym's, 20, 15, 10), remembered for this exercise.
+    private func swapBar() {
+        let options = GymSettings.barOptions
+        let next = options[((options.firstIndex(of: barKg) ?? -1) + 1) % options.count]
+        GymSettings.setBarKg(next, for: exercise.name)
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { barKg = next }
     }
 
     /// Next planned set, else the last set today, else the aim, else last time's first set.
@@ -735,7 +743,7 @@ struct ExerciseLogView: View {
             } else if warmUpRamp().isEmpty {
                 // Nothing lighter to ramp up with (the empty bar, or no weight yet).
                 if exercise.equipment == .barbell {
-                    let bar = GymSettings.barKg.formatted(.number.locale(.werks))
+                    let bar = barKg.formatted(.number.locale(.werks))
                     note = "Set a working weight above the empty bar (\(bar) kg) first."
                 } else {
                     note = "Set a working weight first."
@@ -762,7 +770,7 @@ struct ExerciseLogView: View {
     private func warmUpRamp() -> [(weightKg: Double, reps: Int)] {
         let sets = workout.group(exercise, variant).sets
         let working = max(weight, sets.filter { !$0.isDone }.map(\.weightKg).max() ?? 0)
-        return WarmUp.sets(working: working, equipment: exercise.equipment, step: weightStep)
+        return WarmUp.sets(working: working, equipment: exercise.equipment, step: weightStep, bar: barKg)
     }
 
     private func addWarmUps() {
@@ -811,20 +819,6 @@ struct ExerciseLogView: View {
         editing = nil
         showAim = false
     }
-
-    private func startTyping(_ field: Field) {
-        typedText = field == .weight ? weight.clean : "\(reps)"
-        typing = field
-    }
-
-    private func finishTyping() {
-        let text = typedText.replacingOccurrences(of: ",", with: ".")
-        switch typing {
-        case .weight: if let value = Double(text), value >= 0 { weight = value }
-        case .reps: if let value = Int(text), value >= 0 { reps = value }
-        case nil: break
-        }
-    }
 }
 
 /// "Weight" label, − and + buttons around a big number. Tap the number to type it.
@@ -835,7 +829,13 @@ struct StepperField: View {
     let value: String
     var onMinus: () -> Void
     var onPlus: () -> Void
-    var onTap: (() -> Void)?
+    var keyboard: UIKeyboardType = .decimalPad
+    /// Gorm (21 Dec): tap the number to type a new one in place (Accent while typing).
+    var onCommit: ((String) -> Void)? = nil
+
+    @State private var editing = false
+    @State private var draft = ""
+    @FocusState private var focused: Bool
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -844,16 +844,56 @@ struct StepperField: View {
                 .at(1)
             IconButton(.minus, size: 56, label: "Less", action: onMinus)
                 .at(1, 28)
-            Text(value)
-                .type(.mono(64))
-                .monospacedDigit()
-                .minimumScaleFactor(0.5)
-                .onTapGesture { onTap?() }
+            number
                 .endingAt(269, 24)
             IconButton(.plus, size: 56, label: "More", action: onPlus)
                 .trailing(0, 28)
         }
         .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .topLeading)
+        .onChange(of: focused) { _, isFocused in
+            if !isFocused && editing { commit() }
+        }
+    }
+
+    @ViewBuilder private var number: some View {
+        if editing {
+            // Empty to start, the old value as the placeholder: typing replaces it.
+            TextField(value, text: $draft)
+                .type(.mono(64))
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                .keyboardType(keyboard)
+                .foregroundStyle(Theme.accent)
+                .focused($focused)
+                .frame(width: 220)
+                .onSubmit { focused = false }
+                .onAppear { focused = true }
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Done") { focused = false }
+                    }
+                }
+        } else {
+            Text(value)
+                .type(.mono(64))
+                .monospacedDigit()
+                .minimumScaleFactor(0.5)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    guard onCommit != nil else { return }
+                    draft = ""
+                    editing = true
+                }
+                .accessibilityAddTraits(onCommit == nil ? [] : .isButton)
+                .accessibilityHint(onCommit == nil ? "" : "Type a new value")
+        }
+    }
+
+    private func commit() {
+        let text = draft.trimmingCharacters(in: .whitespaces)
+        editing = false
+        if !text.isEmpty { onCommit?(text) }
     }
 }
 

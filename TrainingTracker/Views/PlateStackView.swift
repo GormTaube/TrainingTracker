@@ -12,6 +12,8 @@ import SwiftUI
 /// (screen x 16, y 160), and the plates hang 18 pt below it.
 struct PlateStack: View {
     let load: PlateLoad
+    /// Tapping the bar weight swaps the bar (Gorm, 21 Dec).
+    var onBarTap: () -> Void = {}
 
     /// Bar centre line, from the block top (screen y 248).
     static let barY: CGFloat = 88
@@ -34,9 +36,9 @@ struct PlateStack: View {
         let shoulderEnd: CGFloat
     }
 
-    static func geometry(_ side: [Double]) -> Geometry {
+    static func geometry(_ side: [Double], collar: Bool = true) -> Geometry {
         let platesWidth = side.reduce(0) { $0 + PlateShape.width($1) } + CGFloat(max(0, side.count - 1))
-        let stack = platesWidth + (side.isEmpty ? 0 : 1) + PlateCollar.width
+        let stack = collar ? platesWidth + (side.isEmpty ? 0 : 1) + PlateCollar.width : platesWidth
         let rightEnd = min(40, max(4, 164 - stack))
         let left = barEnd - rightEnd - 2 - stack
         var x = left
@@ -50,7 +52,7 @@ struct PlateStack: View {
     }
 
     var body: some View {
-        let geo = Self.geometry(load.perSide)
+        let geo = Self.geometry(load.perSide, collar: load.collar != nil)
         let rows = Self.rows(load.perSide)
         ZStack(alignment: .topLeading) {
             // Left bar and its 8 × 26 shoulder.
@@ -69,16 +71,26 @@ struct PlateStack: View {
                     .transition(.offset(x: 36).combined(with: .opacity))
             }
 
-            PlateCollar()
-                .frame(width: PlateCollar.width, height: 24)
-                .offset(x: geo.collarX, y: Self.barY - 12)
+            if load.collar != nil {
+                PlateCollar()
+                    .frame(width: PlateCollar.width, height: 24)
+                    .offset(x: geo.collarX, y: Self.barY - 12)
+                    .transition(.offset(x: 36).combined(with: .opacity))
+            }
             BarSegment(height: 12, roundedEnd: true)
                 .frame(width: geo.rightEnd, height: 12)
                 .offset(x: Self.barEnd - geo.rightEnd, y: Self.barY - 6)
 
-            Text(load.bar.formatted(.number.locale(.werks)))
-                .type(.mono(16))
-                .offset(y: 101)
+            Button(action: onBarTap) {
+                Text(load.bar.formatted(.number.locale(.werks)))
+                    .type(.mono(16))
+                    .contentTransition(.numericText())
+                    .contentShape(Rectangle().inset(by: -12))
+            }
+            .buttonStyle(.plain)
+            .offset(y: 101)
+            .accessibilityLabel("Bar \(load.bar.formatted(.number.locale(.werks))) kg")
+            .accessibilityHint("Swaps the bar")
 
             // Up to six rows centred on the bar; more start at the top and fade out at the bottom.
             VStack(alignment: .trailing, spacing: 4) {
@@ -95,7 +107,7 @@ struct PlateStack: View {
         }
         .frame(maxWidth: .infinity, minHeight: 128, maxHeight: 128, alignment: .topLeading)
         .animation(.spring(response: 0.5, dampingFraction: 0.86), value: load)
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(Self.spoken(load))
     }
 
@@ -249,12 +261,15 @@ struct PlateWarningOverlay: View {
     /// The icon's top on screen (y 283); the card's top is 285.
     static let iconTop: CGFloat = 283
 
-    private var underBar: Bool { target < load.bar }
-    private var use: Double { underBar ? load.bar : load.total }
+    private var underBar: Bool { target < load.empty - 0.0001 }
+    private var use: Double { underBar ? load.empty : load.total }
 
     private var message: String {
         let kg = { (x: Double) in x.formatted(.number.locale(.werks)) }
-        if underBar { return "The empty bar is \(kg(load.bar))kg, so \(kg(target))kg can't be loaded." }
+        if underBar {
+            let what = load.collar ?? 0 > 0 ? "The bar with collars" : "The empty bar"
+            return "\(what) is \(kg(load.empty))kg, so \(kg(target))kg can't be loaded."
+        }
         return "Your current plate selection can't reach \(kg(target))kg. Closest under is \(kg(load.total))kg."
     }
 

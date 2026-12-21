@@ -10,6 +10,8 @@ enum GymSettings {
     static let barbellStepKey = "gym.step.barbell"
     static let dumbbellStepKey = "gym.step.dumbbell"
     static let machineStepKey = "gym.step.machine"
+    /// Collars on the bar: -1 = none, 0 = spring clips (no weight), 2.5 = competition collars.
+    static let collarKey = "gym.collar"
 
     /// Every plate size the plate list offers (kg).
     static let allPlates: [Double] = [25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5]
@@ -18,6 +20,29 @@ enum GymSettings {
     private static var d: UserDefaults { .standard }
 
     static var barKg: Double { d.object(forKey: barKey) as? Double ?? 20 }
+
+    /// Weight of one collar, or nil when no collars are used. Default: clips (drawn, no weight).
+    static var collarKg: Double? {
+        let value = d.object(forKey: collarKey) as? Double ?? 0
+        return value < 0 ? nil : value
+    }
+
+    /// The bar an exercise is loaded on (Gorm, 21 Dec: tap the bar weight in the logger to
+    /// swap it, e.g. to a 15 kg bar); the gym's barbell unless changed.
+    static func barKg(for exercise: String) -> Double {
+        d.object(forKey: "gym.bar.exercise." + exercise) as? Double ?? barKg
+    }
+
+    static func setBarKg(_ kg: Double, for exercise: String) {
+        d.set(kg, forKey: "gym.bar.exercise." + exercise)
+    }
+
+    /// The bars the logger's bar weight cycles through.
+    static var barOptions: [Double] {
+        var options: [Double] = [barKg]
+        for kg in [20.0, 15, 10] where !options.contains(kg) { options.append(kg) }
+        return options
+    }
     static var barbellStep: Double { d.object(forKey: barbellStepKey) as? Double ?? 2.5 }
     static var dumbbellStep: Double { d.object(forKey: dumbbellStepKey) as? Double ?? 2 }
     static var machineStep: Double { d.object(forKey: machineStepKey) as? Double ?? 5 }
@@ -54,6 +79,8 @@ enum GymSettings {
 /// Plates per side for a barbell weight.
 struct PlateLoad: Equatable {
     let bar: Double
+    /// One collar's weight, or nil without collars.
+    var collar: Double? = nil
     /// Heaviest first, for one side.
     let perSide: [Double]
     /// What the bar and plates add up to (may be under the target if the plates can't make it).
@@ -62,8 +89,10 @@ struct PlateLoad: Equatable {
     /// Greedy from the heaviest plate; with a set of standard plates it finds the exact load
     /// whenever one exists.
     static func make(target: Double, bar: Double = GymSettings.barKg,
+                     collar: Double? = GymSettings.collarKg,
                      plates: [Double] = GymSettings.plates) -> PlateLoad {
-        var left = max(0, (target - bar) / 2)
+        let fixed = bar + 2 * (collar ?? 0)
+        var left = max(0, (target - fixed) / 2)
         var side: [Double] = []
         for plate in plates.sorted(by: >) where plate > 0 {
             while left + 0.0001 >= plate {
@@ -71,9 +100,12 @@ struct PlateLoad: Equatable {
                 left -= plate
             }
         }
-        let total = bar + 2 * side.reduce(0, +)
-        return PlateLoad(bar: bar, perSide: side, total: total)
+        let total = fixed + 2 * side.reduce(0, +)
+        return PlateLoad(bar: bar, collar: collar, perSide: side, total: total)
     }
+
+    /// The bar with its collars: the lightest this load can be.
+    var empty: Double { bar + 2 * (collar ?? 0) }
 }
 
 /// Warm-up sets before a working weight.
