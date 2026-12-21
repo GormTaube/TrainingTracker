@@ -22,6 +22,7 @@ struct ActiveWorkoutView: View {
     @State private var logging: LogTarget?
     @State private var showTimer = false
     @State private var confirmFinish = false
+    @State private var showEnd = false
     /// Workouts that already opened the add-exercise list on start.
     @MainActor static var pickerShown: Set<PersistentIdentifier> = []
     @State private var swipedGroup: ExerciseGroup.Key?
@@ -38,13 +39,19 @@ struct ActiveWorkoutView: View {
                 ScreenHeader(title: "Workout")
 
                 HStack(alignment: .top, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Started \(start.formatted(date: .omitted, time: .shortened))")
-                            .type(.rounded(16))
-                        Text(start, style: .timer)
-                            .type(.mono(16))
-                            .monospacedDigit()
+                    // Tap Started / the elapsed time: the end card (Gorm, 21 Dec).
+                    Button { showEnd = true } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Started \(start.formatted(date: .omitted, time: .shortened))")
+                                .type(.rounded(16))
+                            Text(start, style: .timer)
+                                .type(.mono(16))
+                                .monospacedDigit()
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("End the workout")
                     .padding(.top, 4)
                     Spacer(minLength: 0)
                     TimerPill { showTimer = true }
@@ -99,6 +106,20 @@ struct ActiveWorkoutView: View {
             .accessibilityLabel("Add exercise")
             .padding(.trailing, Theme.margin)
             .padding(.bottom, Theme.bottomInset)
+
+            // Sketch "1 Workout - End pill": 80 pt Accent circle with an X at x 16, y 756.
+            Button { showEnd = true } label: {
+                IconView(.close)
+                    .foregroundStyle(Theme.paper)
+                    .frame(width: 80, height: 80)
+                    .background(Theme.accent, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("End workout")
+            .opacity(showEnd ? 0 : 1)
+            .padding(.leading, Theme.margin)
+            .padding(.bottom, Theme.bottomInset)
+            .frame(maxWidth: .infinity, alignment: .bottomLeading)
         }
         .ignoresSafeArea(edges: .bottom)
         .foregroundStyle(Theme.ink)
@@ -111,7 +132,7 @@ struct ActiveWorkoutView: View {
             ExerciseLogView(workout: workout, exercise: target.exercise, variant: target.variant,
                             onEndWorkout: {
                                 logging = nil
-                                confirmFinish = true
+                                onFinish()
                             },
                             onBack: { withAnimation(CardMotion.push) { logging = nil } })
                 .edgeSwipeBack { withAnimation(CardMotion.push) { logging = nil } }
@@ -150,7 +171,11 @@ struct ActiveWorkoutView: View {
         }
         .overlay {
             if showTimer {
-                TimerOverlay(isPresented: $showTimer, pillTop: 132) { confirmFinish = true }
+                TimerOverlay(isPresented: $showTimer, pillTop: 132)
+            }
+            if showEnd {
+                EndWorkoutCard(isPresented: $showEnd, start: start,
+                               setCount: workout.sets.filter(\.isDone).count, onEnd: onFinish)
             }
         }
         .onAppear {
@@ -472,6 +497,9 @@ struct ExerciseLogView: View {
     /// The bar this exercise is loaded on (tap the bar weight to swap it).
     @State private var barKg = GymSettings.barKg
     @State private var showTimer = false
+    /// Plan workout with every planned set logged: the sage end card, once per workout.
+    @State private var showAllDone = false
+    @MainActor static var askedToEnd: Set<PersistentIdentifier> = []
     @State private var noteSet: SetEntry?
     @State private var noteText = ""
 
@@ -640,7 +668,12 @@ struct ExerciseLogView: View {
                            onAddSets: { addAimSets(aim) })
             }
             if showTimer {
-                TimerOverlay(isPresented: $showTimer, onEndWorkout: onEndWorkout)
+                TimerOverlay(isPresented: $showTimer)
+            }
+            if showAllDone {
+                EndWorkoutCard(isPresented: $showAllDone, style: .allSetsDone,
+                               start: workout.startedAt ?? workout.date,
+                               setCount: workout.sets.filter(\.isDone).count, onEnd: onEndWorkout)
             }
             if showImport {
                 ChoiceCard(title: "Import sets", options: importOptions(aim: aim, previous: previous),
@@ -784,6 +817,14 @@ struct ExerciseLogView: View {
         // Move on to the next planned set's numbers, if there is one.
         if let next = workout.group(exercise, variant).sets.first(where: { !$0.isDone }) {
             load(next)
+        }
+
+        // Gorm (21 Dec): a plan workout offers to end once every planned set is logged.
+        let id = workout.persistentModelID
+        if workout.planWorkoutName != nil, !workout.sets.isEmpty, workout.sets.allSatisfy(\.isDone),
+           !Self.askedToEnd.contains(id) {
+            Self.askedToEnd.insert(id)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { showAllDone = true }
         }
     }
 
@@ -1520,7 +1561,6 @@ struct TimerOverlay: View {
     @Binding var isPresented: Bool
     /// Figma y of the pill it grows from: 56 in the logger header, 132 on the workout list.
     var pillTop: CGFloat = 56
-    var onEndWorkout: () -> Void
 
     @Environment(RestTimer.self) private var timer
     @AppStorage("defaultRestSeconds") private var defaultRest = 120
@@ -1577,15 +1617,7 @@ struct TimerOverlay: View {
                                         y: pillTop - Theme.safeTop + Self.pill.height / 2))
                     .allowsHitTesting(false)
 
-                VStack {
-                    Spacer()
-                    Button("End workout") { close(then: onEndWorkout) }
-                        .buttonStyle(PillButtonStyle(background: Theme.accent))
-                }
-                .padding(.horizontal, Theme.margin)
-                .padding(.bottom, Theme.bottomInset)
-                .ignoresSafeArea(edges: .bottom)
-                .buildIn(3, shown: expanded)
+                // End workout moved to the Accent circle on the workout list (Gorm, 21 Dec).
             }
             .foregroundStyle(Theme.paper)
         }

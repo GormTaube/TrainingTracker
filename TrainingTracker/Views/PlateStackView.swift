@@ -347,13 +347,19 @@ struct PlateWarningOverlay: View {
 struct CardPillStyle: ButtonStyle {
     var background: Color = Theme.ink
     var foreground: Color = Theme.paper
+    /// 1 pt outline in the text colour, no fill (the "Not yet" pill).
+    var outlined = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .type(.rounded(16))
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity, minHeight: 48, maxHeight: 48)
-            .background(background, in: RoundedRectangle(cornerRadius: 16))
+            .background(outlined ? .clear : background, in: RoundedRectangle(cornerRadius: 16))
+            .overlay {
+                if outlined { RoundedRectangle(cornerRadius: 16).strokeBorder(foreground, lineWidth: 1) }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 16))
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
