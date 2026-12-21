@@ -61,11 +61,11 @@ struct MenuOpenKey: PreferenceKey {
 private struct PinColorScheme: ViewModifier {
     let scheme: ColorScheme?
 
+    // One branch only: an if/else here swapped the whole app's view tree when the menu opened,
+    // which reset RootView (the menu closed again at once and the page started over).
     func body(content: Content) -> some View {
-        if let scheme {
-            content.environment(\.colorScheme, scheme)
-        } else {
-            content
+        content.transformEnvironment(\.colorScheme) { value in
+            if let scheme { value = scheme }
         }
     }
 }
