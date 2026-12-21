@@ -408,7 +408,12 @@ struct ExerciseLogView: View {
     @State private var didLoad = false
     @State private var showAim = false
     @State private var showImport = false
-    @State private var showPlates = false
+    /// The plate stack under the title (barbell lifts); Gorm's sketches keep it on or off for all.
+    @AppStorage("logger.plateStack") private var showStack = false
+    @State private var showPlateWarning = false
+    @State private var showPlateList = false
+    /// Read so the stack redraws when the gym's plates change (Update weight stack).
+    @AppStorage(GymSettings.platesKey) private var gymPlates = ""
     @State private var showTimer = false
     @State private var noteSet: SetEntry?
     @State private var noteText = ""
@@ -443,10 +448,37 @@ struct ExerciseLogView: View {
             ExerciseTitleRow(title: group.title, category: exercise.category?.name) {
                 if aim != nil {
                     IconButton(.target, label: "Aim") { showAim = true }
+                } else if usesPlates {
+                    plateToggle
+                }
+            }
+            // With an aim the plates icon sits under the crosshair (y 180).
+            .overlay(alignment: .topTrailing) {
+                if aim != nil && usesPlates {
+                    plateToggle.offset(y: 36)
                 }
             }
             .matched("title-\(group.title)", in: depth, isSource: true)
             .padding(.top, 23)
+
+            // Sketch "16 Logger - Plates Calculator ON": the bar and one side's plates, 128 pt
+            // that push everything under them down.
+            if usesPlates && showStack {
+                let _ = gymPlates
+                let load = PlateLoad.make(target: weight)
+                PlateStack(load: load)
+                    .overlay(alignment: .topTrailing) {
+                        if !plateExact(load) {
+                            IconButton(.warning, label: "The plates can't make this weight") {
+                                showPlateWarning = true
+                            }
+                            .foregroundStyle(Theme.accent)
+                            .offset(y: PlateWarningOverlay.iconTop - 160)
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                        }
+                    }
+                    .transition(.opacity.combined(with: .offset(y: -8)))
+            }
 
             // Labels at y 212 and 324, line at 436.
             VStack(spacing: 28) {
@@ -456,18 +488,6 @@ struct ExerciseLogView: View {
                                  onMinus: { weight = max(0, weight - weightStep) },
                                  onPlus: { weight += weightStep },
                                  onTap: { startTyping(.weight) })
-                        // Barbell lifts: "Plates" on the label line opens the plate card.
-                        .overlay(alignment: .topTrailing) {
-                            if exercise.equipment == .barbell {
-                                Button { showPlates = true } label: {
-                                    Text("Plates").type(.rounded(16))
-                                        .frame(height: 16)
-                                        .contentShape(Rectangle().inset(by: -12))
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Plates for \(weight.oneDecimal) kg")
-                            }
-                        }
                 }
                 if kind.usesReps {
                     StepperField(label: "Reps", value: "\(reps)",
@@ -541,15 +561,16 @@ struct ExerciseLogView: View {
                 TimerOverlay(isPresented: $showTimer, onEndWorkout: onEndWorkout)
             }
             if showImport {
-                ChoiceCard(title: "Import sets", options: importOptions(aim: aim, previous: previous)) {
+                ChoiceCard(title: "Import sets", options: importOptions(aim: aim, previous: previous),
+                           subtitle: "Add predefined sets to your exercise") {
                     showImport = false
                 }
             }
-            if showPlates {
-                PlateCard(target: weight) { picked in
-                    if let picked { weight = picked }
-                    showPlates = false
-                }
+            if showPlateWarning {
+                PlateWarningOverlay(isPresented: $showPlateWarning, target: weight,
+                                    load: PlateLoad.make(target: weight),
+                                    onUse: { kg in withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { weight = kg } },
+                                    onUpdateStack: { showPlateList = true })
             }
         }
         .overlay {
@@ -561,6 +582,7 @@ struct ExerciseLogView: View {
                 } onClosed: { noteSet = nil }
             }
         }
+        .fullScreenCover(isPresented: $showPlateList) { PlatesView() }
         .alert(typing?.rawValue ?? "", isPresented: Binding(get: { typing != nil }, set: { if !$0 { typing = nil } })) {
             TextField(typing?.rawValue ?? "", text: $typedText)
                 .keyboardType(typing == .weight ? .decimalPad : .numberPad)
@@ -570,6 +592,21 @@ struct ExerciseLogView: View {
     }
 
     private var perSide: Bool { variant?.isPerSide ?? false }
+
+    /// Barbell lifts get the plate calculator.
+    private var usesPlates: Bool { exercise.equipment == .barbell && exercise.kind.usesWeight }
+
+    /// Plates icon: shows or hides the stack (Plates Off while it shows).
+    private var plateToggle: some View {
+        IconButton(showStack ? .platesOff : .plates, label: showStack ? "Hide plates" : "Show plates") {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { showStack.toggle() }
+        }
+    }
+
+    /// The bar and plates make the weight exactly.
+    private func plateExact(_ load: PlateLoad) -> Bool {
+        weight >= load.bar - 0.0001 && abs(load.total - weight) < 0.001
+    }
 
     /// Next planned set, else the last set today, else the aim, else last time's first set.
     private func loadStartingValues(group: ExerciseGroup, aim: Suggestion?) {
@@ -686,25 +723,17 @@ struct ExerciseLogView: View {
     }
 
     /// "Aim sets" and "Last sets", whichever there is.
+    /// Sketch "16 Logger - Import Sets": Warm-up sets, Last logged, Aim sets. One that can't be
+    /// used now stays in the list, dimmed, and the card says why.
     private func importOptions(aim: Suggestion?, previous: [SetEntry]) -> [ChoiceCard.Option] {
         var options: [ChoiceCard.Option] = []
-        if let aim {
-            options.append(ChoiceCard.Option(title: "Aim sets") {
-                addAimSets(aim)
-                showImport = false
-            })
-        }
-        if !previous.isEmpty {
-            options.append(ChoiceCard.Option(title: "Last sets") {
-                addLastSets(previous)
-                showImport = false
-            })
-        }
         let group = workout.group(exercise, variant)
-        if exercise.kind.usesWeight, !group.sets.contains(where: \.isWarmup) {
-            // Nothing lighter to ramp up with (the empty bar, or no weight yet): say why.
+        if exercise.kind.usesWeight {
             var note: String? = nil
-            if warmUpRamp().isEmpty {
+            if group.sets.contains(where: \.isWarmup) {
+                note = "Warm-up sets are already in."
+            } else if warmUpRamp().isEmpty {
+                // Nothing lighter to ramp up with (the empty bar, or no weight yet).
                 if exercise.equipment == .barbell {
                     let bar = GymSettings.barKg.formatted(.number.locale(.werks))
                     note = "Set a working weight above the empty bar (\(bar) kg) first."
@@ -717,6 +746,14 @@ struct ExerciseLogView: View {
                 showImport = false
             })
         }
+        options.append(ChoiceCard.Option(title: "Last logged", note: previous.isEmpty ? "Nothing logged before." : nil) {
+            addLastSets(previous)
+            showImport = false
+        })
+        options.append(ChoiceCard.Option(title: "Aim sets", note: aim == nil ? "No aim yet." : nil) {
+            if let aim { addAimSets(aim) }
+            showImport = false
+        })
         return options
     }
 

@@ -193,6 +193,9 @@ struct ChoiceCard: View {
 
     let title: String
     let options: [Option]
+    /// Sketch "16 Logger - Import Sets" (21 Dec): a Rounded 16 line under the title and the
+    /// options as 48 pt charcoal pills. Without it, the older Mono 32 rows with arrows.
+    var subtitle: String? = nil
     /// The colour laid over the page under the card (Base A on light pages, charcoal on dark).
     var dim: Color = Theme.background
     var onCancel: () -> Void
@@ -209,12 +212,15 @@ struct ChoiceCard: View {
                 .ignoresSafeArea()
                 .onTapGesture { close(then: onCancel) }
 
-            VStack(spacing: 16) {
+            VStack(spacing: subtitle == nil ? 16 : 8) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title.uppercased())
                         .type(.mono(16))
                         .padding(.top, 32)
                         .buildIn(0, shown: shown)
+                    if let subtitle {
+                        pillOptions(subtitle)
+                    } else {
                     VStack(alignment: .leading, spacing: 48) {
                         ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
                             Button { close(then: option.action) } label: {
@@ -240,6 +246,7 @@ struct ChoiceCard: View {
                     }
                     .padding(.top, 48)
                     .padding(.bottom, 32)
+                    }
                 }
                 .padding(.horizontal, 32)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -259,6 +266,36 @@ struct ChoiceCard: View {
         .ignoresSafeArea(edges: .bottom)
         .allowsHitTesting(!closing)
         .onAppear { withAnimation(CardMotion.open) { shown = true } }
+    }
+
+    /// The subtitle, the first option's note (why it's dimmed), then 48 pt pills 8 pt apart.
+    @ViewBuilder
+    private func pillOptions(_ subtitle: String) -> some View {
+        let note = options.first { $0.note != nil }?.note
+        VStack(alignment: .leading, spacing: 0) {
+            Text(subtitle)
+                .type(.rounded(16))
+                .padding(.top, 23)
+            if let note {
+                Text(note)
+                    .type(.rounded(12))
+                    .opacity(0.6)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
+            }
+        }
+        .buildIn(0, shown: shown)
+        VStack(spacing: 8) {
+            ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+                Button(option.title) { close(then: option.action) }
+                    .buttonStyle(CardPillStyle())
+                    .opacity(option.note == nil ? 1 : 0.4)
+                    .disabled(option.note != nil)
+                    .buildIn(index + 1, shown: shown)
+            }
+        }
+        .padding(.top, note == nil ? 24 : 28)
+        .padding(.bottom, 32)
     }
 
     private func close(then next: @escaping () -> Void) {
