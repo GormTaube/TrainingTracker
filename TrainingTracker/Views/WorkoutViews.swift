@@ -395,6 +395,44 @@ struct ExerciseLogView: View {
     var onBack: (() -> Void)? = nil
     var depth: Namespace.ID? = nil
 
+    /// The starting values are known before the first frame, so the plate stack is drawn at its
+    /// weight from the start and slides in with the page (filling it in on appear made the
+    /// plates jump in mid-slide on Gorm's phone, 21 Dec).
+    init(workout: Workout, exercise: Exercise, variant: Variant?, onEndWorkout: @escaping () -> Void,
+         onBack: (() -> Void)? = nil, depth: Namespace.ID? = nil) {
+        self.workout = workout
+        self.exercise = exercise
+        self.variant = variant
+        self.onEndWorkout = onEndWorkout
+        self.onBack = onBack
+        self.depth = depth
+        let start = Self.startingValues(workout: workout, exercise: exercise, variant: variant)
+        _weight = State(initialValue: start.weight)
+        _reps = State(initialValue: start.reps)
+        _seconds = State(initialValue: start.seconds)
+        _distance = State(initialValue: start.distance)
+        _barKg = State(initialValue: GymSettings.barKg(for: exercise.name))
+    }
+
+    /// Same order as `loadStartingValues`: the next planned set, the last set today, the aim,
+    /// then last time's first set.
+    static func startingValues(workout: Workout, exercise: Exercise, variant: Variant?)
+        -> (weight: Double, reps: Int, seconds: Int, distance: Double) {
+        let group = workout.group(exercise, variant)
+        let previous = exercise.previousSets(variant: variant, before: workout)
+        if let set = group.sets.first(where: { !$0.isDone }) ?? group.sets.last {
+            return (set.weightKg, set.reps, set.seconds, set.distanceMeters)
+        }
+        if let aim = exercise.suggestion(variant: variant, before: workout) {
+            let kg = aim.weightKg > 0 ? aim.weightKg : previous.first?.weightKg ?? 0
+            return (kg, aim.reps, 0, 0)
+        }
+        if let set = previous.first {
+            return (set.weightKg, set.reps, set.seconds, set.distanceMeters)
+        }
+        return (0, 0, 0, 0)
+    }
+
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     /// The set row swiped open to show its Delete button.
