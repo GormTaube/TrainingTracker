@@ -6,8 +6,7 @@ import SwiftData
 /// Opened from the Total row on History. Totals as a list, then the picked day's workouts
 /// (today to begin with) and a month calendar: one 44 pt dot per day, coloured as the Plan
 /// page's week strip (Gorm, 21 Dec): charcoal = trained, sage = planned (once the plan has
-/// started), sage outline = nothing, a 1 pt Accent ring on today. Picking another day fades the
-/// rest to 35 %.
+/// started), sage outline = nothing; DayMarks for today and the picked day.
 struct HistoryCalendarView: View {
     let workoutCount: Int
     let setCount: Int
@@ -259,7 +258,6 @@ struct HistoryCalendarView: View {
     private func monthGrid(cells: [Date?], trained: Set<Date>, planned: [Date: PlanWorkout],
                            columns: [GridItem]) -> some View {
         let today = calendar.startOfDay(for: .now)
-        let pickedToday = calendar.isDate(day, inSameDayAs: today)
         return LazyVGrid(columns: columns, alignment: .leading, spacing: 9) {
             ForEach(Array(cells.enumerated()), id: \.offset) { _, date in
                 if let date {
@@ -275,12 +273,9 @@ struct HistoryCalendarView: View {
                             } else {
                                 Circle().strokeBorder(Theme.sage, lineWidth: 1)
                             }
-                            if date == today {
-                                Circle().strokeBorder(Theme.accent, lineWidth: 1).padding(-1)
-                            }
+                            DayMarks(isToday: date == today, isPicked: isPicked)
                         }
                         .frame(width: 44, height: 44)
-                        .opacity(pickedToday || isPicked ? 1 : 0.35)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(date.formatted(date: .complete, time: .omitted))

@@ -92,9 +92,10 @@ struct PlanView: View {
 }
 
 /// "This week": Monday to Sunday as 44 pt circles, edge to edge, the day letter 10 pt below.
-/// Ink = trained, sage = a planned workout (once the plan has started), outline = rest; today has
-/// an accent ring. Rest days can't be picked. Below: "Next:" and the next workout with its exercises, or, after a tap on a day,
-/// that day: what was trained, or the workout planned for it. Other days fade while one is picked.
+/// Ink = trained, sage = a planned workout (once the plan has started), outline = rest; DayMarks
+/// for today and the picked day. Rest days can't be picked. Below: "Next:" and the next workout
+/// with its exercises, or, after a tap on a day, that day: what was trained, or the workout
+/// planned for it.
 struct WeekStrip: View {
     let plan: Plan
     @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date) private var workouts: [Workout]
@@ -116,7 +117,6 @@ struct WeekStrip: View {
                             Text(day.date.formatted(.dateTime.weekday(.narrow).locale(.werks)))
                                 .type(.rounded(12))
                         }
-                        .opacity(picked == nil || picked == day.date ? 1 : 0.35)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(label(day, started: started))
@@ -141,9 +141,7 @@ struct WeekStrip: View {
             } else {
                 Circle().strokeBorder(Theme.sage, lineWidth: 1)
             }
-            if day.isToday {
-                Circle().strokeBorder(Theme.accent, lineWidth: 1).padding(-1)
-            }
+            DayMarks(isToday: day.isToday, isPicked: picked == day.date)
         }
         .frame(width: size, height: size)
     }
@@ -1181,5 +1179,28 @@ struct PlanWorkoutView: View {
                     .padding(.leading, 4)
             }
         }
+    }
+}
+
+/// Marks on a 44 pt day dot, on the week strip and the History calendar (Gorm chose A, 21 Dec):
+/// the fill is the status; today = a 6 pt Accent dot in the centre, the picked day = a 1.5 pt
+/// Accent ring 5 pt outside the dot. Nothing dims.
+struct DayMarks: View {
+    let isToday: Bool
+    let isPicked: Bool
+
+    var body: some View {
+        ZStack {
+            if isPicked {
+                Circle()
+                    .strokeBorder(Theme.accent, lineWidth: 1.5)
+                    .padding(-5)
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+            }
+            if isToday {
+                Circle().fill(Theme.accent).frame(width: 6, height: 6)
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isPicked)
     }
 }
