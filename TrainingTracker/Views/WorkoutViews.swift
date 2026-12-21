@@ -322,10 +322,19 @@ struct SetLine<Trailing: View>: View {
         let values = self.values
         ZStack(alignment: .topLeading) {
             // Warm-up sets show W and leave the working sets numbered 1, 2, 3.
-            Text(set.isWarmup ? "W" : "\(number)")
-                .type(.rounded(12))
-                .foregroundStyle(set.isWarmup ? Theme.accent : Theme.ink)
-                .endingAt(columns.numberRight)
+            if set.isWarmup {
+                // Wider than the number column (it was squeezed to a "V"): starts at the margin.
+                Text("W")
+                    .type(.rounded(12))
+                    .foregroundStyle(Theme.accent)
+                    .fixedSize()
+            } else {
+                Text("\(number)")
+                    .type(.rounded(12))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize()
+                    .endingAt(columns.numberRight)
+            }
             if isRecord {
                 IconView(.star, size: 24)
                     .accessibilityLabel("Record")
