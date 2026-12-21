@@ -15,6 +15,9 @@ struct PlateStack: View {
     /// Tapping the bar weight swaps the bar (Gorm, 21 Dec).
     var onBarTap: () -> Void = {}
 
+    /// No plate motion while the logger slides in and fills in its starting weight.
+    @State private var ready = false
+
     /// Bar centre line, from the block top (screen y 248).
     static let barY: CGFloat = 88
     /// The right end of the bar, from the margin (screen x 232).
@@ -102,11 +105,14 @@ struct PlateStack: View {
             }
             .frame(width: Self.listEnd, alignment: .trailing)
             .offset(y: rows.count > 6 ? 10 : Self.barY - 8 - CGFloat(rows.count - 1) * 10)
-            .id(rows.map { "\($0.count)x\($0.kg)" }.joined(separator: ","))
-            .transition(.opacity)
+            // The rows change in place (a cross-fade doubled them up on Gorm's phone).
+            .transaction { $0.animation = nil }
         }
         .frame(maxWidth: .infinity, minHeight: 128, maxHeight: 128, alignment: .topLeading)
-        .animation(.spring(response: 0.5, dampingFraction: 0.86), value: load)
+        .animation(ready ? .spring(response: 0.5, dampingFraction: 0.86) : nil, value: load)
+        .onAppear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { ready = true }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Self.spoken(load))
     }

@@ -120,6 +120,7 @@ struct ActiveWorkoutView: View {
         }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .ignoresSafeArea(.keyboard)
         .overlay {
             if showPicker {
                 AddExerciseSheet(isPresented: $showPicker) { exercise, variant in
@@ -558,6 +559,8 @@ struct ExerciseLogView: View {
         }
         .padding(.bottom, Theme.bottomInset)
         .ignoresSafeArea(edges: .bottom)
+        // The keyboard comes up over the page instead of pushing it up (Gorm, 21 Dec).
+        .ignoresSafeArea(.keyboard)
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
         .figmaOverlay("logger")
