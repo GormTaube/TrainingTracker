@@ -487,6 +487,11 @@ struct ExerciseLogView: View {
             })
             .typingDim(typingField != nil)
 
+            // Gorm (21 Dec): with the plate stack on, the sets got too little room. Everything
+            // between the header and Log set scrolls as one, so the stack and steppers move up
+            // out of the way; it only scrolls when it doesn't fit.
+            ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
             ExerciseTitleRow(title: group.title, category: exercise.category?.name) {
                 if aim != nil {
                     IconButton(.target, label: "Aim") { showAim = true }
@@ -579,19 +584,23 @@ struct ExerciseLogView: View {
             .padding(.top, 23.5)
             .padding(.bottom, 32)
 
-            ScrollView {
-                VStack(spacing: 24) {
-                    ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
-                        setRow(set, index: index, group: group, record: record)
-                    }
+            VStack(spacing: 24) {
+                ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
+                    setRow(set, index: index, group: group, record: record)
                 }
             }
+            .padding(.bottom, 16)
+            }
+            .typingDim(typingField != nil)
+            }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
 
             Button(editing == nil ? "Log set" : "Update set") { logSet(group) }
                 .buttonStyle(PillButtonStyle())
                 .padding(.top, 8)
-            }
-            .typingDim(typingField != nil)
+                .typingDim(typingField != nil)
         }
         .padding(.horizontal, Theme.margin)
         // Tapping anywhere outside the number ends typing (keeps what was typed).
