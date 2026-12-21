@@ -886,7 +886,7 @@ struct PlanWorkoutView: View {
     @State private var liftedWidth: CGFloat = 381
     @FocusState private var renaming: Bool
 
-    private let rowHeight: CGFloat = 32
+    private let rowHeight: CGFloat = 40   // the swipe pill sets the row pitch
     private let space = "planWorkout"
 
     /// The last exercise stays (no empty workout).
@@ -1107,7 +1107,7 @@ struct PlanWorkoutView: View {
             if isOpen {
                 VStack(alignment: .leading, spacing: 0) {
                     stepper("Sets", value: "\(item.sets)") { item.sets = max(1, item.sets + $0) }
-                        .padding(.top, 10)
+                        .padding(.top, 6)
                     HStack(alignment: .top, spacing: 0) {
                         stepper("Reps", value: "\(item.reps)") { change in
                             item.reps = max(1, item.reps + change)
@@ -1131,10 +1131,12 @@ struct PlanWorkoutView: View {
                         .padding(.bottom, 20)
                 }
                 .padding(.leading, 14)
-                .transition(.opacity.combined(with: .offset(y: -8)))
+                .transition(.opacity)
             }
         }
         .background(Theme.background)
+        // The editor is revealed and hidden by the row's own height, never drawn over the rows below.
+        .clipped()
     }
 
     /// Dot, name in capitals and (closed) "4 X 10", Mono 16, 32 pt high.
@@ -1149,6 +1151,7 @@ struct PlanWorkoutView: View {
                 Text("\(item.sets) X \(item.repsText)").type(.mono(16))
             }
         }
+        // 40 pt, the height of the swipe pill the row sits beside, so opening it doesn't move it.
         .frame(height: rowHeight)
         .contentShape(Rectangle())
     }

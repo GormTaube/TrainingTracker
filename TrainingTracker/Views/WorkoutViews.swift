@@ -1326,6 +1326,9 @@ private struct SwipeToDelete<ID: Hashable>: ViewModifier {
     let onDelete: () -> Void
     /// When set, a sage "Swap" pill sits left of Delete and the row slides further.
     var onSwap: (() -> Void)? = nil
+    /// false: no swipe. Kept inside the modifier so the row keeps its identity and height
+    /// when it flips (an if/else outside rebuilt the row and moved it by 4 pt).
+    var enabled: Bool = true
     @State private var drag: CGFloat = 0
 
     /// Sketch "02 Logger - Delete": a 114 × 40 Accent pill with the bin, flush with the margin.
@@ -1350,10 +1353,11 @@ private struct SwipeToDelete<ID: Hashable>: ViewModifier {
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 16)
                         .onChanged { value in
-                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                            guard enabled, abs(value.translation.width) > abs(value.translation.height) else { return }
                             drag = value.translation.width
                         }
                         .onEnded { value in
+                            guard enabled else { return }
                             let end = (isOpen ? -buttonWidth : 0) + value.predictedEndTranslation.width
                             withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
                                 open = end < -buttonWidth / 2 ? id : (isOpen ? nil : open)
@@ -1401,11 +1405,7 @@ extension View {
     @ViewBuilder
     func swipeToDelete<ID: Hashable>(id: ID, open: Binding<ID?>, enabled: Bool = true,
                                      onDelete: @escaping () -> Void) -> some View {
-        if enabled {
-            modifier(SwipeToDelete(id: id, open: open, onDelete: onDelete))
-        } else {
-            self
-        }
+        modifier(SwipeToDelete(id: id, open: open, onDelete: onDelete, enabled: enabled))
     }
 
     /// Swipe left for Swap (sage) and Delete (accent).
