@@ -232,6 +232,7 @@ struct GymEditView: View {
     @State private var locationNote: String?
     @State private var confirmDelete = false
     @FocusState private var naming: Bool
+    @Query private var allExercises: [Exercise]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -268,11 +269,20 @@ struct GymEditView: View {
                             gym.wrappedValue.machineStep = KitCycle.next(gym.wrappedValue.machineStep, KitCycle.machineSteps)
                         }
                         NavigationLink {
+                            GymEquipmentView(id: id)
+                        } label: {
+                            let count = gym.wrappedValue.equipment?.count ?? GymEquipment.allCases.count
+                            SettingsRowLabel("Equipment",
+                                             value: count == GymEquipment.allCases.count ? "Everything" : "\(count) of \(GymEquipment.allCases.count)",
+                                             note: "What the gym has decides which exercises can be done here")
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink {
                             GymExercisesView(id: id)
                         } label: {
-                            let missing = gym.wrappedValue.exercises.values.filter(\.notHere).count
-                            SettingsRowLabel("Exercises", value: missing == 0 ? "All here" : "\(missing) not here",
-                                             note: "Plan workouts swap what this gym doesn't have")
+                            let missing = allExercises.filter { gym.wrappedValue.isMissing($0.name) }.count
+                            SettingsRowLabel("Exercises", value: missing == 0 ? "All possible" : "\(missing) not here",
+                                             note: "Plan workouts swap what can't be done here")
                         }
                         .buttonStyle(.plain)
                         SettingsRow("Location",
@@ -341,14 +351,14 @@ struct GymEditView: View {
 struct GymExercisesView: View {
     let id: UUID
     @Query(sort: \Exercise.name) private var all: [Exercise]
-    @State private var missing: Set<String> = []
+    @State private var gym: Gym?
     @State private var query = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
             Text("Exercises").type(.mono(32)).padding(.top, 23)
-            Text("Tap what this gym doesn't have. Plan workouts here swap it for the closest exercise it does have.")
+            Text("Worked out from the gym's equipment. Tap one to change it by hand. Plan workouts here swap what can't be done for the closest one that can.")
                 .type(.rounded(12))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
@@ -362,19 +372,25 @@ struct GymExercisesView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(all.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }) { exercise in
-                        let gone = missing.contains(exercise.name)
-                        Button {
-                            if gone { missing.remove(exercise.name) } else { missing.insert(exercise.name) }
-                            save(exercise.name, notHere: !gone)
-                        } label: {
+                        let gone = gym?.isMissing(exercise.name) ?? false
+                        let byHand = gym?.exercises[exercise.name]?.available != nil
+                        let lacks = gym?.lacks(for: exercise.name) ?? []
+                        Button { toggle(exercise.name) } label: {
                             HStack(spacing: 12) {
                                 GroupDot(group: exercise.category?.name)
-                                Text(exercise.name.uppercased()).type(.mono(16)).lineLimit(1)
-                                    .opacity(gone ? 0.35 : 1)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(exercise.name.uppercased()).type(.mono(16)).lineLimit(1)
+                                        .opacity(gone ? 0.35 : 1)
+                                    if byHand {
+                                        Text(gone ? "Not here (set by hand)" : "Here (set by hand)").type(.rounded(12))
+                                    } else if gone {
+                                        Text("Needs " + lacks.map { $0.title.lowercased() }.joined(separator: ", ")).type(.rounded(12))
+                                    }
+                                }
                                 Spacer(minLength: 8)
                                 Text(gone ? "Not here" : "").type(.rounded(12)).foregroundStyle(Theme.accent)
                             }
-                            .frame(height: 48)
+                            .frame(minHeight: 48)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -388,17 +404,69 @@ struct GymExercisesView: View {
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear {
-            missing = Set((GymStore.gym(id)?.exercises ?? [:]).filter { $0.value.notHere }.map(\.key))
-        }
+        .onAppear { gym = GymStore.gym(id) }
     }
 
-    private func save(_ name: String, notHere: Bool) {
-        guard var gym = GymStore.gym(id) else { return }
-        var entry = gym.exercises[name] ?? GymExercise()
-        entry.notHere = notHere
-        gym.exercises[name] = (entry.notHere || entry.step != nil) ? entry : nil
-        GymStore.save(gym)
+    /// Flips the exercise; back to "by equipment" when that already gives the new answer.
+    private func toggle(_ name: String) {
+        guard var current = gym else { return }
+        let nowHere = current.isMissing(name)
+        var entry = current.exercises[name] ?? GymExercise()
+        let byEquipment = current.lacks(for: name).isEmpty
+        entry.available = byEquipment == nowHere ? nil : nowHere
+        current.exercises[name] = entry.isEmpty ? nil : entry
+        gym = current
+        GymStore.save(current)
+    }
+}
+
+/// What a gym has: every kind of equipment, tap to say whether it's there (like Plates).
+struct GymEquipmentView: View {
+    let id: UUID
+    @State private var have: Set<GymEquipment> = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+            Text("Equipment").type(.mono(32)).padding(.top, 23)
+            Text("Tap what this gym has. Exercises that need something it doesn't have are swapped in plan workouts.")
+                .type(.rounded(12))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 12)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(GymEquipment.allCases) { item in
+                        Button {
+                            if have.contains(item) { have.remove(item) } else { have.insert(item) }
+                            guard var gym = GymStore.gym(id) else { return }
+                            gym.equipment = have.count == GymEquipment.allCases.count ? nil : have
+                            GymStore.save(gym)
+                        } label: {
+                            HStack(spacing: 0) {
+                                Text(item.title).type(.mono(16))
+                                Spacer(minLength: 8)
+                                Circle()
+                                    .fill(have.contains(item) ? Theme.ink : .clear)
+                                    .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 1))
+                                    .frame(width: 20, height: 20)
+                            }
+                            .frame(height: 48)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(have.contains(item) ? .isSelected : [])
+                        Hairline()
+                    }
+                }
+                .padding(.top, 24)
+                .padding(.bottom, 40)
+            }
+        }
+        .padding(.horizontal, Theme.margin)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .onAppear { have = GymStore.gym(id)?.equipment ?? Set(GymEquipment.allCases) }
     }
 }
 
@@ -484,7 +552,6 @@ struct NearbyGymsView: View {
     @State private var state: LoadState = .loading
     @State private var named: UUID?
     @State private var here: CLLocation?
-    @Query private var exercises: [Exercise]
 
     enum LoadState { case loading, done, noLocation, failed }
 
@@ -573,9 +640,7 @@ struct NearbyGymsView: View {
 
     private func addHome() {
         var gym = Gym.new(named: "Home")
-        for exercise in exercises where GymSettings.equipment(for: exercise.name) == .machine {
-            gym.exercises[exercise.name] = GymExercise(notHere: true)
-        }
+        gym.equipment = GymEquipment.home
         gym.latitude = here?.coordinate.latitude
         gym.longitude = here?.coordinate.longitude
         GymStore.save(gym)
