@@ -19,11 +19,23 @@ enum GymSettings {
 
     private static var d: UserDefaults { .standard }
 
-    static var barKg: Double { d.object(forKey: barKey) as? Double ?? 20 }
+    // The default setup (Settings > Gym), used when no gym is picked.
+    static var defaultBarKg: Double { d.object(forKey: barKey) as? Double ?? 20 }
+    static var defaultCollar: Double { d.object(forKey: collarKey) as? Double ?? 0 }
+    static var defaultBarbellStep: Double { d.object(forKey: barbellStepKey) as? Double ?? 2.5 }
+    static var defaultDumbbellStep: Double { d.object(forKey: dumbbellStepKey) as? Double ?? 2 }
+    static var defaultMachineStep: Double { d.object(forKey: machineStepKey) as? Double ?? 5 }
+    static var defaultPlatesSetting: [Double] {
+        guard let text = d.string(forKey: platesKey) else { return defaultPlates }
+        return text.split(separator: ",").compactMap { Double($0) }.sorted(by: >)
+    }
+
+    // What the app uses: the current gym's kit when one is picked, else the default setup.
+    static var barKg: Double { GymStore.current?.barKg ?? defaultBarKg }
 
     /// Weight of one collar, or nil when no collars are used. Default: clips (drawn, no weight).
     static var collarKg: Double? {
-        let value = d.object(forKey: collarKey) as? Double ?? 0
+        let value = GymStore.current?.collar ?? defaultCollar
         return value < 0 ? nil : value
     }
 
@@ -43,16 +55,24 @@ enum GymSettings {
         for kg in [20.0, 15, 10] where !options.contains(kg) { options.append(kg) }
         return options
     }
-    static var barbellStep: Double { d.object(forKey: barbellStepKey) as? Double ?? 2.5 }
-    static var dumbbellStep: Double { d.object(forKey: dumbbellStepKey) as? Double ?? 2 }
-    static var machineStep: Double { d.object(forKey: machineStepKey) as? Double ?? 5 }
+    static var barbellStep: Double { GymStore.current?.barbellStep ?? defaultBarbellStep }
+    static var dumbbellStep: Double { GymStore.current?.dumbbellStep ?? defaultDumbbellStep }
+    static var machineStep: Double { GymStore.current?.machineStep ?? defaultMachineStep }
 
+    /// The current gym's plates (changing them changes that gym), else the default setup's.
     static var plates: [Double] {
-        get {
-            guard let text = d.string(forKey: platesKey) else { return defaultPlates }
-            return text.split(separator: ",").compactMap { Double($0) }.sorted(by: >)
+        get { GymStore.current?.plates.sorted(by: >) ?? defaultPlatesSetting }
+        set {
+            if GymStore.current != nil {
+                GymStore.updateCurrent { $0.plates = newValue.sorted(by: >) }
+            } else {
+                setDefaultPlates(newValue)
+            }
         }
-        set { d.set(newValue.sorted(by: >).map { String($0) }.joined(separator: ","), forKey: platesKey) }
+    }
+
+    static func setDefaultPlates(_ plates: [Double]) {
+        d.set(plates.sorted(by: >).map { String($0) }.joined(separator: ","), forKey: platesKey)
     }
 
     /// What kit an exercise uses, from its name.
@@ -68,6 +88,8 @@ enum GymSettings {
     }
 
     static func step(for name: String) -> Double {
+        // A step set for this exercise at the current gym comes first.
+        if let own = GymStore.current?.exercises[name]?.step { return own }
         switch equipment(for: name) {
         case .barbell, .other: barbellStep
         case .dumbbell: dumbbellStep

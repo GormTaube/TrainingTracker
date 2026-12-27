@@ -39,6 +39,11 @@ struct TodayView: View {
         let now = Date()
         let workout = Workout(date: now, startedAt: now, isActive: true)
         context.insert(workout)
+        // Checked in at a gym (optional): its kit applies, and the plan swaps what it lacks.
+        if let gym = GymStore.current {
+            workout.gymID = gym.id.uuidString
+            workout.gymName = gym.name
+        }
         if let planned { workout.fill(from: planned, in: context) }
         try? context.save()
     }
@@ -92,6 +97,11 @@ struct StartView: View {
     private var plans: [Plan]
     /// Weekly check-in (was "Check-ins" on the plan sketch): last week's numbers, once a week.
     @State private var checkIn: WeekReport?
+    /// Gyms (optional): the gym the next workout is at. Only shown once a gym is saved.
+    @AppStorage(GymStore.listKey) private var gymsData = Data()
+    @AppStorage(GymStore.currentKey) private var currentGym = ""
+    @State private var pickingGym = false
+    @State private var gymByLocation = false
 
     /// Sketch "01 Today - Start 2/4/6" (19 Dec): Last workout and Training streak rows under the
     /// header, then at the bottom what today is (Today · exercises · sets, the day's name in
@@ -119,6 +129,7 @@ struct StartView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 32)
+                gymRow.padding(.top, 32)
             } else {
                 NavigationLink {
                     ImportView()
@@ -128,6 +139,7 @@ struct StartView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 23)
+                gymRow.padding(.top, 32)
             }
 
             Spacer(minLength: 24)
@@ -165,6 +177,22 @@ struct StartView: View {
         .overlay {
             if let report = checkIn {
                 CheckInCard(report: report) { checkIn = nil }
+            }
+            if pickingGym {
+                ChoiceCard(title: "Where are you?",
+                           options: GymStore.gyms.map { gym in
+                               ChoiceCard.Option(title: gym.name) { currentGym = gym.id.uuidString; gymByLocation = false }
+                           } + [ChoiceCard.Option(title: "No gym") { currentGym = ""; gymByLocation = false }],
+                           subtitle: "Workouts use this gym's plates, steps and exercises") {
+                    pickingGym = false
+                }
+            }
+        }
+        .task {
+            // At a saved gym's place: pick it (only with location already allowed).
+            if let gym = await GymLocator.shared.gymHere(), gym.id.uuidString != currentGym {
+                currentGym = gym.id.uuidString
+                gymByLocation = true
             }
         }
         .onAppear {
@@ -209,6 +237,19 @@ struct StartView: View {
         Button(rest ? "Workout anyway" : "Start now") { onStart(next) }
             .buttonStyle(PillButtonStyle())
             .padding(.top, 60)
+    }
+
+    /// Gyms (optional): which gym the next workout is at; hidden until a gym is saved.
+    @ViewBuilder private var gymRow: some View {
+        let gyms = (try? JSONDecoder().decode([Gym].self, from: gymsData)) ?? []
+        if !gyms.isEmpty {
+            let gym = gyms.first { $0.id.uuidString == currentGym }
+            Button { pickingGym = true } label: {
+                InfoRow(label: "Gym", value: gym?.name ?? "No gym",
+                        detail: gymByLocation ? "Picked by your location" : "Tap to change")
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     /// "6 exercises, 24 sets, 53min"
@@ -371,6 +412,9 @@ struct WorkoutSummaryView: View {
                             if let end = workout.finishedAt {
                                 totalRow("Ended", end.formatted(date: .omitted, time: .shortened))
                             }
+                        }
+                        if let gym = workout.gymName {
+                            totalRow("Gym", gym)
                         }
                         if workout.duration != nil || style == .summary {
                             totalRow("Duration", Duration.seconds(workout.duration ?? 0).hoursMinutes)

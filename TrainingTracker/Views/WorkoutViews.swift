@@ -42,8 +42,10 @@ struct ActiveWorkoutView: View {
                     // Tap Started / the elapsed time: the end card (Gorm, 21 Dec).
                     Button { showEnd = true } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Started \(start.formatted(date: .omitted, time: .shortened))")
+                            Text("Started \(start.formatted(date: .omitted, time: .shortened))"
+                                 + (workout.gymName.map { " · \($0)" } ?? ""))
                                 .type(.rounded(16))
+                                .lineLimit(1)
                             Text(start, style: .timer)
                                 .type(.mono(16))
                                 .monospacedDigit()
@@ -64,6 +66,21 @@ struct ActiveWorkoutView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         let groups = workout.groups
+                        // Swapped for this gym when the plan workout started (Gorm, 27 Dec).
+                        if let note = workout.gymSwapNote {
+                            HStack(alignment: .top, spacing: 8) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Not at \(workout.gymName ?? "this gym"), swapped:").type(.rounded(12))
+                                    Text(note).type(.rounded(12)).fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 8)
+                                IconButton(.close, size: 24, label: "Dismiss") {
+                                    withAnimation(CardMotion.open) { workout.gymSwapNote = nil }
+                                }
+                            }
+                            .padding(.vertical, 16)
+                            Hairline()
+                        }
                         if groups.isEmpty {
                             Text("Tap + to add an exercise.")
                                 .type(.rounded(16))
@@ -494,6 +511,8 @@ struct ExerciseLogView: View {
     /// Read so the stack redraws when the gym's plates change (Update weight stack).
     @AppStorage(GymSettings.platesKey) private var gymPlates = ""
     @AppStorage(GymSettings.collarKey) private var gymCollar = 0.0
+    /// Gyms (plates changed from the warning card land on the current gym).
+    @AppStorage(GymStore.listKey) private var gymsData = Data()
     /// The bar this exercise is loaded on (tap the bar weight to swap it).
     @State private var barKg = GymSettings.barKg
     @State private var showTimer = false
@@ -549,7 +568,7 @@ struct ExerciseLogView: View {
             // Sketch "16 Logger - Plates Calculator ON": the bar and one side's plates, 128 pt
             // that push everything under them down.
             if usesPlates && stackOn {
-                let _ = (gymPlates, gymCollar)
+                let _ = (gymPlates, gymCollar, gymsData)
                 let load = plateLoad
                 PlateStack(load: load, onBarTap: swapBar)
                     .overlay(alignment: .topTrailing) {

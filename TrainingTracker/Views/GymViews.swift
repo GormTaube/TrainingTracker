@@ -1,4 +1,6 @@
 import SwiftUI
+import SwiftData
+import MapKit
 
 // MARK: - Plate card
 
@@ -137,6 +139,8 @@ private struct BarDrawing: View {
 
 /// Settings section: barbell weight, plates, and the weight steps new exercises start with.
 /// Tap a row to step through its values (like Appearance).
+/// Gyms (Gorm, 27 Dec) are optional: "Add a gym" gives a gym its own kit; with gyms saved they
+/// are listed first and the rows below become the setup for workouts without a gym.
 struct GymSection: View {
     @AppStorage(GymSettings.barKey) private var bar = 20.0
     @AppStorage(GymSettings.barbellStepKey) private var barbellStep = 2.5
@@ -145,47 +149,272 @@ struct GymSection: View {
     /// Read so the Plates row updates when coming back from the plate list.
     @AppStorage(GymSettings.platesKey) private var platesText = ""
     @AppStorage(GymSettings.collarKey) private var collar = 0.0
+    @AppStorage(GymStore.listKey) private var gymsData = Data()
+    @State private var addingGym = false
 
     var body: some View {
+        let gyms = (try? JSONDecoder().decode([Gym].self, from: gymsData)) ?? []
         SettingsSection("Gym", top: 32) {
             VStack(alignment: .leading, spacing: 28) {
+                ForEach(gyms) { gym in
+                    NavigationLink {
+                        GymEditView(id: gym.id)
+                    } label: {
+                        SettingsRowLabel(gym.name, icon: .arrowRight,
+                                         note: gym.location == nil ? nil : "Picked when you're there")
+                    }
+                    .buttonStyle(.plain)
+                }
+                AddRow(title: gyms.isEmpty ? "Add a gym" : "Add another gym") { addingGym = true }
+                if gyms.isEmpty {
+                    Text("Optional. Train at more than one place? Each gym gets its own plates, steps and exercises.")
+                        .type(.rounded(12))
+                        .padding(.top, -16)
+                } else {
+                    Text("Without a gym").type(.rounded(12))
+                }
                 SettingsRow("Barbell", value: bar.clean + "kg", note: "Used by the plate calculator and warm-ups") {
-                    bar = cycle(bar, [20, 15, 10])
+                    bar = KitCycle.next(bar, [20, 15, 10])
                 }
                 NavigationLink {
-                    PlatesView()
+                    PlatesView(target: .standard)
                 } label: {
-                    SettingsRowLabel("Plates", value: (platesText.isEmpty ? GymSettings.defaultPlates : GymSettings.plates)
+                    SettingsRowLabel("Plates", value: (platesText.isEmpty ? GymSettings.defaultPlates : GymSettings.defaultPlatesSetting)
                         .map(\.clean).joined(separator: ", "))
                 }
                 .buttonStyle(.plain)
-                SettingsRow("Collars", value: collar < 0 ? "None" : collar == 0 ? "Clips" : collar.clean + "kg each",
+                SettingsRow("Collars", value: KitCycle.collarText(collar),
                              note: "Clips weigh nothing; competition collars count") {
-                    collar = cycle(collar, [0, 2.5, -1])
+                    collar = KitCycle.next(collar, KitCycle.collars)
                 }
                 SettingsRow("Barbell step", value: barbellStep.clean + "kg") {
-                    barbellStep = cycle(barbellStep, [1, 1.25, 2, 2.5, 5])
+                    barbellStep = KitCycle.next(barbellStep, KitCycle.barbellSteps)
                 }
                 SettingsRow("Dumbbell step", value: dumbbellStep.clean + "kg") {
-                    dumbbellStep = cycle(dumbbellStep, [1, 1.5, 2, 2.5, 5])
+                    dumbbellStep = KitCycle.next(dumbbellStep, KitCycle.dumbbellSteps)
                 }
                 SettingsRow("Machine and cable step", value: machineStep.clean + "kg",
                             note: "Exercises follow these steps unless you set one on the exercise") {
-                    machineStep = cycle(machineStep, [1, 2.5, 5, 10])
+                    machineStep = KitCycle.next(machineStep, KitCycle.machineSteps)
                 }
             }
         }
+        .navigationDestination(isPresented: $addingGym) { NearbyGymsView() }
     }
+}
 
-    private func cycle(_ value: Double, _ options: [Double]) -> Double {
+/// The values the kit rows step through.
+enum KitCycle {
+    static let bars: [Double] = [20, 15, 10]
+    static let collars: [Double] = [0, 2.5, -1]
+    static let barbellSteps: [Double] = [1, 1.25, 2, 2.5, 5]
+    static let dumbbellSteps: [Double] = [1, 1.5, 2, 2.5, 5]
+    static let machineSteps: [Double] = [1, 2.5, 5, 10]
+
+    static func next(_ value: Double, _ options: [Double]) -> Double {
         let index = options.firstIndex(of: value) ?? -1
         return options[(index + 1) % options.count]
     }
+
+    static func collarText(_ collar: Double) -> String {
+        collar < 0 ? "None" : collar == 0 ? "Clips" : collar.clean + "kg each"
+    }
+}
+
+/// One gym: its name (typed in place, Mono 32), kit, where it is and which exercises it lacks.
+struct GymEditView: View {
+    let id: UUID
+    var isNew = false
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var gym: Gym?
+    @State private var locating = false
+    @State private var locationNote: String?
+    @State private var confirmDelete = false
+    @FocusState private var naming: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+            if let gym = Binding($gym) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 28) {
+                        TextField("Name", text: gym.name)
+                            .font(Theme.mono(32))
+                            .focused($naming)
+                            .submitLabel(.done)
+                            .autocorrectionDisabled()
+                            .frame(height: 40)
+                            .padding(.top, 23)
+                        SettingsRow("Barbell", value: gym.wrappedValue.barKg.clean + "kg") {
+                            gym.wrappedValue.barKg = KitCycle.next(gym.wrappedValue.barKg, KitCycle.bars)
+                        }
+                        NavigationLink {
+                            PlatesView(target: .gym(id))
+                        } label: {
+                            SettingsRowLabel("Plates", value: gym.wrappedValue.plates.sorted(by: >).map(\.clean).joined(separator: ", "))
+                        }
+                        .buttonStyle(.plain)
+                        SettingsRow("Collars", value: KitCycle.collarText(gym.wrappedValue.collar)) {
+                            gym.wrappedValue.collar = KitCycle.next(gym.wrappedValue.collar, KitCycle.collars)
+                        }
+                        SettingsRow("Barbell step", value: gym.wrappedValue.barbellStep.clean + "kg") {
+                            gym.wrappedValue.barbellStep = KitCycle.next(gym.wrappedValue.barbellStep, KitCycle.barbellSteps)
+                        }
+                        SettingsRow("Dumbbell step", value: gym.wrappedValue.dumbbellStep.clean + "kg") {
+                            gym.wrappedValue.dumbbellStep = KitCycle.next(gym.wrappedValue.dumbbellStep, KitCycle.dumbbellSteps)
+                        }
+                        SettingsRow("Machine and cable step", value: gym.wrappedValue.machineStep.clean + "kg") {
+                            gym.wrappedValue.machineStep = KitCycle.next(gym.wrappedValue.machineStep, KitCycle.machineSteps)
+                        }
+                        NavigationLink {
+                            GymExercisesView(id: id)
+                        } label: {
+                            let missing = gym.wrappedValue.exercises.values.filter(\.notHere).count
+                            SettingsRowLabel("Exercises", value: missing == 0 ? "All here" : "\(missing) not here",
+                                             note: "Plan workouts swap what this gym doesn't have")
+                        }
+                        .buttonStyle(.plain)
+                        SettingsRow("Location",
+                                    value: locating ? "Finding…" : gym.wrappedValue.location == nil ? "Set to here" : "Saved",
+                                    note: locationNote ?? (gym.wrappedValue.location == nil
+                                        ? "Optional. Tap while at the gym and it's picked for you on Start."
+                                        : "Picked for you on Start when you're here. Tap to set again.")) {
+                            setLocation()
+                        }
+                        if gym.wrappedValue.location != nil {
+                            SettingsRow("Forget location") {
+                                gym.wrappedValue.latitude = nil
+                                gym.wrappedValue.longitude = nil
+                            }
+                        }
+                        Button("Delete gym") { confirmDelete = true }
+                            .type(.mono(16))
+                            .foregroundStyle(Theme.accent)
+                            .buttonStyle(.plain)
+                            .padding(.top, 12)
+                    }
+                    .padding(.bottom, 40)
+                }
+            }
+        }
+        .padding(.horizontal, Theme.margin)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .onAppear {
+            gym = GymStore.gym(id)
+            if isNew { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { naming = true } }
+        }
+        // Plates and exercises are edited on their own pages: pick up their changes.
+        .onChange(of: gym) { _, new in if let new { GymStore.save(new) } }
+        .confirmationDialog("Delete \(gym?.name ?? "gym")?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                GymStore.delete(id)
+                gym = nil
+                dismiss()
+            }
+        } message: {
+            Text("Workouts done there stay in History.")
+        }
+    }
+
+    private func setLocation() {
+        locating = true
+        Task {
+            let here = await GymLocator.shared.locate(asking: true)
+            locating = false
+            if let here {
+                gym?.latitude = here.coordinate.latitude
+                gym?.longitude = here.coordinate.longitude
+                locationNote = nil
+            } else {
+                locationNote = GymLocator.shared.isDenied
+                    ? "Location is off for WERKS. Turn it on in the Settings app to use this."
+                    : "Couldn't find where you are. Try again in a moment."
+            }
+        }
+    }
+}
+
+/// Which exercises a gym has: every exercise A to Z, tap to mark it "not here".
+struct GymExercisesView: View {
+    let id: UUID
+    @Query(sort: \Exercise.name) private var all: [Exercise]
+    @State private var missing: Set<String> = []
+    @State private var query = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+            Text("Exercises").type(.mono(32)).padding(.top, 23)
+            Text("Tap what this gym doesn't have. Plan workouts here swap it for the closest exercise it does have.")
+                .type(.rounded(12))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 12)
+            TextField("Search", text: $query)
+                .font(Theme.mono(16))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .frame(height: 48)
+                .padding(.top, 12)
+            Hairline()
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(all.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }) { exercise in
+                        let gone = missing.contains(exercise.name)
+                        Button {
+                            if gone { missing.remove(exercise.name) } else { missing.insert(exercise.name) }
+                            save(exercise.name, notHere: !gone)
+                        } label: {
+                            HStack(spacing: 12) {
+                                GroupDot(group: exercise.category?.name)
+                                Text(exercise.name.uppercased()).type(.mono(16)).lineLimit(1)
+                                    .opacity(gone ? 0.35 : 1)
+                                Spacer(minLength: 8)
+                                Text(gone ? "Not here" : "").type(.rounded(12)).foregroundStyle(Theme.accent)
+                            }
+                            .frame(height: 48)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityValue(gone ? "Not at this gym" : "At this gym")
+                    }
+                }
+                .padding(.bottom, 40)
+            }
+        }
+        .padding(.horizontal, Theme.margin)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .onAppear {
+            missing = Set((GymStore.gym(id)?.exercises ?? [:]).filter { $0.value.notHere }.map(\.key))
+        }
+    }
+
+    private func save(_ name: String, notHere: Bool) {
+        guard var gym = GymStore.gym(id) else { return }
+        var entry = gym.exercises[name] ?? GymExercise()
+        entry.notHere = notHere
+        gym.exercises[name] = (entry.notHere || entry.step != nil) ? entry : nil
+        GymStore.save(gym)
+    }
+}
+
+/// Which plates the list edits.
+enum PlatesTarget: Hashable {
+    /// The gym of the workout in progress, else the setup without a gym (from the logger).
+    case current
+    /// The setup without a gym (Settings).
+    case standard
+    case gym(UUID)
 }
 
 /// Settings > Gym > Plates: every plate size, tap to say whether the gym has it.
 struct PlatesView: View {
-    @State private var have = Set(GymSettings.plates)
+    var target: PlatesTarget = .current
+    @State private var have: Set<Double> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -199,7 +428,7 @@ struct PlatesView: View {
                     ForEach(GymSettings.allPlates, id: \.self) { plate in
                         Button {
                             if have.contains(plate) { have.remove(plate) } else { have.insert(plate) }
-                            GymSettings.plates = Array(have)
+                            save(Array(have))
                         } label: {
                             HStack(spacing: 0) {
                                 Text(plate.clean + "kg").type(.mono(16))
@@ -224,5 +453,136 @@ struct PlatesView: View {
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .onAppear { have = Set(load()) }
+    }
+
+    private func load() -> [Double] {
+        switch target {
+        case .current: GymSettings.plates
+        case .standard: GymSettings.defaultPlatesSetting
+        case .gym(let id): GymStore.gym(id)?.plates ?? GymSettings.defaultPlates
+        }
+    }
+
+    private func save(_ plates: [Double]) {
+        switch target {
+        case .current: GymSettings.plates = plates
+        case .standard: GymSettings.setDefaultPlates(plates)
+        case .gym(let id):
+            guard var gym = GymStore.gym(id) else { return }
+            gym.plates = plates.sorted(by: >)
+            GymStore.save(gym)
+        }
+    }
+}
+
+/// "Add a gym": the gyms around you from Apple Maps (fitness centres within 3 km, nearest first).
+/// Pick one and it's saved with its name and place; or name one yourself.
+struct NearbyGymsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var places: [(name: String, location: CLLocation, meters: Double)] = []
+    @State private var state: LoadState = .loading
+    @State private var named: UUID?
+    @State private var here: CLLocation?
+    @Query private var exercises: [Exercise]
+
+    enum LoadState { case loading, done, noLocation, failed }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+            Text("Add a gym").type(.mono(32)).padding(.top, 23)
+            Text(subtitle)
+                .type(.rounded(12))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 12)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(places.enumerated()), id: \.offset) { _, place in
+                        Button { add(place.name, at: place.location) } label: {
+                            HStack(spacing: 8) {
+                                Text(place.name).type(.mono(16)).lineLimit(1)
+                                Spacer(minLength: 8)
+                                Text(Self.distance(place.meters)).type(.rounded(12))
+                            }
+                            .frame(height: 56)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Hairline()
+                    }
+                    // Home gym (Gorm, 27 Dec): no machines or cables; saved where you are now.
+                    AddRow(title: "Home gym") { addHome() }
+                        .padding(.top, 24)
+                    AddRow(title: "Name it myself") {
+                        let gym = Gym.new(named: "Gym \(GymStore.gyms.count + 1)")
+                        GymStore.save(gym)
+                        named = gym.id
+                    }
+                    .padding(.top, 24)
+                }
+                .padding(.top, 16)
+                .padding(.bottom, 40)
+            }
+        }
+        .padding(.horizontal, Theme.margin)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(item: $named) { id in GymEditView(id: id, isNew: true) }
+        .task { await search() }
+    }
+
+    private var subtitle: String {
+        switch state {
+        case .loading: "Looking for gyms near you…"
+        case .done: places.isEmpty ? "No gyms found nearby. Name it yourself below."
+                                   : "Gyms near you from Apple Maps. Tap yours."
+        case .noLocation: "Allow location to see the gyms near you, or name it yourself below."
+        case .failed: "Couldn't look up gyms right now. Name it yourself below."
+        }
+    }
+
+    private func search() async {
+        guard let here = await GymLocator.shared.locate(asking: true) else { state = .noLocation; return }
+        self.here = here
+        let request = MKLocalPointsOfInterestRequest(center: here.coordinate, radius: 3000)
+        request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.fitnessCenter])
+        do {
+            let response = try await MKLocalSearch(request: request).start()
+            places = response.mapItems.compactMap { item in
+                guard let name = item.name else { return nil }
+                let location = item.placemark.location
+                    ?? CLLocation(latitude: item.placemark.coordinate.latitude, longitude: item.placemark.coordinate.longitude)
+                return (name, location, location.distance(from: here))
+            }
+            .sorted { $0.meters < $1.meters }
+            state = .done
+        } catch {
+            state = .failed
+        }
+    }
+
+    private func add(_ name: String, at location: CLLocation) {
+        var gym = Gym.new(named: name)
+        gym.latitude = location.coordinate.latitude
+        gym.longitude = location.coordinate.longitude
+        GymStore.save(gym)
+        dismiss()
+    }
+
+    private func addHome() {
+        var gym = Gym.new(named: "Home")
+        for exercise in exercises where GymSettings.equipment(for: exercise.name) == .machine {
+            gym.exercises[exercise.name] = GymExercise(notHere: true)
+        }
+        gym.latitude = here?.coordinate.latitude
+        gym.longitude = here?.coordinate.longitude
+        GymStore.save(gym)
+        named = gym.id
+    }
+
+    static func distance(_ meters: Double) -> String {
+        meters < 1000 ? "\(Int((meters / 10).rounded()) * 10) m" : String(format: "%.1f km", locale: Locale.werks, meters / 1000)
     }
 }

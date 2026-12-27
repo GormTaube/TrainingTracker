@@ -78,16 +78,43 @@ extension Workout {
     func fill(from planned: PlanWorkout, in context: ModelContext) {
         planWorkoutName = planned.name
         var order = nextOrder
+        let gym = GymStore.gym(gymID.flatMap(UUID.init(uuidString:)))
+        var swaps: [String] = []
         for item in planned.orderedItems {
-            guard let exercise = item.exercise else { continue }
-            add(exercise, variant: item.variant, in: context)
-            let (kg, reps) = StartingWeights.planned(item, exercise: exercise, before: self)
+            guard var exercise = item.exercise else { continue }
+            var variant = item.variant
+            // Not at this gym: the closest stand-in it has (Gorm, 27 Dec). The plan stays as it is.
+            if let gym, gym.isMissing(exercise.name),
+               let standIn = Self.standIn(for: exercise, at: gym, in: context) {
+                swaps.append("\(exercise.name) → \(standIn.name)")
+                exercise = standIn
+                variant = nil
+            }
+            add(exercise, variant: variant, in: context)
+            let (kg, reps) = exercise.persistentModelID == item.exercise?.persistentModelID
+                ? StartingWeights.planned(item, exercise: exercise, before: self)
+                : (StartingWeights.weight(for: exercise, variant: nil, reps: item.reps), item.reps)
             for _ in 0..<max(item.sets, 1) {
-                let set = SetEntry(workout: self, exercise: exercise, variant: item.variant,
+                let set = SetEntry(workout: self, exercise: exercise, variant: variant,
                                    order: order, weightKg: kg, reps: reps)
                 context.insert(set)
                 order += 1
             }
         }
+        if !swaps.isEmpty { gymSwapNote = swaps.joined(separator: "\n") }
+    }
+
+    /// Same muscle group, available at the gym, closest name (Swap's likeness), then most used.
+    static func standIn(for exercise: Exercise, at gym: Gym, in context: ModelContext) -> Exercise? {
+        let all = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
+        return all
+            .filter { $0.persistentModelID != exercise.persistentModelID
+                && $0.category?.name == exercise.category?.name
+                && !gym.isMissing($0.name) }
+            .max { a, b in
+                let (la, lb) = (a.likeness(to: exercise.name), b.likeness(to: exercise.name))
+                if la != lb { return la < lb }
+                return a.sets.count < b.sets.count
+            }
     }
 }

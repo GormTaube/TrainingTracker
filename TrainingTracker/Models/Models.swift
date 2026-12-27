@@ -74,7 +74,11 @@ final class Exercise {
     }
 
     /// Weight step for steppers and progression: its own, or the gym's for its kit.
-    var step: Double { customStep ? weightIncrement : GymSettings.step(for: name) }
+    /// The current gym's step for this exercise, else its own, else the kit's.
+    var step: Double {
+        if let own = GymStore.current?.exercises[name]?.step { return own }
+        return customStep ? weightIncrement : GymSettings.step(for: name)
+    }
 
     var equipment: GymSettings.Equipment { GymSettings.equipment(for: name) }
 
@@ -122,6 +126,12 @@ final class Workout {
     var importedAt: Date? = nil
     /// The plan workout it was started from ("Push A"); names the day in History.
     var planWorkoutName: String? = nil
+    /// The gym it was done at (Gorm, 27 Dec; optional): Gym.id as text, and its name then.
+    var gymID: String? = nil
+    var gymName: String? = nil
+    /// Exercises the gym doesn't have that were swapped when the plan workout started
+    /// ("Leg Press → Hack Squat"), shown on the workout until dismissed.
+    var gymSwapNote: String? = nil
     var savedToHealth: Bool
     var notes: String
     @Relationship(deleteRule: .cascade, inverse: \SetEntry.workout)
@@ -356,8 +366,14 @@ extension Exercise {
                 && w.date < workout.date
                 && set.variant?.persistentModelID == variantID
         }
-        guard let latest = candidates.compactMap({ $0.workout?.date }).max() else { return [] }
-        return candidates
+        // Machines and cables differ between gyms: at a gym, last time at that gym counts first.
+        var pool = candidates
+        if let gym = workout.gymID, GymSettings.equipment(for: name) == .machine {
+            let here = candidates.filter { $0.workout?.gymID == gym }
+            if !here.isEmpty { pool = here }
+        }
+        guard let latest = pool.compactMap({ $0.workout?.date }).max() else { return [] }
+        return pool
             .filter { $0.workout?.date == latest }
             .sorted { $0.order < $1.order }
     }
