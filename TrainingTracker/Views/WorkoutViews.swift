@@ -588,16 +588,33 @@ struct ExerciseLogView: View {
             // Labels at y 212 and 324, line at 436.
             VStack(spacing: 28) {
                 if kind.usesWeight {
+                    // Gorm (27 Dec): lb stacks carry kg and lb labels, but the steps are lb
+                    // (20, 23, 27, 30 kg). So kg stays the number, rounded like the stack's label,
+                    // − / + move in lb, and the exact kg is saved (same pin next time).
+                    let lb = GymSettings.usesLb(for: exercise.name)
+                    let pounds = (weight / GymSettings.kgPerLb * 2).rounded() / 2
                     StepperField(label: perSide ? "Weight per side" : "Weight",
-                                 value: weight.oneDecimal,
-                                 onMinus: { weight = max(0, weight - weightStep) },
-                                 onPlus: { weight += weightStep },
+                                 value: lb ? weight.rounded().clean : weight.oneDecimal,
+                                 onMinus: {
+                                     if lb { weight = max(0, pounds - GymSettings.lbStep) * GymSettings.kgPerLb }
+                                     else { weight = max(0, weight - weightStep) }
+                                 },
+                                 onPlus: {
+                                     if lb { weight = (pounds + GymSettings.lbStep) * GymSettings.kgPerLb }
+                                     else { weight += weightStep }
+                                 },
                                  active: $typingField,
                                  onCommit: { text in
                                      if let value = Double(text.replacingOccurrences(of: ",", with: ".")), value >= 0 {
-                                         weight = value
+                                         // Typed kg on a lb stack snaps to the nearest lb step.
+                                         weight = lb ? (value / GymSettings.kgPerLb / GymSettings.lbStep).rounded()
+                                             * GymSettings.lbStep * GymSettings.kgPerLb : value
                                      }
-                                 })
+                                 },
+                                 unit: "kg",
+                                 note: lb ? pounds.clean + " lb" : nil,
+                                 onUnit: lb || GymSettings.equipment(for: exercise.name) == .machine
+                                     ? { GymSettings.setLb(!lb, for: exercise.name) } : nil)
                 }
                 if kind.usesReps {
                     StepperField(label: "Reps", value: "\(reps)",
@@ -974,6 +991,11 @@ struct StepperField: View {
     /// Gorm (21 Dec): tap the number to type a new one in place: the number stays, with an
     /// Accent cursor at its end, and the rest of the page dims.
     var onCommit: ((String) -> Void)? = nil
+    /// Weight only (Gorm, 27 Dec: some stacks step in pounds). The unit of the big number.
+    var unit: String? = nil
+    /// Small text after the label: the lb on a pound stack ("50 lb"). Tapping it calls onUnit.
+    var note: String? = nil
+    var onUnit: (() -> Void)? = nil
 
     @State private var editing = false
     @State private var draft = ""
@@ -982,9 +1004,19 @@ struct StepperField: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Text(label)
-                .type(.rounded(16))
-                .at(1)
+            HStack(spacing: 8) {
+                Text(label).type(.rounded(16))
+                if let onUnit {
+                    // Tap to switch the stack between kg steps and lb steps for this exercise.
+                    Button(action: onUnit) {
+                        Text(note ?? "kg steps").type(.rounded(12)).opacity(0.6)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(note.map { "Stack in pounds, \($0)" } ?? "Stack in kilograms")
+                    .accessibilityHint("Switches between kilogram and pound steps for this exercise")
+                }
+            }
+            .at(1)
             IconButton(.minus, size: 56, label: "Less", action: onMinus)
                 .at(1, 28)
             number

@@ -87,6 +87,35 @@ enum GymSettings {
         return .other
     }
 
+    /// Exact pounds to kilograms.
+    static let kgPerLb = 0.45359237
+    private static func lbKey(_ name: String) -> String { "unit.lb.\(name)" }
+
+    /// Does this exercise read in pounds? Set by hand for the exercise (at the current gym, or
+    /// without a gym), else the current gym's machine unit for machines and cables. Weights are
+    /// always saved in kg; lb is only how the logger shows and steps them.
+    static func usesLb(for name: String) -> Bool {
+        if let gym = GymStore.current {
+            if let own = gym.exercises[name]?.lb { return own }
+            return (gym.machineLb ?? false) && equipment(for: name) == .machine
+        }
+        return d.bool(forKey: lbKey(name))
+    }
+
+    static func setLb(_ lb: Bool, for name: String) {
+        guard var gym = GymStore.current else {
+            d.set(lb, forKey: lbKey(name)); return
+        }
+        var entry = gym.exercises[name] ?? GymExercise()
+        let byGym = (gym.machineLb ?? false) && equipment(for: name) == .machine
+        entry.lb = lb == byGym ? nil : lb
+        gym.exercises[name] = entry.isEmpty ? nil : entry
+        GymStore.save(gym)
+    }
+
+    /// The − / + step in lb for an exercise that reads in pounds.
+    static var lbStep: Double { GymStore.current?.lbStep ?? 5 }
+
     static func step(for name: String) -> Double {
         // A step set for this exercise at the current gym comes first.
         if let own = GymStore.current?.exercises[name]?.step { return own }

@@ -265,8 +265,18 @@ struct GymEditView: View {
                         SettingsRow("Dumbbell step", value: gym.wrappedValue.dumbbellStep.clean + "kg") {
                             gym.wrappedValue.dumbbellStep = KitCycle.next(gym.wrappedValue.dumbbellStep, KitCycle.dumbbellSteps)
                         }
-                        SettingsRow("Machine and cable step", value: gym.wrappedValue.machineStep.clean + "kg") {
-                            gym.wrappedValue.machineStep = KitCycle.next(gym.wrappedValue.machineStep, KitCycle.machineSteps)
+                        SettingsRow("Weight stacks step in", value: (gym.wrappedValue.machineLb ?? false) ? "lb" : "kg",
+                                    note: "Machines and cables step in pounds here. Weights still show in kg") {
+                            gym.wrappedValue.machineLb = !(gym.wrappedValue.machineLb ?? false)
+                        }
+                        if gym.wrappedValue.machineLb ?? false {
+                            SettingsRow("Machine and cable step", value: (gym.wrappedValue.lbStep ?? 5).clean + "lb") {
+                                gym.wrappedValue.lbStep = KitCycle.next(gym.wrappedValue.lbStep ?? 5, [2.5, 5, 10, 15, 20])
+                            }
+                        } else {
+                            SettingsRow("Machine and cable step", value: gym.wrappedValue.machineStep.clean + "kg") {
+                                gym.wrappedValue.machineStep = KitCycle.next(gym.wrappedValue.machineStep, KitCycle.machineSteps)
+                            }
                         }
                         NavigationLink {
                             GymEquipmentView(id: id)

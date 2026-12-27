@@ -15,6 +15,11 @@ struct Gym: Codable, Identifiable, Hashable {
     var barbellStep: Double = 2.5
     var dumbbellStep: Double = 2
     var machineStep: Double = 5
+    /// Gorm (27 Dec): some gyms' machines are in pounds. true = machines and cables read in lb
+    /// here (weights are still saved in kg). nil/false = kg.
+    var machineLb: Bool?
+    /// The − / + step on lb machines, in lb (nil = 5 lb).
+    var lbStep: Double?
     /// Where the gym is, for picking it automatically (set from the gym's page).
     var latitude: Double?
     var longitude: Double?
@@ -56,8 +61,10 @@ struct GymExercise: Codable, Hashable {
     /// Set by hand: true = can be done here, false = can't. nil = by the gym's equipment.
     var available: Bool?
     var step: Double?
+    /// Set by hand: this exercise reads in lb (true) or kg (false) here. nil = the gym's machine unit.
+    var lb: Bool?
 
-    var isEmpty: Bool { available == nil && step == nil }
+    var isEmpty: Bool { available == nil && step == nil && lb == nil }
 }
 
 /// Equipment a gym can have: the master list of a well-equipped gym (Gorm, 27 Dec), in four
