@@ -193,6 +193,8 @@
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Reads your body weight for strength comparisons.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Saves your finished workouts to Apple Health.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Picks the gym you are at when you start a workout. Only used for gyms you have saved.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take pictures for your notes and progress. They stay in WERKS on this phone.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Locks your progress pictures.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -228,6 +230,8 @@
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Reads your body weight for strength comparisons.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Saves your finished workouts to Apple Health.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Picks the gym you are at when you start a workout. Only used for gyms you have saved.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take pictures for your notes and progress. They stay in WERKS on this phone.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Locks your progress pictures.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

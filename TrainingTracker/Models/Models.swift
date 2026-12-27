@@ -58,6 +58,9 @@ final class Exercise {
     var recordsResetAt: Date? = nil
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.exercise)
     var workoutEntries: [WorkoutExercise] = []
+    /// Note and machine-settings pictures for the exercise.
+    @Relationship(deleteRule: .cascade, inverse: \Photo.exercise)
+    var photos: [Photo] = []
     @Relationship(deleteRule: .cascade, inverse: \PlanItem.exercise)
     var planItems: [PlanItem] = []
 
@@ -140,6 +143,9 @@ final class Workout {
     /// Cleared when the workout ends: from then on the logged sets alone make the groups.
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
     var entries: [WorkoutExercise] = []
+    /// Pictures on the workout's note.
+    @Relationship(deleteRule: .cascade, inverse: \Photo.workout)
+    var photos: [Photo] = []
 
     init(date: Date,
          startedAt: Date? = nil,
@@ -194,6 +200,9 @@ final class SetEntry {
     var isDone: Bool
     var notes: String
     var completedAt: Date?
+    /// Pictures on the set's note.
+    @Relationship(deleteRule: .cascade, inverse: \Photo.setEntry)
+    var photos: [Photo] = []
 
     init(workout: Workout?,
          exercise: Exercise?,
@@ -236,6 +245,9 @@ final class BodyMeasurement {
     var notes: String
     /// Set on entries that came from an import (for "Delete last import").
     var importedAt: Date? = nil
+    /// Progress pictures taken with this entry (usually a Weight entry).
+    @Relationship(deleteRule: .cascade, inverse: \Photo.bodyEntry)
+    var photos: [Photo] = []
 
     init(date: Date, kind: String, value: Double, unit: String, notes: String = "") {
         self.date = date

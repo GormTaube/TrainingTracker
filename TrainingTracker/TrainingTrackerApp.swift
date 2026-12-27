@@ -47,6 +47,7 @@ struct TrainingTrackerApp: App {
             Plan.self,
             PlanWorkout.self,
             PlanItem.self,
+            Photo.self,
         ])
     }
 }
