@@ -435,30 +435,27 @@ struct GymEquipmentView: View {
                 .padding(.top, 12)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(GymEquipment.allCases) { item in
-                        Button {
-                            if have.contains(item) { have.remove(item) } else { have.insert(item) }
-                            guard var gym = GymStore.gym(id) else { return }
-                            gym.equipment = have.count == GymEquipment.allCases.count ? nil : have
-                            GymStore.save(gym)
-                        } label: {
-                            HStack(spacing: 0) {
-                                Text(item.title).type(.mono(16))
-                                Spacer(minLength: 8)
-                                Circle()
-                                    .fill(have.contains(item) ? Theme.ink : .clear)
-                                    .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 1))
-                                    .frame(width: 20, height: 20)
+                    ForEach(GymEquipment.Group.allCases) { group in
+                        Text(group.rawValue).type(.rounded(12)).padding(.top, 24).padding(.bottom, 4)
+                        ForEach(group.items) { item in
+                            Button { toggle(item) } label: {
+                                HStack(spacing: 0) {
+                                    Text(item.title).type(.mono(16))
+                                    Spacer(minLength: 8)
+                                    Circle()
+                                        .fill(have.contains(item) ? Theme.ink : .clear)
+                                        .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 1))
+                                        .frame(width: 20, height: 20)
+                                }
+                                .frame(height: 48)
+                                .contentShape(Rectangle())
                             }
-                            .frame(height: 48)
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(have.contains(item) ? .isSelected : [])
+                            Hairline()
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(have.contains(item) ? .isSelected : [])
-                        Hairline()
                     }
                 }
-                .padding(.top, 24)
                 .padding(.bottom, 40)
             }
         }
@@ -467,6 +464,13 @@ struct GymEquipmentView: View {
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { have = GymStore.gym(id)?.equipment ?? Set(GymEquipment.allCases) }
+    }
+
+    private func toggle(_ item: GymEquipment) {
+        if have.contains(item) { have.remove(item) } else { have.insert(item) }
+        guard var gym = GymStore.gym(id) else { return }
+        gym.equipment = have.count == GymEquipment.allCases.count ? nil : have
+        GymStore.save(gym)
     }
 }
 
