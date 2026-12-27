@@ -88,7 +88,7 @@ struct StrengthView: View {
                     } else if let sex {
                         VStack(alignment: .leading, spacing: 40) {
                             ForEach(StrengthStandards.Lift.allCases) { lift in
-                                LiftComparison(lift: lift, best: best(lift), sex: sex, age: age, bodyweight: bodyweight)
+                                LiftComparison(lift: lift, best: best(lift)?.kg, liftedOn: best(lift)?.liftedOn, sex: sex, age: age, bodyweight: bodyweight)
                             }
                         }
                         .padding(.top, 32)
@@ -118,14 +118,17 @@ struct StrengthView: View {
     }
 
     /// Best estimated 1RM in the last year among exercises that count as the lift.
-    private func best(_ lift: StrengthStandards.Lift) -> Double? {
+    /// Best estimated 1RM in the last year among exercises that count as the lift. liftedOn is
+    /// the day when it was a real single (1 rep), nil when calculated from a set of more reps.
+    private func best(_ lift: StrengthStandards.Lift) -> (kg: Double, liftedOn: Date?)? {
         let since = Calendar.current.date(byAdding: .year, value: -1, to: .now) ?? .distantPast
-        let values = exercises.filter { lift.matches($0.name) }
+        let top = exercises.filter { lift.matches($0.name) }
             .flatMap(\.sets)
             .filter { $0.isDone && !$0.isWarmup && ($0.variant?.isPerSide ?? false) == false
-                && ($0.workout?.date ?? .distantPast) >= since }
-            .map(\.estimatedOneRepMax)
-        return values.max().flatMap { $0 > 0 ? $0 : nil }
+                && ($0.workout?.date ?? .distantPast) >= since && $0.estimatedOneRepMax > 0 }
+            .max { $0.estimatedOneRepMax < $1.estimatedOneRepMax }
+        guard let top else { return nil }
+        return (top.estimatedOneRepMax, top.reps == 1 ? top.workout?.date : nil)
     }
 
     private func field(_ label: String, _ value: String, tap: @escaping () -> Void,
@@ -151,6 +154,7 @@ struct StrengthView: View {
 private struct LiftComparison: View {
     let lift: StrengthStandards.Lift
     let best: Double?
+    let liftedOn: Date?
     let sex: StrengthStandards.Sex
     let age: Int?
     let bodyweight: Double?
@@ -164,12 +168,22 @@ private struct LiftComparison: View {
             if let best, let found {
                 let pct = StrengthStandards.percentile(of: best, in: found.table)
                 let scale = StrengthScale(table: found.table, best: best)
-                Text(best.oneDecimal + "kg").type(.mono(32)).padding(.top, 8)
-                Text("Your calculated 1RM is stronger than \(pct) % of tested lifters \(found.scope == "all" ? "" : "of ")\(found.scope), \(scale.level(of: best).phrase).")
+                // Gorm's sketch (27 Dec): value, then "Calculated" or the day of a real single.
+                HStack(alignment: .bottom, spacing: 8) {
+                    Text(best.oneDecimal + "kg").type(.mono(32))
+                    Spacer(minLength: 8)
+                    Text(liftedOn.map { $0.formatted(.dateTime.day().month(.abbreviated)) + "\n" + $0.formatted(.dateTime.year()) } ?? "Calculated")
+                        .type(.rounded(12))
+                        .multilineTextAlignment(.trailing)
+                        .padding(.bottom, 4)
+                }
+                .padding(.top, 16)
+                StrengthScaleBar(scale: scale, best: best, shown: shown)
+                    .padding(.top, 13)
+                Text("Your \(liftedOn == nil ? "calculated " : "")1RM is stronger than \(pct) % of tested lifters \(found.scope == "all" ? "" : "of ")\(found.scope), \(scale.level(of: best).phrase).")
                     .type(.rounded(12))
                     .fixedSize(horizontal: false, vertical: true)
-                StrengthScaleBar(scale: scale, best: best, shown: shown)
-                    .padding(.top, 16)
+                    .padding(.top, 13)
             } else if best == nil {
                 Text("–").type(.mono(32)).padding(.top, 8)
                 Text("Log a barbell \(lift.title.lowercased()) to compare.").type(.rounded(12))
@@ -191,9 +205,9 @@ struct StrengthScale {
         var phrase: String { ["in the beginner range", "in the intermediate range", "in the advanced range"][rawValue] }
         var color: Color {
             switch self {
-            case .novice: Color(day: 0xD9735A, night: 0xB85A43)
-            case .intermediate: Color(day: 0xE2BC5E, night: 0xBF9A3E)
-            case .pro: Color(day: 0x86A86E, night: 0x66874F)
+            case .novice: Color(day: 0xEC8E8E, night: 0xB86A6A)
+            case .intermediate: Color(day: 0xFFC37A, night: 0xC9965A)
+            case .pro: Color(day: 0x7DC88B, night: 0x5E9A69)
             }
         }
     }
@@ -229,29 +243,29 @@ struct StrengthScaleBar: View {
         GeometryReader { proxy in
             let w = proxy.size.width
             ZStack(alignment: .topLeading) {
-                // Segments, 1 pt apart.
+                // Segments 1 pt apart (Gorm's sketch: bar 24 pt, your line starts 9 pt above it).
                 ForEach(StrengthScale.Level.allCases, id: \.self) { level in
-                    let x0 = w * scale.position(scale.start(of: level))
+                    let x0 = level == .novice ? 0 : w * scale.position(scale.start(of: level))
                     let x1 = level == .pro ? w : w * scale.position(scale.start(of: StrengthScale.Level(rawValue: level.rawValue + 1)!))
                     Rectangle().fill(level.color)
                         .frame(width: max(0, x1 - x0 - (level == .pro ? 0 : 1)), height: 24)
-                        .offset(x: x0, y: 8)
-                    // Name and where it starts.
-                    VStack(alignment: level == .pro ? .trailing : .leading, spacing: 2) {
+                        .offset(x: x0, y: 9)
+                    // Name, and the kg it starts at (not for Beginner, which starts at nothing).
+                    VStack(alignment: level == .pro ? .trailing : .leading, spacing: 4) {
                         Text(level.title).type(.rounded(12))
-                        Text(scale.start(of: level).oneDecimal + "kg")
-                            .type(.rounded(12)).opacity(0.6)
+                        if level != .novice {
+                            Text(scale.start(of: level).clean + "kg").type(.rounded(12)).opacity(0.4)
+                        }
                     }
-                    .frame(width: 120, alignment: level == .pro ? .trailing : .leading)
-                    .offset(x: level == .pro ? w - 120 : min(x0, w - 240), y: 40)
+                    .frame(width: 100, alignment: level == .pro ? .trailing : .leading)
+                    .offset(x: level == .pro ? w - 100 : level == .novice ? 0 : min(x0, w - 200), y: 41)
                 }
-                // You: a 2 pt line through the bar.
                 Rectangle().fill(Theme.ink)
-                    .frame(width: 2, height: 40)
+                    .frame(width: 2, height: 33)
                     .offset(x: (shown ? w * scale.position(best) : 0) - 1)
                     .accessibilityLabel("Your best, \(best.oneDecimal) kilograms, \(scale.level(of: best).title)")
             }
         }
-        .frame(height: 76)
+        .frame(height: 73)
     }
 }
