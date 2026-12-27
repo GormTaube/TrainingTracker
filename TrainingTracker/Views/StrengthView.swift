@@ -205,9 +205,9 @@ struct StrengthScale {
         var phrase: String { ["in the beginner range", "in the intermediate range", "in the advanced range"][rawValue] }
         var color: Color {
             switch self {
-            case .novice: Color(day: 0xEC8E8E, night: 0xB86A6A)
-            case .intermediate: Color(day: 0xFFC37A, night: 0xC9965A)
-            case .pro: Color(day: 0x7DC88B, night: 0x5E9A69)
+            case .novice: Theme.negative
+            case .intermediate: Theme.amber
+            case .pro: Theme.positive
             }
         }
     }
@@ -254,7 +254,7 @@ struct StrengthScaleBar: View {
                     VStack(alignment: level == .pro ? .trailing : .leading, spacing: 4) {
                         Text(level.title).type(.rounded(12))
                         if level != .novice {
-                            Text(scale.start(of: level).clean + "kg").type(.rounded(12)).opacity(0.4)
+                            Text(scale.start(of: level).clean + "kg").type(.rounded(12)).foregroundStyle(Theme.dimmedInk)
                         }
                     }
                     .frame(width: 100, alignment: level == .pro ? .trailing : .leading)

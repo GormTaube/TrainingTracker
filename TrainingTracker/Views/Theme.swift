@@ -20,8 +20,26 @@ enum Theme {
     static let sage = Color(day: 0xC0C3B0, night: 0x151916)
     /// Accent ("Accent"): charts, End workout, toggles.
     static let accent = Color(day: 0xDB714F, night: 0xE03700)
-    /// Secondary text on the page.
-    static let secondaryInk = ink.opacity(0.6)
+    /// Secondary text on the page (Figma "Secondary/Primary": Primary at 60 %).
+    static let secondaryInk = ink.opacity(Self.secondaryOpacity)
+
+    // Gorm's colour library (27 Dec): every colour has a Secondary (60 %) and a Dimmed (30 %)
+    // version, as opacity so it takes the colour of what's behind it.
+    static let secondaryOpacity = 0.6
+    static let dimmedOpacity = 0.3
+    /// "Dimmed/Primary": quiet numbers and labels (e.g. the kg under the strength scale).
+    static let dimmedInk = ink.opacity(dimmedOpacity)
+    static let secondaryBackground = background.opacity(secondaryOpacity)
+    static let dimmedBackground = background.opacity(dimmedOpacity)
+    static let secondarySage = sage.opacity(secondaryOpacity)
+    static let dimmedSage = sage.opacity(dimmedOpacity)
+    static let secondaryAccent = accent.opacity(secondaryOpacity)
+    static let dimmedAccent = accent.opacity(dimmedOpacity)
+
+    // Feedback (Figma "Feedback"). Night versions wait for Gorm's night mode.
+    static let positive = Color(day: 0x7DC88B, night: 0x5E9A69)
+    static let amber = Color(day: 0xFFC37A, night: 0xC9965A)
+    static let negative = Color(day: 0xEC8E8E, night: 0xB86A6A)
     /// Hairline dividers.
     static let hairline = ink.opacity(0.35)
 
@@ -59,6 +77,7 @@ enum Theme {
         case "shoulders": Color(day: 0x6D7EE7, night: 0x852100)
         case "biceps": Color(day: 0x80594A, night: 0x6B1A00)
         case "triceps": Color(day: 0x877C60, night: 0x561500)
+        case "underarms", "forearms": Color(day: 0xEC8B8B, night: 0x4E1300)
         case "abs": Color(day: 0x636E5E, night: 0x451100)
         case "cardio": Color(day: 0x7DC8A3, night: 0x380D00)
         default: Color(hex: 0xA6A6A0)

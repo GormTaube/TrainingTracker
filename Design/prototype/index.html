@@ -183,7 +183,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #phone.mo>.scr{transform:scale(.92);opacity:.6}
 #phone.mc>.scr{transition:transform .38s var(--close),opacity .38s ease-in}
 #ml.closing .morph{transition:color .3s ease .05s}
-:root{--c-legs:#DEC956;--c-back:#F8BCC7;--c-chest:#B57AC7;--c-shoulders:#6D7EE7;--c-biceps:#80594A;--c-triceps:#877C60;--c-abs:#636E5E;--c-cardio:#7DC8A3}
+:root{--c-legs:#DEC956;--c-back:#F8BCC7;--c-chest:#B57AC7;--c-shoulders:#6D7EE7;--c-biceps:#80594A;--c-triceps:#877C60;--c-abs:#636E5E;--c-cardio:#7DC8A3;--c-underarms:#EC8B8B;--c-forearms:#EC8B8B;--positive:#7DC88B;--amber:#FFC37A;--negative:#EC8E8E}
 html.night{--bg:#000000;--ink:#A02500;--sage:#151916;--acc:#E03700}
 /* night categories: one hue (the accent red), eight lightness steps; text on the light ones is Base A */
 html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;--c-chest:#A02800;--t-chest:#000000;--c-shoulders:#852100;--t-shoulders:#E03700;--c-biceps:#6B1A00;--t-biceps:#E03700;--c-triceps:#561500;--t-triceps:#E03700;--c-abs:#451100;--t-abs:#E03700;--c-cardio:#380D00;--t-cardio:#E03700}
@@ -232,7 +232,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v83 · 27 Dec 10:55).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v84 · 27 Dec 11:05).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -304,12 +304,12 @@ function profile(){
 /* Tracking > Strength: OpenIPF percentiles, men 40-49, -83 kg class (real tables) */
 const OPL={squat:{n:1830,p:[113.4,125,137.5,145,150,160,162.5,170,172.5,177.5,180,185,190,195,200,205,210,220,235]},bench:{n:2679,p:[85,95,100,105,110,112.5,117.5,120,125,127.5,130,132.5,135,140,142.5,147.5,152.5,160,170]},deadlift:{n:1888,p:[142.5,160,170,175,182.5,190,195,200,204.2,207.5,212.5,217.5,220,227.5,230,237.5,245,255,265]}};
 function pctOf(kg,p){if(kg<p[0])return Math.floor(5*kg/p[0]);if(kg>=p[18])return kg>p[18]?99:95;for(let i=1;i<19;i++)if(kg<p[i]){const tt=(kg-p[i-1])/(p[i]-p[i-1]||1);return Math.round(5*i+5*tt);}return 95;}
-const LVL=[['Beginner','#EC8E8E'],['Intermediate','#FFC37A'],['Advanced','#7DC88B']];
+const LVL=[['Beginner','var(--negative)'],['Intermediate','var(--amber)'],['Advanced','var(--positive)']];
 const kg0=n=>(Math.round(n*100)/100)+'kg';
 function scaleBar(y,best,p){const lo=Math.floor(p[0]*0.6/10)*10,hi=Math.ceil(Math.max(p[18]*1.05,best*1.05)/10)*10,st=[lo,p[4],p[16]],X=kg=>16+361*Math.min(1,Math.max(0,(kg-lo)/(hi-lo)));let h='';
  st.forEach((s0,i)=>{const x0=i?X(s0):16,x1=i<2?X(st[i+1]):377;h+=`<div class="a" style="left:${x0}px;top:${y+9}px;width:${x1-x0-(i<2?1:0)}px;height:24px;background:${LVL[i][1]}"></div>`;
-  if(i===2)h+=`<div class="a" style="right:16px;top:${y+41}px;width:100px;height:32px">${tr('r12',100,0,LVL[i][0],'',100)}${tr('r12',100,16,kg0(s0),'opacity:.4',100)}</div>`;
-  else h+=`<div class="a" style="left:${i?Math.min(x0,377-200):16}px;top:${y+41}px;width:100px;height:32px">${t('r12',0,0,LVL[i][0])}${i?t('r12',0,16,kg0(s0),'opacity:.4'):''}</div>`;});
+  if(i===2)h+=`<div class="a" style="right:16px;top:${y+41}px;width:100px;height:32px">${tr('r12',100,0,LVL[i][0],'',100)}${tr('r12',100,16,kg0(s0),'opacity:.3',100)}</div>`;
+  else h+=`<div class="a" style="left:${i?Math.min(x0,377-200):16}px;top:${y+41}px;width:100px;height:32px">${t('r12',0,0,LVL[i][0])}${i?t('r12',0,16,kg0(s0),'opacity:.3'):''}</div>`;});
  h+=`<div class="a bar-tick" style="left:${X(best)-1}px;top:${y}px;width:2px;height:33px;background:var(--ink)"></div>`;
  return {h,lvl:best>=p[16]?2:best>=p[4]?1:0};}
 function strengthScr(){const B={squat:S.noSquat?0:145,bench:110,deadlift:190},D={bench:'22 Oct<br>2026'},T={squat:'Squat',bench:'Bench press',deadlift:'Deadlift'};let y=316,h='';
@@ -968,7 +968,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v83 · 27 Dec 10:55</div>`;
+ h+=status(dark)+`<div id="ver">v84 · 27 Dec 11:05</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
