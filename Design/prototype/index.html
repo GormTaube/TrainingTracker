@@ -232,7 +232,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools{display:flex;gap:8px;margin:14px 0 24px}
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v78 · 27 Dec 09:35).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v79 · 27 Dec 09:41).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -806,12 +806,18 @@ function nearbyScr(){let h='';NEARBY.forEach(([n,m],i)=>{const y=232+56*i;h+=`<b
  const y=232+56*NEARBY.length+24;
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:settings','Back')}${line(120,1)}${t('m32',16,144,'Add a gym')}${t('r12',16,188,'Gyms near you from Apple Maps. Tap yours.')}${h}
  <button class="a" data-act="nbhome" style="left:0;top:${y}px;width:250px;height:24px">${icon('plus',16,2,16)}${t('r12',40,4,'Home gym')}</button><button class="a" data-act="nbname" style="left:0;top:${y+48}px;width:250px;height:24px">${icon('plus',16,2,16)}${t('r12',40,4,'Name it myself')}</button></div>`;}
+const GEQG=[['Free weights',[['barbell','Barbell and plates'],['ezBar','EZ bar'],['trapBar','Trap bar'],['dumbbells','Dumbbells'],['kettlebells','Kettlebells']]],['Racks and benches',[['rack','Squat rack'],['bench','Flat bench'],['adjustableBench','Adjustable bench'],['preacherBench','Preacher bench'],['backExtension','Back extension / GHD'],['landmine','Landmine']]],['Cables and machines',[['cable','Cable station'],['latPulldown','Lat pulldown'],['seatedRow','Seated row'],['legPress','Leg press'],['hackSquat','Hack squat'],['legExtension','Leg extension'],['legCurl','Leg curl'],['calfRaise','Calf raise machine'],['chestPress','Chest press machine'],['shoulderPress','Shoulder press machine'],['pecDeck','Pec deck'],['smith','Smith machine']]],['Bodyweight and extras',[['pullUpBar','Pull-up bar'],['dipBars','Dip bars'],['rings','Rings / TRX'],['box','Plyo box'],['bands','Bands'],['abWheel','Ab wheel']]]];
+const GEQUIP=GEQG.flatMap(g=>g[1]);const GEQN=GEQUIP.length;
+const gmiss=G=>G.eq?Math.round((GEQN-G.eq.length)*1.3):0;
+function equipScr(){const G=S.gyms[S.ge];let h='',y=208;GEQG.forEach(([gn,items])=>{y+=24;h+=t('r12',16,y,gn);y+=20;items.forEach(([k,n])=>{const on=!G.eq||G.eq.includes(k);h+=`<button class="a" data-act="eqt:${k}" style="left:0;top:${y}px;width:393px;height:48px">${t('m16',16,16,n)}<span class="dot" style="left:357px;top:14px;width:20px;height:20px;background:${on?'var(--ink)':'transparent'};box-shadow:inset 0 0 0 1px var(--ink)"></span></button>${line(y+48)}`;y+=48;});});
+ return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:gymedit','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+40}px">${t('m32',16,144,'Equipment')}${t('r12',16,188,'Tap what this gym has. Exercises that need something it doesn\'t have are swapped in plan workouts.','width:361px;white-space:normal;line-height:14px')}${h}</div></div></div>`;}
 function gymScr(){const G=S.gyms[S.ge];if(!G)return '';const row=(y,a,b,act='noop',note)=>`<button class="a" data-act="${act}" style="left:0;top:${y-8}px;width:393px;height:${note?52:32}px">${t('m16',16,8,a)}${b?tr('m16',377,8,b):''}${note?t('r12',16,32,note):''}</button>`;
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:settings','Back')}${line(120,1)}<input class="a m32" data-name="gym" value="${esc(G.n)}" spellcheck="false" aria-label="Gym name" style="left:16px;top:140px;width:361px;height:40px;border:0;background:transparent;color:var(--ink);caret-color:var(--acc);outline:none;padding:0">
  ${row(220,'Barbell',G.bar+'kg','gbar')}${row(260,'Plates',G.pl)}${row(300,'Collars','Clips')}${row(340,'Barbell step','2.5kg')}${row(380,'Dumbbell step','2kg')}${row(420,'Machine and cable step',G.home?'5kg':'5kg')}
- ${row(468,'Exercises',G.miss?G.miss+' not here':'All here','noop','Plan workouts swap what this gym doesn\'t have')}
- ${row(536,'Location',G.loc?'Saved':'Set to here','gloc',G.loc?'Picked for you on Start when you\'re here.':'Optional. Tap while at the gym and it\'s picked for you on Start.')}
- <button class="a m16" data-act="gdel" style="left:16px;top:612px;width:160px;height:32px;text-align:left;color:var(--acc)">Delete gym</button></div>`;}
+ ${row(468,'Equipment',(G.eq?G.eq.length:GEQN)===GEQN?'Everything':G.eq.length+' of '+GEQN,'geq','What the gym has decides which exercises can be done here')}
+ ${row(536,'Exercises',gmiss(G)?gmiss(G)+' not here':'All possible','noop','Plan workouts swap what can\'t be done here')}
+ ${row(604,'Location',G.loc?'Saved':'Set to here','gloc',G.loc?'Picked for you on Start when you\'re here.':'Optional. Tap while at the gym and it\'s picked for you on Start.')}
+ <button class="a m16" data-act="gdel" style="left:16px;top:680px;width:160px;height:32px;text-align:left;color:var(--acc)">Delete gym</button></div>`;}
 function platesScr(){let h='';ALLPL.forEach((p,i)=>{const y=212+48*i,on=GYM.plates.includes(p);h+=`<button class="a" data-act="plt:${p}" style="left:0;top:${y}px;width:393px;height:48px">${t('m16',16,16,p+'kg')}<span class="dot" style="left:357px;top:14px;width:20px;height:20px;background:${on?'var(--ink)':'transparent'};box-shadow:inset 0 0 0 1px var(--ink)"></span></button>${line(y+48)}`;});
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:'+(S.platesFrom||'settings'),'Back')}${line(120,1)}${t('m32',16,144,'Plates')}${t('r12',16,188,'Tap the plates your gym has. The calculator loads the heaviest first.')}${h}</div>`;}
 const MERGE=[['Cable Single Arm Row','Cable Row (new) · Single arm'],['Leg Extension, Single Leg','Leg Extension · Single leg'],['Straight Arm Single Cable','Straight Arm Cable (new) · Single arm']];
@@ -861,6 +867,7 @@ function render(){
  else if(S.scr==='platesSet')h=platesScr();
  else if(S.scr==='nearby')h=nearbyScr();
  else if(S.scr==='gymedit')h=gymScr();
+ else if(S.scr==='gymequip')h=equipScr();
  else if(S.scr==='workout')h=workout();
  else if(S.scr==='logger')h=logger();
  else if(S.scr==='picker')h=(S.pkFor&&S.pkFor!=='swap'?pworkScr():workout())+`<div id="pkW" class="${S.pk?'':'open'}">${picker()}</div>`;
@@ -898,7 +905,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v78 · 27 Dec 09:35</div>`;
+ h+=status(dark)+`<div id="ver">v79 · 27 Dec 09:41</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1094,10 +1101,12 @@ function act(a){
   break;}
  case 'gymadd':depth(1,0,()=>{S.scr='nearby';});return;
  case 'nbpick':{S.gyms=S.gyms||[];const [n]=NEARBY[+v];S.gyms.push({n,bar:20,pl:'25, 20, 15, 10, 5, 2.5, 1.25',loc:true,miss:0});S.gym=S.gyms.length-1;S.gymAuto=true;depth(-1,0,()=>{S.scr='settings';});return;}
- case 'nbhome':S.gyms=S.gyms||[];S.gyms.push({n:'Home',bar:20,pl:'20, 10, 5, 2.5',loc:true,miss:14,home:true});S.ge=S.gyms.length-1;depth(1,0,()=>{S.scr='gymedit';});return;
+ case 'nbhome':S.gyms=S.gyms||[];S.gyms.push({n:'Home',bar:20,pl:'20, 10, 5, 2.5',loc:true,eq:['dumbbells','adjustableBench','pullUpBar','bands'],home:true});S.ge=S.gyms.length-1;depth(1,0,()=>{S.scr='gymedit';});return;
  case 'nbname':S.gyms=S.gyms||[];S.gyms.push({n:'Gym '+(S.gyms.length+1),bar:20,pl:'25, 20, 15, 10, 5, 2.5, 1.25',loc:false,miss:0});S.ge=S.gyms.length-1;depth(1,0,()=>{S.scr='gymedit';});return;
  case 'gymopen':S.ge=+v;depth(1,0,()=>{S.scr='gymedit';});return;
  case 'gbar':{const G=S.gyms[S.ge],L=[20,15,10];G.bar=L[(L.indexOf(G.bar)+1)%3];render();return;}
+ case 'geq':depth(1,0,()=>{S.scr='gymequip';});return;
+ case 'eqt':{const G=S.gyms[S.ge];const eq=G.eq?[...G.eq]:GEQUIP.map(e=>e[0]);const i=eq.indexOf(v);if(i>=0)eq.splice(i,1);else eq.push(v);G.eq=eq.length===GEQN?null:eq;render();return;}
  case 'gloc':S.gyms[S.ge].loc=true;render();return;
  case 'gdel':{S.gyms.splice(S.ge,1);if(S.gym===S.ge)S.gym=null;else if(S.gym>S.ge)S.gym--;depth(-1,0,()=>{S.scr='settings';});return;}
  case 'swapok':S.w.swapNote=null;render();return;
