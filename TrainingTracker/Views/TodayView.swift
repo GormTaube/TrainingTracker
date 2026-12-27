@@ -183,7 +183,7 @@ struct StartView: View {
                            options: GymStore.gyms.map { gym in
                                ChoiceCard.Option(title: gym.name) { currentGym = gym.id.uuidString; gymByLocation = false }
                            } + [ChoiceCard.Option(title: "No gym") { currentGym = ""; gymByLocation = false }],
-                           subtitle: "Workouts use this gym's plates, steps and exercises") {
+                           subtitle: "Uses that gym's plates and exercises") {
                     pickingGym = false
                 }
             }
