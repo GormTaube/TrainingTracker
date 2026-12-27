@@ -594,7 +594,7 @@ struct ExerciseLogView: View {
                     let lb = GymSettings.usesLb(for: exercise.name)
                     let pounds = (weight / GymSettings.kgPerLb * 2).rounded() / 2
                     StepperField(label: perSide ? "Weight per side" : "Weight",
-                                 value: lb ? weight.rounded().clean : weight.oneDecimal,
+                                 value: lb ? weight.rounded().oneDecimal : weight.oneDecimal,
                                  onMinus: {
                                      if lb { weight = max(0, pounds - GymSettings.lbStep) * GymSettings.kgPerLb }
                                      else { weight = max(0, weight - weightStep) }
@@ -1776,7 +1776,8 @@ struct TimerOverlay: View {
 
 extension Double {
     /// "37.5", "20.0"
-    var oneDecimal: String { formatted(.number.locale(.werks).precision(.fractionLength(1))) }
+    /// Gorm (27 Dec): always one decimal ("20.0"), two only when needed ("21.25", 1.25 kg plates).
+    var oneDecimal: String { formatted(.number.locale(.werks).precision(.fractionLength(1...2))) }
 }
 
 extension Int {
