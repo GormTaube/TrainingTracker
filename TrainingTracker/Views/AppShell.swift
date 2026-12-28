@@ -176,29 +176,25 @@ struct AppMenu: View {
         .figmaOverlay("menu")
     }
 
-    /// Sketch "01 Menu - Workout started": while a workout runs, its entry reads "Started Workout"
-    /// in Accent, with an Accent dot, "Duration" and the live elapsed time on the right.
+    /// While a workout runs (Gorm 28 Dec, option A): "Workout" like every other entry, with the
+    /// elapsed time in a small sage pill on the right, the rest timer's shape and colour.
     @ViewBuilder private func label(for screen: AppScreen) -> some View {
         if screen == .today, let workout = active.first {
             let start = workout.startedAt ?? workout.date
-            HStack(alignment: .top, spacing: 0) {
-                Text("Started\nWorkout")
-                    .type(.mono(32))
-                    .foregroundStyle(Theme.accent)
+            HStack(spacing: 0) {
+                Text(screen.rawValue).type(.mono(32))
                 Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 0) {
-                    Circle().fill(Theme.accent).frame(width: 12, height: 12)
-                    Text("Duration").type(.rounded(12)).padding(.top, 13)
-                    TimelineView(.periodic(from: start, by: 1)) { context in
-                        Text(Self.elapsed(from: start, to: context.date))
-                            .type(.mono(16))
-                            .monospacedDigit()
-                    }
-                    .padding(.top, 6)
+                TimelineView(.periodic(from: start, by: 1)) { context in
+                    Text(Self.elapsed(from: start, to: context.date))
+                        .type(.mono(16))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 128, height: 48)
+                        .background(Theme.sage, in: Capsule())
                 }
-                .padding(.top, 5)
             }
             .accessibilityElement(children: .combine)
+            .accessibilityLabel("Workout, in progress")
         } else {
             Text(screen.rawValue).type(.mono(32))
         }
