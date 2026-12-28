@@ -12,7 +12,6 @@ struct SettingsView: View {
     @AppStorage("healthConnected") private var healthConnected = false
     @AppStorage("appearance") private var appearance: Appearance = .system
     @State private var editingRest = false
-    @State private var draftRest = ""
     @State private var export: TrainingCSV?
     @State private var showExport = false
     @State private var exportError: String?
@@ -39,7 +38,6 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         SettingsSection("Workouts", top: 23) {
                             SettingsRow("Default rest timer", value: defaultRest.minutesSeconds) {
-                                draftRest = "\(defaultRest)"
                                 editingRest = true
                             }
                         }
@@ -97,17 +95,21 @@ struct SettingsView: View {
             .background(Theme.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .figmaOverlay("settings")
-            .alert("Default rest (seconds)", isPresented: $editingRest) {
-                TextField("Seconds", text: $draftRest).keyboardType(.numberPad)
-                Button("Save") { if let value = Int(draftRest), value >= 0 { defaultRest = min(value, 3600) } }
-                Button("Cancel", role: .cancel) {}
-            }
             .fileExporter(isPresented: $showExport, document: export, contentType: .commaSeparatedText,
                           defaultFilename: "Werks-\(Date.now.formatted(.iso8601.year().month().day())).csv") { _ in }
-            .alert("Export failed", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(exportError ?? "")
+            // 28 Dec run-through: WERKS cards instead of system alerts.
+            .overlay {
+                if editingRest {
+                    RestTimerCard(seconds: defaultRest) { defaultRest = $0 } onClosed: { editingRest = false }
+                }
+                if let error = exportError {
+                    ConfirmCard(title: "Export failed",
+                                message: "The file couldn't be made (\(error)). Your training data is fine.",
+                                action: "Try again") {
+                        exportError = nil
+                        makeExport()
+                    } onCancel: { exportError = nil }
+                }
             }
         }
     }
@@ -265,5 +267,66 @@ struct WerksToggleStyle: ToggleStyle {
         }
         .buttonStyle(.plain)
         .accessibilityValue(configuration.isOn ? "On" : "Off")
+    }
+}
+
+/// Bottom sage card for the default rest: Mono 32 time between 56 pt − / + (15 s steps, as in
+/// the timer card), Save above an outlined Cancel, 32 pt from the card's bottom.
+struct RestTimerCard: View {
+    @State var seconds: Int
+    var onSave: (Int) -> Void
+    var onClosed: () -> Void
+
+    @State private var shown = false
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Theme.background.opacity(shown ? 0.7 : 0)
+                .ignoresSafeArea()
+                .onTapGesture { close() }
+
+            VStack(alignment: .leading, spacing: 0) {
+                Text("DEFAULT REST TIMER").type(.mono(16)).buildIn(0, shown: shown)
+                Text("New exercises start with this rest. Each exercise can have its own.")
+                    .type(.rounded(16))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 24)
+                    .buildIn(1, shown: shown)
+                HStack(spacing: 0) {
+                    IconButton(.minus, size: 56, label: "Less") { withAnimation(.snappy) { seconds = max(0, seconds - 15) } }
+                    Spacer(minLength: 0)
+                    Text(seconds.minutesSeconds).type(.mono(32)).monospacedDigit().contentTransition(.numericText())
+                    Spacer(minLength: 0)
+                    IconButton(.plus, size: 56, label: "More") { withAnimation(.snappy) { seconds = min(3600, seconds + 15) } }
+                }
+                .padding(.top, 24)
+                .buildIn(2, shown: shown)
+                Button("Save") { onSave(seconds); close() }
+                    .buttonStyle(CardPillStyle())
+                    .padding(.top, 32)
+                    .buildIn(3, shown: shown)
+                Button("Cancel") { close() }
+                    .buttonStyle(CardPillStyle(foreground: Theme.ink, outlined: true))
+                    .padding(.top, 8)
+                    .buildIn(3, shown: shown)
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.sage, in: RoundedRectangle(cornerRadius: 40))
+            .cardOutline(cornerRadius: 40)
+            .cardShadow(shown)
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, Theme.margin)
+            .padding(.bottom, Theme.bottomInset)
+            .offset(y: shown ? 0 : 72)
+            .scaleEffect(shown ? 1 : 0.96, anchor: .bottom)
+            .opacity(shown ? 1 : 0)
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .onAppear { withAnimation(CardMotion.open) { shown = true } }
+    }
+
+    private func close() {
+        withAnimation(CardMotion.close) { shown = false } completion: { onClosed() }
     }
 }

@@ -54,11 +54,6 @@ struct ProfileView: View {
             .background(Theme.background.ignoresSafeArea())
             .figmaOverlay("tracking")
             .toolbar(.hidden, for: .navigationBar)
-            .alert("Your name", isPresented: $editingName) {
-                TextField("Name", text: $draftName)
-                Button("Save") { name = draftName.trimmingCharacters(in: .whitespaces) }
-                Button("Cancel", role: .cancel) {}
-            }
         }
     }
 

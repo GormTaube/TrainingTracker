@@ -99,7 +99,7 @@ struct ExercisePickerView: View {
         }
         .foregroundStyle(Theme.paper)
         .background(Theme.charcoal.ignoresSafeArea())
-        .sheet(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
+        .fullScreenCover(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
         .figmaOverlay(choosing != nil ? "picker-variant" : openGroup != nil ? "picker-open" : "picker")
     }
 
@@ -339,6 +339,9 @@ struct VariantCard: View {
     }
 }
 
+/// New / edit exercise as a WERKS page (28 Dec run-through: was a stock iOS form).
+/// Opened as a cover, so it closes with X. Name, muscle group chips, what it tracks, rest and
+/// weight step steppers; Save above an outlined Cancel, 16 pt from the bottom.
 struct ExerciseEditView: View {
     var exercise: Exercise?
 
@@ -350,58 +353,112 @@ struct ExerciseEditView: View {
     @State private var name = ""
     @State private var category: ExerciseCategory?
     @State private var newCategory = ""
+    @State private var addingCategory = false
     @State private var kind: TrackingKind = .weightReps
     @State private var rest = 120
     @State private var step = 2.5
     @State private var loaded = false
+    @FocusState private var nameFocused: Bool
+
+    private static let steps: [Double] = [0.5, 1, 1.25, 2, 2.5, 5, 10]
+    private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Name", text: $name)
-                Section("Category") {
-                    Picker("Category", selection: $category) {
-                        Text("None").tag(ExerciseCategory?.none)
-                        ForEach(categories) { Text($0.name).tag(Optional($0)) }
+        VStack(alignment: .leading, spacing: 0) {
+            ScreenHeader(title: "", trailing: {
+                IconButton(.close, label: "Close") { dismiss() }
+            })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(exercise == nil ? "New exercise" : "Edit exercise").type(.mono(32)).padding(.top, 23)
+
+                    FormLabel("Name").padding(.top, 32)
+                    TextField("", text: $name, prompt: Text("Exercise name").foregroundStyle(Theme.secondaryInk))
+                        .type(.mono(16))
+                        .textInputAutocapitalization(.words)
+                        .focused($nameFocused)
+                        .padding(.top, 16)
+                    Hairline().padding(.top, 12)
+
+                    FormLabel("Muscle group").padding(.top, 32)
+                    FlowRows(spacing: 4, rowSpacing: 6) {
+                        ForEach(categories) { c in
+                            FormChip(title: c.name, dot: c.name, picked: category == c && newCategory.isEmpty) {
+                                category = category == c ? nil : c
+                                newCategory = ""; addingCategory = false
+                            }
+                        }
+                        FormChip(title: newCategory.isEmpty ? "New group" : newCategory, icon: newCategory.isEmpty ? .plus : nil,
+                                 picked: !newCategory.isEmpty) { addingCategory = true }
                     }
-                    TextField("Or a new category", text: $newCategory)
-                }
-                Section {
-                    Picker("Tracks", selection: $kind) {
-                        ForEach(TrackingKind.allCases) { Text($0.label).tag($0) }
+                    .padding(.top, 16)
+                    if addingCategory {
+                        TextField("", text: $newCategory, prompt: Text("Group name").foregroundStyle(Theme.secondaryInk))
+                            .type(.mono(16))
+                            .textInputAutocapitalization(.words)
+                            .padding(.top, 16)
+                        Hairline().padding(.top, 12)
                     }
-                    Stepper("Rest: \(rest) s", value: $rest, in: 0...600, step: 15)
-                    Stepper("Weight step: \(step.clean) kg", value: $step, in: 0.25...20, step: 0.25)
-                } footer: {
-                    Text("Weight step is how much the aim goes up when you hit all your reps. Per-side variants use half.")
+
+                    FormLabel("Tracks").padding(.top, 32)
+                    FlowRows(spacing: 4, rowSpacing: 6) {
+                        ForEach(TrackingKind.allCases) { k in
+                            FormChip(title: k.label, picked: kind == k) { kind = k }
+                        }
+                    }
+                    .padding(.top, 16)
+
+                    FormStepper(title: "Rest timer", value: rest.minutesSeconds,
+                                onMinus: { rest = max(0, rest - 15) }, onPlus: { rest = min(600, rest + 15) })
+                        .padding(.top, 32)
+                    if kind.usesWeight {
+                        FormStepper(title: "Weight step", value: step.oneDecimal + "kg",
+                                    note: "How much the aim goes up when you hit all your reps. Per-side variants use half.",
+                                    onMinus: { move(-1) }, onPlus: { move(1) })
+                            .padding(.top, 28)
+                    }
                 }
+                .padding(.bottom, 32)
             }
-            .navigationTitle(exercise == nil ? "New exercise" : "Edit exercise")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
+            .scrollDismissesKeyboard(.interactively)
+
+            VStack(spacing: 8) {
+                Button("Save") { save() }
+                    .buttonStyle(PillButtonStyle())
+                    .disabled(trimmed.isEmpty)
+                    .opacity(trimmed.isEmpty ? 0.4 : 1)
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(PillButtonStyle.secondary)
             }
-            .onAppear {
-                guard !loaded else { return }
-                loaded = true
-                if let exercise {
-                    name = exercise.name
-                    category = exercise.category
-                    kind = exercise.kind
-                    rest = exercise.defaultRestSeconds
-                    step = exercise.weightIncrement
-                } else {
-                    rest = defaultRest
-                }
+            .padding(.bottom, Theme.bottomInset)
+        }
+        .padding(.horizontal, Theme.margin)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .ignoresSafeArea(.container, edges: .bottom)
+        .onAppear {
+            guard !loaded else { return }
+            loaded = true
+            if let exercise {
+                name = exercise.name
+                category = exercise.category
+                kind = exercise.kind
+                rest = exercise.defaultRestSeconds
+                step = exercise.weightIncrement
+            } else {
+                rest = defaultRest
+                nameFocused = true
             }
         }
     }
 
+    private func move(_ direction: Int) {
+        let index = Self.steps.firstIndex { $0 >= step - 0.001 } ?? 4
+        step = Self.steps[min(max(index + direction, 0), Self.steps.count - 1)]
+    }
+
     private func save() {
+        guard !trimmed.isEmpty else { return }
         var chosen = category
         let trimmedCategory = newCategory.trimmingCharacters(in: .whitespaces)
         if !trimmedCategory.isEmpty {
@@ -413,10 +470,10 @@ struct ExerciseEditView: View {
         if let exercise {
             target = exercise
         } else {
-            target = Exercise(name: name)
+            target = Exercise(name: trimmed)
             context.insert(target)
         }
-        target.name = name.trimmingCharacters(in: .whitespaces)
+        target.name = trimmed
         target.category = chosen
         target.kind = kind
         target.defaultRestSeconds = rest
@@ -426,6 +483,7 @@ struct ExerciseEditView: View {
     }
 }
 
+/// New variant as a WERKS page: name and the per-side toggle (Figma toggle).
 struct VariantEditView: View {
     let exercise: Exercise
 
@@ -434,27 +492,108 @@ struct VariantEditView: View {
     @State private var name = "Single arm"
     @State private var isPerSide = true
 
+    private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
+
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Name", text: $name)
-                Toggle("Weight is logged per side", isOn: $isPerSide)
-            }
-            .navigationTitle("New variant")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        context.insert(Variant(name: name.trimmingCharacters(in: .whitespaces),
-                                               isPerSide: isPerSide, exercise: exercise))
-                        try? context.save()
-                        dismiss()
-                    }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+        VStack(alignment: .leading, spacing: 0) {
+            ScreenHeader(title: "", trailing: {
+                IconButton(.close, label: "Close") { dismiss() }
+            })
+            Text("New variant").type(.mono(32)).padding(.top, 23)
+            Text(exercise.name.uppercased()).type(.mono(16)).padding(.top, 12)
+
+            FormLabel("Name").padding(.top, 32)
+            TextField("", text: $name, prompt: Text("Variant name").foregroundStyle(Theme.secondaryInk))
+                .type(.mono(16))
+                .textInputAutocapitalization(.sentences)
+                .padding(.top, 16)
+            Hairline().padding(.top, 12)
+
+            Toggle(isOn: $isPerSide) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Weight per side").type(.rounded(16))
+                    Text("For one-arm and one-leg work: log the weight of one side.").type(.rounded(12))
                 }
             }
+            .toggleStyle(WerksToggleStyle())
+            .padding(.top, 32)
+
+            Spacer(minLength: 24)
+            VStack(spacing: 8) {
+                Button("Save") {
+                    context.insert(Variant(name: trimmed, isPerSide: isPerSide, exercise: exercise))
+                    try? context.save()
+                    dismiss()
+                }
+                .buttonStyle(PillButtonStyle())
+                .disabled(trimmed.isEmpty)
+                .opacity(trimmed.isEmpty ? 0.4 : 1)
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(PillButtonStyle.secondary)
+            }
+            .padding(.bottom, Theme.bottomInset)
         }
-        .presentationDetents([.medium])
+        .padding(.horizontal, Theme.margin)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .ignoresSafeArea(.container, edges: .bottom)
+    }
+}
+
+// MARK: - Form parts (WERKS pages)
+
+/// Rounded 12 field label.
+struct FormLabel: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).type(.rounded(12)) }
+}
+
+/// The add-exercise sheet's 32 pt chip on a light page: ink outline, filled ink when picked.
+struct FormChip: View {
+    let title: String
+    var dot: String? = nil
+    var icon: AppIcon? = nil
+    var picked = false
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let dot { GroupDot(group: dot) }
+                if let icon { IconView(icon, size: 16) }
+                Text(title).type(.mono(16))
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .foregroundStyle(picked ? Theme.paper : Theme.ink)
+            .background(Capsule().fill(picked ? Theme.ink : .clear))
+            .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: 1).opacity(picked ? 0 : 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Rounded 16 title, Mono 16 value and 32 pt − / + on the right; optional Rounded 12 note.
+struct FormStepper: View {
+    let title: String
+    let value: String
+    var note: String? = nil
+    var onMinus: () -> Void
+    var onPlus: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                Text(title).type(.rounded(16))
+                Spacer(minLength: 8)
+                Text(value).type(.mono(16)).contentTransition(.numericText()).padding(.trailing, 16)
+                IconButton(.minus, size: 32, label: "Less") { withAnimation(.snappy) { onMinus() } }
+                IconButton(.plus, size: 32, label: "More") { withAnimation(.snappy) { onPlus() } }
+                    .padding(.leading, 8)
+            }
+            if let note { Text(note).type(.rounded(12)).fixedSize(horizontal: false, vertical: true) }
+        }
     }
 }

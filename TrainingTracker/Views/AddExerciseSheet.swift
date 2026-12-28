@@ -81,7 +81,7 @@ struct AddExerciseSheet: View {
             if let group = replacing?.category?.name { filter = group }
             withAnimation(CardMotion.open) { shown = true }
         }
-        .sheet(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
+        .fullScreenCover(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
     }
 
     // MARK: Chips

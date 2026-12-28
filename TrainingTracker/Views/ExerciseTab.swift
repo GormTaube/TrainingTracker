@@ -113,7 +113,7 @@ struct ExercisesView: View {
                 .zIndex(1)
             }
         }
-        .sheet(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
+        .fullScreenCover(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
     }
 
     /// Every exercise whose name holds the search text, A to Z, in the open-group row style.
@@ -522,7 +522,7 @@ struct ExerciseEditCard: View {
                 } onCancel: { deletingVariant = nil }
             }
         }
-        .sheet(isPresented: $showNewVariant) { VariantEditView(exercise: exercise) }
+        .fullScreenCover(isPresented: $showNewVariant) { VariantEditView(exercise: exercise) }
     }
 
     private func stepBy(_ direction: Int) {
