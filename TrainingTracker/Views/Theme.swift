@@ -236,19 +236,23 @@ struct IconView: View {
 struct IconButton: View {
     let icon: AppIcon
     var size: CGFloat = 40
+    /// Drawn size when smaller than the tap target (Gorm's step rows: 24 pt icons in 40 pt targets).
+    var glyph: CGFloat? = nil
     let label: String
     var action: () -> Void
 
-    init(_ icon: AppIcon, size: CGFloat = 40, label: String, action: @escaping () -> Void) {
+    init(_ icon: AppIcon, size: CGFloat = 40, glyph: CGFloat? = nil, label: String, action: @escaping () -> Void) {
         self.icon = icon
         self.size = size
+        self.glyph = glyph
         self.label = label
         self.action = action
     }
 
     var body: some View {
         Button(action: action) {
-            IconView(icon, size: size)
+            IconView(icon, size: glyph ?? size)
+                .frame(width: size, height: size)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

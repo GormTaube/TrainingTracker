@@ -244,7 +244,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v91 · 28 Dec 15:54).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v92 · 28 Dec 16:26).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -259,6 +259,7 @@ const lbMach=()=>/cable|machine|pulldown|leg press|extension|leg curl|pec deck|p
 const lbOn=()=>{const n=curEx(),G=S.gym!=null&&S.gyms&&S.gyms[S.gym];return n in LBX?LBX[n]:!!(G&&G.lb)&&lbMach();};
 const ms=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const icon=(n,x,y,s=40,extra='')=>`<span class="ic" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;${extra}"><svg viewBox="0 0 40 40">${ICONS[n].map(d=>d.startsWith('E:')?`<path fill-rule="evenodd" d="${d.slice(2)}"/>`:`<path d="${d}"/>`).join('')}</svg></span>`;
+const ib24=(n,x,y,act,label)=>`<button class="a" aria-label="${label}" data-act="${act}" style="left:${x}px;top:${y}px;width:40px;height:40px">${icon(n,8,8,24)}</button>`;
 const ibtn=(n,x,y,s,act,label,extra='')=>`<button class="a" aria-label="${label}" data-act="${act}" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;${extra}">${icon(n,0,0,s)}</button>`;
 const t=(cls,x,y,txt,extra='')=>`<div class="a ${cls}" style="left:${x}px;top:${y}px;${extra}">${txt}</div>`;
 const tr=(cls,right,y,txt,extra='',W=393)=>`<div class="a ${cls} tr" style="right:${W-right}px;top:${y}px;${extra}">${txt}</div>`;
@@ -716,7 +717,7 @@ function editLayer(){const [c,k]=S.ex,name=LIB[c][k][0],vn=LIB[c][k][1]?VARIANT[
  <div class="plate"><div class="inner">
  ${st(0,ibtn('close',301,20,40,'closeedit','Close'))}${st(1,t('m16',32,32,'Edit')+t('m16',32,52,name.toUpperCase()))}
  ${st(2,t('r12',32,101,'Variants')+vars.map((v,i)=>t('m16',32,129+40*i,v)+(i?ibtn('delete',305,125+40*i,24,'varask:'+v,'Delete variant'):'')).join('')+`<button class="a" data-act="newvar" style="left:32px;top:${129+40*vars.length}px;width:120px;height:24px">${icon('plus',0,0,16)}${t('r16',22,0,'Add')}</button>`)}
- ${st(3,t('r12',32,253,'Weight step')+t('m16',32,281,fmt1(S.exStep||exStepOf(name)).replace('.0','')+'kg')+ibtn('minus',241,265,40,'stp-','Smaller step')+ibtn('plus',289,265,40,'stp+','Bigger step'))}
+ ${st(3,t('r12',32,253,'Weight step')+t('m16',32,281,fmt1(S.exStep||exStepOf(name)).replace('.0','')+'kg')+ib24('minus',217,269,'stp-','Smaller step')+ib24('plus',289,269,'stp+','Bigger step'))}
  ${st(4,t('r12',32,333,'Best')+`<button class="a" data-act="exclear:records" style="left:32px;top:353px;width:297px;height:32px">${t('m16',0,8,'Clear records')}${icon('reset',273,4,24)}</button>`)}
  ${st(5,t('r12',32,413,'History')+`<button class="a" data-act="exclear:history" style="left:32px;top:433px;width:297px;height:32px">${t('m16',0,8,'Clear history')}${icon('reset',273,4,24)}</button>`)}
  ${st(6,`<button class="a m16" data-act="closeedit" style="left:32px;top:530px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button><button class="a m16" data-act="exdelask" style="left:32px;top:586px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Delete exercise</button>`)}
@@ -773,8 +774,8 @@ function newExScr(){const N=S.nx||(S.nx={g:null,k:0,rest:120,step:2.5});let h=t(
  h+=t('r12',16,300,'Muscle group');let [c,y]=chips(324,Object.keys(CAT).map(g=>[g,N.g===g,'nxg:'+g,CAT[g]]).concat([['+ New group',false,'noop']]));h+=c;
  h+=t('r12',16,y+32,'Tracks');let [c2,y2]=chips(y+56,['Weight and reps','Reps only','Weight and time','Time only','Distance and time'].map((k,i)=>[k,N.k===i,'nxk:'+i]));h+=c2;
  const mm=Math.floor(N.rest/60)+':'+String(N.rest%60).padStart(2,'0');let yy=y2+32;
- h+=t('r12',16,yy,'Rest timer')+t('m16',16,yy+28,mm)+ibtn('minus',289,yy+12,40,'nxr:-15','Less')+ibtn('plus',337,yy+12,40,'nxr:15','More');yy+=80;
- if(N.k===0||N.k===2)h+=t('r12',16,yy,'Weight step')+t('m16',16,yy+28,fmt1(N.step)+'kg')+ibtn('minus',289,yy+12,40,'nxs:-1','Less')+ibtn('plus',337,yy+12,40,'nxs:1','More')+t('r12',16,yy+64,'How much the aim goes up when you hit all your reps. Per-side variants use half.','width:361px;white-space:normal;line-height:14px');
+ h+=t('r12',16,yy,'Rest timer')+t('m16',16,yy+28,mm)+ib24('minus',265,yy+16,'nxr:-15','Less')+ib24('plus',337,yy+16,'nxr:15','More');yy+=80;
+ if(N.k===0||N.k===2)h+=t('r12',16,yy,'Weight step')+t('m16',16,yy+28,fmt1(N.step)+'kg')+ib24('minus',265,yy+16,'nxs:-1','Less')+ib24('plus',337,yy+16,'nxs:1','More')+t('r12',16,yy+64,'How much the aim goes up when you hit all your reps. Per-side variants use half.','width:361px;white-space:normal;line-height:14px');
  return `<div class="scr">${hdr('',ibtn('close',337,64,40,'nxclose','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:595px"><div class="rel" style="top:-121px;height:${yy+100-121+121}px">${h}</div></div><button class="pill m16" data-act="nxclose" style="top:732px">Save</button><button class="pill m16" data-act="nxclose" style="background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Cancel</button></div>`;}
 function newVarScr(){const n=LIB[S.ex[0]][S.ex[1]][0],on=S.nvSide!==false;
  return `<div class="scr">${hdr('',ibtn('close',337,64,40,'back:exdetail','Close'))}${t('m32',16,144,'New variant')}${t('m16',16,188,n.toUpperCase())}
@@ -1031,7 +1032,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver" data-act="fresh">v91 · 28 Dec 15:54${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark)+`<div id="ver" data-act="fresh">v92 · 28 Dec 16:26${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();

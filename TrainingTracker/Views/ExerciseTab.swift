@@ -465,13 +465,14 @@ struct ExerciseEditCard: View {
                                 .type(.mono(16))
                                 .contentTransition(.numericText())
                             Spacer(minLength: 8)
-                            IconButton(.minus, label: "Smaller step") { stepBy(-1) }
-                            IconButton(.plus, label: "Bigger step") { stepBy(1) }
-                                .padding(.leading, 16)
+                            // Gorm's Figma (28 Dec): 24 pt icons in 40 pt targets, 32 pt apart.
+                            IconButton(.minus, glyph: 24, label: "Smaller step") { stepBy(-1) }
+                            IconButton(.plus, glyph: 24, label: "Bigger step") { stepBy(1) }
+                                .padding(.leading, 32)
                         }
                     }
                     .at(32, 253)
-                    .padding(.trailing, 20)
+                    .padding(.trailing, 32)
                     .buildIn(3, shown: expanded)
 
                     VStack(alignment: .leading, spacing: 16) {

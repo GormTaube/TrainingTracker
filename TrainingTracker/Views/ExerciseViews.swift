@@ -576,7 +576,8 @@ struct FormChip: View {
 }
 
 /// Gorm (28 Dec): the edit card's step row for every adjustable value. Rounded 12 label, then
-/// the value in Mono 16 on the left with 40 pt − / + on the right (8 pt apart); optional note.
+/// the value in Mono 16 on the left with − / + on the right: 24 pt icons in 40 pt tap targets,
+/// the targets 32 pt apart, + flush with the content edge (measured on Gorm's Figma).
 /// `large`: the Your maxes row instead (Mono 32 value, 32 pt − / + 48 pt apart).
 struct FormStepper: View {
     let title: String
@@ -592,9 +593,9 @@ struct FormStepper: View {
             HStack(spacing: 0) {
                 Text(value).type(.mono(large ? 32 : 16)).contentTransition(.numericText())
                 Spacer(minLength: 8)
-                IconButton(.minus, size: large ? 32 : 40, label: "Less") { withAnimation(.snappy) { onMinus() } }
-                IconButton(.plus, size: large ? 32 : 40, label: "More") { withAnimation(.snappy) { onPlus() } }
-                    .padding(.leading, large ? 48 : 8)
+                IconButton(.minus, size: large ? 32 : 40, glyph: large ? nil : 24, label: "Less") { withAnimation(.snappy) { onMinus() } }
+                IconButton(.plus, size: large ? 32 : 40, glyph: large ? nil : 24, label: "More") { withAnimation(.snappy) { onPlus() } }
+                    .padding(.leading, large ? 48 : 32)
             }
             .frame(height: large ? 32 : 40)
             if let note { Text(note).type(.rounded(12)).fixedSize(horizontal: false, vertical: true) }
