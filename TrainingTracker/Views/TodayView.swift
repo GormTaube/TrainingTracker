@@ -108,6 +108,8 @@ struct StartView: View {
     @AppStorage(GymStore.currentKey) private var currentGym = ""
     @State private var pickingGym = false
     @State private var gymByLocation = false
+    /// The workout Start was tapped for, started once the gym is picked.
+    @State private var startAfterPick: PlanWorkout?
 
     /// Sketch "01 Today - Start 2/4/6" (19 Dec): Last workout and Training streak rows under the
     /// header, then at the bottom what today is (Today · exercises · sets, the day's name in
@@ -135,7 +137,6 @@ struct StartView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 32)
-                gymRow.padding(.top, 32)
             } else {
                 NavigationLink {
                     ImportView()
@@ -145,7 +146,6 @@ struct StartView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 23)
-                gymRow.padding(.top, 32)
             }
 
             Spacer(minLength: 24)
@@ -169,7 +169,7 @@ struct StartView: View {
                 }
                 .buttonStyle(.plain)
 
-                Button("Start a workout") { onStart(nil) }
+                Button("Start a workout") { start(nil) }
                     .buttonStyle(PillButtonStyle.large)
                     .padding(.top, 68)
             }
@@ -187,8 +187,8 @@ struct StartView: View {
             if pickingGym {
                 ChoiceCard(title: "Where are you?",
                            options: GymStore.gyms.map { gym in
-                               ChoiceCard.Option(title: gym.name) { currentGym = gym.id.uuidString; gymByLocation = false }
-                           } + [ChoiceCard.Option(title: "No gym") { currentGym = ""; gymByLocation = false }],
+                               ChoiceCard.Option(title: gym.name) { pick(gym.id.uuidString) }
+                           } + [ChoiceCard.Option(title: "No gym") { pick("") }],
                            subtitle: "Uses that gym's plates and exercises") {
                     pickingGym = false
                 }
@@ -204,7 +204,7 @@ struct StartView: View {
         .onAppear {
             if StartRequest.pending {
                 StartRequest.pending = false
-                onStart(plans.first?.next)
+                start(plans.first?.next)
                 return
             }
             // Parked by Gorm (19/20 Dec) until the check-in card is designed.
@@ -246,22 +246,29 @@ struct StartView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
 
-        Button(rest ? "Workout anyway" : "Start now") { onStart(next) }
+        Button(rest ? "Workout anyway" : "Start now") { start(next) }
             .buttonStyle(PillButtonStyle.large)
             .padding(.top, 60)
     }
 
-    /// Gyms (optional): which gym the next workout is at; hidden until a gym is saved.
-    @ViewBuilder private var gymRow: some View {
-        let gyms = (try? JSONDecoder().decode([Gym].self, from: gymsData)) ?? []
-        if !gyms.isEmpty {
-            let gym = gyms.first { $0.id.uuidString == currentGym }
-            Button { pickingGym = true } label: {
-                InfoRow(label: "Gym", value: gym?.name ?? "No gym",
-                        detail: gymByLocation ? "Picked by your location" : "Tap to change")
-            }
-            .buttonStyle(.plain)
+    /// Gorm (28 Dec): no Gym row on this page. With gyms saved, Start asks "Where are you?"
+    /// (check-in) unless your location already picked one; without gyms it just starts.
+    private func start(_ next: PlanWorkout?) {
+        let hasGyms = !((try? JSONDecoder().decode([Gym].self, from: gymsData)) ?? []).isEmpty
+        if hasGyms && !gymByLocation {
+            startAfterPick = next
+            pickingGym = true
+        } else {
+            onStart(next)
         }
+    }
+
+    private func pick(_ gymID: String) {
+        currentGym = gymID
+        gymByLocation = false
+        pickingGym = false
+        onStart(startAfterPick)
+        startAfterPick = nil
     }
 
     /// "6 exercises, 24 sets, 53min"

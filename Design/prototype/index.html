@@ -249,7 +249,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v103 · 28 Dec 21:32).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v104 · 28 Dec 21:34).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -296,7 +296,7 @@ function today(){
  return `<div class="scr">${hdr('Workout',ibtn('menu',337,64,40,'menu','Menu'))}
  ${infoRow(144,'last','Last workout',h.days==0?'Today':h.days==1?'Yesterday':h.days+' days ago',`${h.ex} exercises, ${h.sets} sets, ${h.min||53}min`)}
  ${infoRow(240,'history','Training streak','7 weeks','54 workouts, 45h 32min')}
- ${(S.gyms||[]).length?infoRow(336,'gympick','Gym',S.gym!=null&&S.gyms[S.gym]?esc(S.gyms[S.gym].n):'No gym',S.gymAuto?'Picked by your location':'Tap to change'):''}
+ 
  ${todayPlan()}</div>`;}
 function maybeCheckin(){if(S.checkSeen||S.scr!=='today'||S.ov)return;S.checkSeen=true;setTimeout(()=>{if(S.scr==='today'&&!S.ov&&!S.menu)openOv('checkin');},900);}
 function todayPlan(){const P=S.plan;if(!P)return `<button class="a" data-act="go:Plan" style="left:0;top:604px;width:393px;height:84px">${t('r16',16,0,'Today')}${t('r32',16,32,'No plan set')}${t('r12',16,72,'Tap to set up a plan')}</button><button class="pill big m32" data-act="start">Start a workout</button>`;
@@ -1047,7 +1047,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver" data-act="fresh">v103 · 28 Dec 21:32${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark)+`<div id="ver" data-act="fresh">v104 · 28 Dec 21:34${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1121,6 +1121,7 @@ const closeOv=then=>closeLayer('ov',then);
 const openTimer=()=>openLayer('timerOpen'),closeTimer=then=>closeLayer('timerOpen',then);
 function act(a){
  const [k,v,w]=a.split(':');
+ if((k==='start'||k==='pstart')&&(S.gyms||[]).length&&!S.gymAuto&&!S.skipAsk&&S.scr==='today'){S.pendStart=a;openOv('gympick');return;}
  switch(k){
  case 'menu':openMenu();return;
  case 'closemenu':closeMenu();return;
@@ -1291,7 +1292,7 @@ function act(a){
  case 'gdel':{S.gyms.splice(S.ge,1);if(S.gym===S.ge)S.gym=null;else if(S.gym>S.ge)S.gym--;depth(-1,0,()=>{S.scr='settings';});return;}
  case 'swapok':S.w.swapNote=null;render();return;
  case 'gympick':openOv('gympick');return;
- case 'setgym':closeOv(()=>{S.gym=+v<0?null:+v;S.gymAuto=false;render();});return;
+ case 'setgym':closeOv(()=>{S.gym=+v<0?null:+v;S.gymAuto=false;render();if(S.pendStart){const p=S.pendStart;S.pendStart=null;S.skipAsk=true;act(p);S.skipAsk=false;}});return;
  case 'endask':S.endKind='circle';openOv('endcard');return;
  case 'endtap':S.endKind='dur';openOv('endcard');return;
  case 'endnow':closeOv(()=>{S.w.groups=S.w.groups.map(g=>({...g,sets:g.sets.filter(x=>x.done)})).filter(g=>g.sets.length);S.ov=null;if(!S.w.groups.length){S.w=null;S.scr='today';S.rest={end:0,paused:null};}else S.scr='summary';render();});return;
