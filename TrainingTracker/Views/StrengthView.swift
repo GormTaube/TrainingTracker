@@ -52,34 +52,31 @@ struct StrengthView: View {
                             Text(dataLine).type(.rounded(12))
                         }
                         Spacer(minLength: 8)
-                        IconButton(editing ? .close : .edit, label: editing ? "Done" : "Edit your data") {
+                        // 24 pt glyph in a 40 pt target, like the other header-row icons.
+                        IconButton(editing ? .close : .edit, glyph: 24, label: editing ? "Done" : "Edit your data") {
                             withAnimation(CardMotion.open) { editing.toggle() }
                         }
-                        .offset(y: -10)
+                        .offset(x: 8, y: -12)
                     }
                     .padding(.top, 40)
 
+                    // Gorm (28 Dec): the open panel uses the shared rows: settings rows (Rounded 16
+                    // label, Mono 16 value) and the step row for the year.
                     if editing {
-                    HStack(alignment: .top, spacing: 0) {
-                        field("Sex", sex.map { $0 == .male ? "Male" : "Female" } ?? "Set") {
+                    VStack(alignment: .leading, spacing: 28) {
+                        SettingsRow("Sex", value: sex.map { $0 == .male ? "Male" : "Female" } ?? "Set") {
                             sexRaw = sex == .male ? "F" : "M"
                         }
-                        field("Born", birthYear > 1900 ? "\(birthYear)" : "Set") {
-                            if birthYear < 1900 { birthYear = 1985 }
-                        } minus: {
-                            birthYear = max(1930, (birthYear > 1900 ? birthYear : 1986) - 1)
-                        } plus: {
-                            birthYear = min(Calendar.current.component(.year, from: .now) - 14,
-                                            (birthYear > 1900 ? birthYear : 1984) + 1)
-                        }
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Weight").type(.rounded(12))
-                            Text(bodyweight.map { $0.oneDecimal + "kg" } ?? "–").type(.mono(16))
-                        }
+                        FormStepper(title: "Born", value: birthYear > 1900 ? "\(birthYear)" : "Set",
+                                    onMinus: { birthYear = max(1930, (birthYear > 1900 ? birthYear : 1986) - 1) },
+                                    onPlus: { birthYear = min(Calendar.current.component(.year, from: .now) - 14,
+                                                              (birthYear > 1900 ? birthYear : 1984) + 1) })
+                        SettingsRowLabel("Height", value: height.map { $0.clean + "cm" } ?? "–")
+                        SettingsRowLabel("Weight", value: bodyweight.map { $0.oneDecimal + "kg" } ?? "–",
+                                         note: "Height and weight come from Tracking.")
                     }
-                    .padding(.top, 24)
+                    .padding(.top, 32)
                     .transition(.opacity.combined(with: .offset(y: -8)))
-                    Text("Weight and height come from Tracking.").type(.rounded(12)).opacity(0.6).padding(.top, 12)
                     }
 
                     if StrengthStandards.shared == nil {
@@ -126,25 +123,11 @@ struct StrengthView: View {
                 && ($0.workout?.date ?? .distantPast) >= since && $0.estimatedOneRepMax > 0 }
             .max { $0.estimatedOneRepMax < $1.estimatedOneRepMax }
         guard let top else { return nil }
-        return (top.estimatedOneRepMax, top.reps == 1 ? top.workout?.date : nil)
+        // A calculated 1RM shows one decimal (53.8, not 53.83); a real single keeps its weight.
+        let kg = top.reps == 1 ? top.estimatedOneRepMax : (top.estimatedOneRepMax * 10).rounded() / 10
+        return (kg, top.reps == 1 ? top.workout?.date : nil)
     }
 
-    private func field(_ label: String, _ value: String, tap: @escaping () -> Void,
-                       minus: (() -> Void)? = nil, plus: (() -> Void)? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(label).type(.rounded(12))
-            HStack(spacing: 4) {
-                Button(action: tap) { Text(value).type(.mono(16)).contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
-                if let minus, let plus {
-                    IconButton(.minus, size: 32, label: "Earlier") { minus() }
-                    IconButton(.plus, size: 32, label: "Later") { plus() }
-                }
-            }
-            .frame(height: 16)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
 }
 
 /// One lift: name, best e1RM in Mono 32, "Stronger than 62 % of tested lifters your age and
