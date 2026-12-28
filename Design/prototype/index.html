@@ -245,7 +245,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v97 · 28 Dec 21:16).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v98 · 28 Dec 21:19).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -814,7 +814,7 @@ function summary(w=S.w,detail=false){
  h+=ln(y)+t('r12',48,y+16,'Exercises');let e=y+58;
  w.groups.forEach(g=>{const dn=g.sets.filter(s=>s.done);h+=dot(g.cat,48,e+2)+t('m16',72,e,g.name.toUpperCase())+icon('arrow-right',329,e,16)+t('r12',73,e+24,dn.map(s=>s.w+' kg × '+s.r).join(', '));
   let ny=e+47;dn.forEach((s,k)=>{if(s.note){h+=t('r12',73,ny,(k+1)+'. '+s.note.replace(/</g,'&lt;'));ny+=23;}});h+=`<button class="a" data-act="sx:${g.name}" aria-label="Open ${g.name}" style="left:40px;top:${e-8}px;width:313px;height:${ny-e+8}px"></button>`;e=ny+13;});
- y=e-60+36+32-0;const note=detail?w.note:S.note;h+=ln(y)+t('r12',48,y+16,'Notes')+`<button class="a" data-act="${detail?'noop':'notes'}" style="left:48px;top:${y+44}px;width:297px;height:16px">${t(detail?'m16':'r16',0,0,note||'How was the session?')}${detail?'':icon(note?'comment':'comment-add',281,0,16)}</button>`;y+=92;
+ y=e-60+36+32-0;const note=detail?w.note:S.note;if(!detail||note||S.fixW){const ed=!detail||S.fixW;h+=ln(y)+t('r12',48,y+16,'Notes')+`<button class="a" data-act="${ed?'notes':'noop'}" style="left:48px;top:${y+44}px;width:297px;height:16px">${t('r16',0,0,note||'How was the session?')}${ed?icon(note?'comment':'comment-add',281,0,16):''}</button>`;y+=92;}
   h+=ln(y)+tr('r12',345,y+16,'Labor omnia vincit');
  return `<div class="scr">${detail&&S.fixW?hdr('','',ibtn('arrow-left',16,64,40,'fixw','Done')):detail?hdr('',ibtn('edit',337,64,40,'fixw','Edit workout'),ibtn('arrow-left',16,64,40,S.detFrom==='today'?'back:today':S.detFrom==='htotal'?'back:htotal':'back:history','Back')):hdr('Summary',ibtn('close',337,64,40,'closesummary','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60+(S.fixW&&detail?120:0)}px">${h}</div></div>${detail&&S.fixW?'<button class="pill m16" data-act="fixw" style="top:732px">Save</button><button class="pill m16" data-act="wdelask" style="background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Delete workout</button>':''}</div>`;}
 
@@ -854,7 +854,7 @@ function history(){
  const seen=S.histSeen;S.histSeen=true;return `<div class="scr${seen?' seen':''}">${hdr('History',ibtn('menu',337,64,40,'menu','Menu'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+105}px">
  <button class="a" data-act="htot" style="left:0;top:140px;width:393px;height:52px">${t('r12',16,4,'Total')}${t('m16',16,32,(268+S.log.length)+' workouts')}${icon('arrow-right',353,28,24)}</button>${bar}${t('r12',16,244,'1 184 250 kg')}${t('r12',139,244,'6 746 sets')}${tr('r12',377,244,'48 120 reps')}
  <button class="a" data-act="hex" style="left:0;top:286px;width:393px;height:72px">${t('r12',17,0,'Exercises')}${t('m16',17,28,'162 exercises')}${icon('arrow-right',353,24,24)}${t('r12',17,52,'Records, progress and edits')}</button>
- <div class="pass" style="position:absolute;left:0;top:85px;width:393px;height:${y}px">${t('r12',16,300,periods[per])}${ibtn('adjust',353,294,24,'period','Change period')}<div id="bubbles">${circ}</div>${rows}</div></div></div></div>`;}
+ <div class="pass" style="position:absolute;left:0;top:85px;width:393px;height:${y}px"><span id="perlbl">${t('r12',16,300,periods[per])}</span>${[[1,'30 D',240],[0,'12 M',294],[2,'ALL',348]].map(([k,l,x])=>`<button class="a m16 perb" data-act="per:${k}" data-k="${k}" style="left:${x-8}px;top:286px;height:44px;padding:0 8px;opacity:${S.period===k?1:.3};transition:opacity .15s">${l}</button>`).join('')}<div id="bubbles">${circ}</div>${rows}</div></div></div></div>`;}
 function settings(){
  const row=(y,a,b,act='noop')=>`<button class="a" data-act="${act}" style="left:0;top:${y-8}px;width:393px;height:32px">${t('r16',16,8,a)}${b}</button>`;const f=x=>(''+x);
  /* Gyms (Gorm 27 Dec, optional): saved gyms first, then Add a gym; the rows below are the setup without a gym */
@@ -1039,7 +1039,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver" data-act="fresh">v97 · 28 Dec 21:16${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark)+`<div id="ver" data-act="fresh">v98 · 28 Dec 21:19${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1118,8 +1118,9 @@ function act(a){
  case 'closemenu':closeMenu();return;
  case 'go':S.scr=v==='Workout'?(S.w?'workout':'today'):v==='Plan'?'plan':v==='Tracking'?'profile':v==='History'?'history':v==='Settings'?'settings':v==='Import'?'import':(S.w?'workout':'today');render();if(S.menu)closeMenu();if(v==='Workout')maybeCheckin();return;
  case 'wd':{const from=S.scr==='htotal'?'htotal':'history';depth(1,0,()=>{S.detail=v!=null?S.log[+v]:DETAIL;S.detFrom=from;S.scr='wdetail';});return;}
+ case 'per':{if(+v===S.period)return;S.period=(+v+2)%3;return act('period');}
  case 'period':{blobClear();S.period=(S.period+1)%3;const box=$('#bubbles');if(!box){break;}
-  const lbl=ph.querySelector('[data-act="period"]').previousElementSibling;if(lbl)lbl.textContent=['Last 12 months','Last 30 days','All time'][S.period];
+  const lbl=ph.querySelector('#perlbl .r12')||ph.querySelector('#perlbl *');if(lbl)lbl.textContent=['Last 12 months','Last 30 days','All time'][S.period];ph.querySelectorAll('.perb').forEach(e=>e.style.opacity=(+e.dataset.k===S.period)?1:.3);
   const next=bubbles(historyShares()),seen={};
   next.forEach(b=>{let el=box.querySelector(`[data-k="${b.k}"]`);seen[b.k]=1;const d=(b.i*45)+'ms';
    if(!el){el=document.createElement('div');el.className='bub settled';el.dataset.k=b.k;el.innerHTML=`<span class="r16"></span>`;el.setAttribute('style',b.st+';transform:scale(0)');box.appendChild(el);el.getBoundingClientRect();

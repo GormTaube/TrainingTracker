@@ -516,6 +516,10 @@ struct WorkoutSummaryView: View {
                         .padding(.bottom, 32)
                     }
 
+                    // Gorm (28 Dec): a past workout in History doesn't offer "add a note"; the note
+                    // shows read-only, and adding/editing happens in edit mode (pencil).
+                    let notesEditable = style != .detail || fixing
+                    if notesEditable || !workout.notes.isEmpty {
                     Hairline()
                     section("Notes") {
                         Button {
@@ -525,13 +529,17 @@ struct WorkoutSummaryView: View {
                                 Text(workout.notes.isEmpty ? "How was the session?" : workout.notes)
                                     .type(.rounded(16))
                                 Spacer(minLength: 8)
-                                IconView(workout.notes.isEmpty ? .commentAdd : .comment, size: 16)
+                                if notesEditable {
+                                    IconView(workout.notes.isEmpty ? .commentAdd : .comment, size: 16)
+                                }
                             }
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .disabled(!notesEditable)
                         .padding(.top, 16)
                         .padding(.bottom, 32)
+                    }
                     }
 
                     Hairline()
