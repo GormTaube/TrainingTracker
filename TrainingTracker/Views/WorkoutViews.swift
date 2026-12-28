@@ -899,8 +899,8 @@ struct ExerciseLogView: View {
         guard let last = group.sets.last(where: { $0.isDone }) else { return }
         let id = last.persistentModelID
         DispatchQueue.main.async {
-            if animated { withAnimation(.smooth) { proxy.scrollTo(id, anchor: .bottom) } }
-            else { proxy.scrollTo(id, anchor: .bottom) }
+            if animated { withAnimation(.smooth) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.75)) } }
+            else { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.75)) }
         }
     }
 

@@ -43,6 +43,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .scroll{position:absolute;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
 .scroll::-webkit-scrollbar{display:none}
 .scroll.sc{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 32px);mask-image:linear-gradient(to bottom,transparent 0,#000 32px)}
+.scroll.sb{-webkit-mask-image:linear-gradient(to top,transparent 0,#000 32px);mask-image:linear-gradient(to top,transparent 0,#000 32px)}
+.scroll.sc.sb{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 32px,#000 calc(100% - 32px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 32px,#000 calc(100% - 32px),transparent 100%)}
 .rel{position:relative}
 .fade{transition:opacity .35s}
 /* timer plate */
@@ -245,7 +247,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v98 · 28 Dec 21:19).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v99 · 28 Dec 21:20).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -816,7 +818,7 @@ function summary(w=S.w,detail=false){
   let ny=e+47;dn.forEach((s,k)=>{if(s.note){h+=t('r12',73,ny,(k+1)+'. '+s.note.replace(/</g,'&lt;'));ny+=23;}});h+=`<button class="a" data-act="sx:${g.name}" aria-label="Open ${g.name}" style="left:40px;top:${e-8}px;width:313px;height:${ny-e+8}px"></button>`;e=ny+13;});
  y=e-60+36+32-0;const note=detail?w.note:S.note;if(!detail||note||S.fixW){const ed=!detail||S.fixW;h+=ln(y)+t('r12',48,y+16,'Notes')+`<button class="a" data-act="${ed?'notes':'noop'}" style="left:48px;top:${y+44}px;width:297px;height:16px">${t('r16',0,0,note||'How was the session?')}${ed?icon(note?'comment':'comment-add',281,0,16):''}</button>`;y+=92;}
   h+=ln(y)+tr('r12',345,y+16,'Labor omnia vincit');
- return `<div class="scr">${detail&&S.fixW?hdr('','',ibtn('arrow-left',16,64,40,'fixw','Done')):detail?hdr('',ibtn('edit',337,64,40,'fixw','Edit workout'),ibtn('arrow-left',16,64,40,S.detFrom==='today'?'back:today':S.detFrom==='htotal'?'back:htotal':'back:history','Back')):hdr('Summary',ibtn('close',337,64,40,'closesummary','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60+(S.fixW&&detail?120:0)}px">${h}</div></div>${detail&&S.fixW?'<button class="pill m16" data-act="fixw" style="top:732px">Save</button><button class="pill m16" data-act="wdelask" style="background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Delete workout</button>':''}</div>`;}
+ return `<div class="scr">${detail&&S.fixW?hdr('','',ibtn('arrow-left',16,64,40,'fixw','Done')):detail?hdr('',ibtn('edit',337,64,40,'fixw','Edit workout'),ibtn('arrow-left',16,64,40,S.detFrom==='today'?'back:today':S.detFrom==='htotal'?'back:htotal':'back:history','Back')):hdr('Summary',ibtn('close',337,64,40,'closesummary','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60+(S.fixW&&detail?120:0)}px">${h}</div></div>${detail&&S.fixW?'<div style="position:absolute;left:0;top:666px;width:393px;height:186px;pointer-events:none;background:linear-gradient(to bottom,rgba(230,229,227,0) 0,var(--bg) 56px)"></div><button class="pill m16" data-act="fixw" style="top:732px">Save</button><button class="pill m16" data-act="wdelask" style="background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Delete workout</button>':''}</div>`;}
 
 // ---------- history / settings / import
 const SHARE=[['Legs',32],['Back',24],['Chest',12],['Shoulders',12],['Biceps',9],['Triceps',7],['Abs',2],['Cardio',2]];
@@ -978,9 +980,11 @@ function aimLayer(){
  ${st(4,`<button class="a m16" data-act="aimsets" style="left:32px;top:310px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Add sets</button>`)}
  </div></div></div>`;}
 // ---------- render
-document.addEventListener('scroll',e=>{const el=e.target;if(el&&el.classList&&el.classList.contains('scroll'))el.classList.toggle('sc',el.scrollTop>1);},true);
+function fadeEdges(el){el.classList.toggle('sc',el.scrollTop>1);el.classList.toggle('sb',el.scrollTop+el.clientHeight<el.scrollHeight-1);}
+document.addEventListener('scroll',e=>{const el=e.target;if(el&&el.classList&&el.classList.contains('scroll'))fadeEdges(el);},true);
 function render(){
  renderCore();
+ requestAnimationFrame(()=>document.querySelectorAll('.scroll').forEach(fadeEdges));
  if(S.scr==='logger'&&S.w&&S.w.groups[S.cur]){const g=S.w.groups[S.cur];let k=-1;g.sets.forEach((x,i)=>{if(x.done)k=i;});
   if(k>=0){document.querySelectorAll('.scroll').forEach(el=>{if(el.style.top==='437px'){const vis=el.clientHeight,b=71+56*(k+1);el.scrollTop=Math.max(0,b-vis);}});}}
 }
@@ -1039,7 +1043,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver" data-act="fresh">v98 · 28 Dec 21:19${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark)+`<div id="ver" data-act="fresh">v99 · 28 Dec 21:20${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();

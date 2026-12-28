@@ -405,33 +405,47 @@ extension View {
 }
 
 /// Gorm (28 Dec): content that scrolls up under a divider fades out over the top 32 pt
-/// instead of being cut hard at the line. The fade only shows once the content has moved,
-/// so a list at rest is fully visible.
+/// instead of being cut hard at the line, and content running on under the bottom pills
+/// fades out over the bottom 32 pt. Each fade only shows when there is content past that
+/// edge, so a list at rest (or scrolled to its end) is fully visible.
 struct ScrollFade: ViewModifier {
     var height: CGFloat = 32
-    @State private var scrolled = false
+    @State private var above = false
+    @State private var below = false
+
+    private struct Edges: Equatable { var above: Bool; var below: Bool }
 
     func body(content: Content) -> some View {
         content
-            .onScrollGeometryChange(for: Bool.self) { geo in
-                geo.contentOffset.y + geo.contentInsets.top > 1
-            } action: { _, isScrolled in
-                withAnimation(.easeOut(duration: 0.15)) { scrolled = isScrolled }
+            .onScrollGeometryChange(for: Edges.self) { geo in
+                let top = geo.contentOffset.y + geo.contentInsets.top
+                let visible = geo.containerSize.height - geo.contentInsets.top - geo.contentInsets.bottom
+                return Edges(above: top > 1, below: top + visible < geo.contentSize.height - 1)
+            } action: { _, edges in
+                withAnimation(.easeOut(duration: 0.15)) {
+                    above = edges.above
+                    below = edges.below
+                }
             }
             .mask {
                 VStack(spacing: 0) {
-                    ZStack {
-                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                        Rectangle().fill(.black).opacity(scrolled ? 0 : 1)
-                    }
-                    .frame(height: height)
+                    edge(fading: above, from: .top)
                     Rectangle().fill(.black)
+                    edge(fading: below, from: .bottom)
                 }
             }
+    }
+
+    private func edge(fading: Bool, from start: UnitPoint) -> some View {
+        ZStack {
+            LinearGradient(colors: [.clear, .black], startPoint: start, endPoint: start == .top ? .bottom : .top)
+            Rectangle().fill(.black).opacity(fading ? 0 : 1)
+        }
+        .frame(height: height)
     }
 }
 
 extension View {
-    /// Soft top edge for a scroll area under a divider (see ScrollFade).
+    /// Soft top and bottom edges for a scroll area (see ScrollFade).
     func scrollFade() -> some View { modifier(ScrollFade()) }
 }

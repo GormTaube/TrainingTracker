@@ -555,6 +555,7 @@ struct WorkoutSummaryView: View {
         }
         .overlay(alignment: .bottom) {
             if fixing {
+                // Floating pills: the page fades out behind them (BottomFade), never shows through.
                 VStack(spacing: 8) {
                     Button("Save") { withAnimation(CardMotion.open) { fixing = false } }
                         .buttonStyle(PillButtonStyle())
@@ -563,6 +564,15 @@ struct WorkoutSummaryView: View {
                 }
                 .padding(.horizontal, Theme.margin)
                 .padding(.bottom, Theme.bottomInset)
+                .background(alignment: .top) {
+                    VStack(spacing: 0) {
+                        BottomFade()
+                        Theme.background
+                    }
+                    .padding(.top, -66)
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+                }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
