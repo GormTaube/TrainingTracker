@@ -174,10 +174,10 @@ struct HistoryView: View {
                 .frame(height: 24)
                 .padding(.top, 16)
             ZStack(alignment: .topLeading) {
-                Text("\(stats.volume.formatted(.number.locale(.werks).precision(.fractionLength(0)))) kg").type(.rounded(12))
-                Text("\(stats.setCount.formatted(.number.locale(.werks))) sets").type(.rounded(12))
+                Text("\(stats.volume.grouped) kg").type(.rounded(12))
+                Text("\(stats.setCount.grouped) sets").type(.rounded(12))
                     .padding(.leading, 123)
-                Text("\(stats.reps.formatted(.number.locale(.werks))) reps").type(.rounded(12))
+                Text("\(stats.reps.grouped) reps").type(.rounded(12))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .padding(.top, 16)
@@ -379,9 +379,9 @@ struct BubbleChart: View {
                         (name, .mono(16), 0),
                         ("\(Int((share.share * 100).rounded()))%", .mono(16), 4),
                         ("\(share.exercises) exercises", .rounded(12), 16),
-                        ("\(share.sets.formatted(.number.locale(.werks))) sets", .rounded(12), 4),
-                        ("\(share.reps.formatted(.number.locale(.werks))) reps", .rounded(12), 4),
-                        ("\(share.volume.formatted(.number.locale(.werks).precision(.fractionLength(0)))) kg", .rounded(12), 4),
+                        ("\(share.sets.grouped) sets", .rounded(12), 4),
+                        ("\(share.reps.grouped) reps", .rounded(12), 4),
+                        ("\(share.volume.grouped) kg", .rounded(12), 4),
                     ]
                     VStack(alignment: onRight ? .leading : .trailing, spacing: 0) {
                         ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
@@ -505,7 +505,7 @@ struct WorkoutRow: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Text(workout.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+            Text(workout.date.werksDay)
                 .type(.mono(16))
             Text(groupNames)
                 .type(.rounded(12))

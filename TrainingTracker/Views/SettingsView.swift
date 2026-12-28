@@ -38,7 +38,7 @@ struct SettingsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         SettingsSection("Workouts", top: 23) {
-                            SettingsRow("Default rest", value: "\(defaultRest)s") {
+                            SettingsRow("Default rest timer", value: defaultRest.minutesSeconds) {
                                 draftRest = "\(defaultRest)"
                                 editingRest = true
                             }

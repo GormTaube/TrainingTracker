@@ -59,7 +59,7 @@ extension Cadence {
                                            to: calendar.startOfDay(for: day)).day ?? 1
         if days <= 1 { return "tomorrow" }
         if days < 7 { return "on " + day.formatted(.dateTime.weekday(.wide).locale(.werks)) }
-        return "on " + day.formatted(.dateTime.day().month(.abbreviated).locale(.werks))
+        return "on " + day.werksShort
     }
 }
 

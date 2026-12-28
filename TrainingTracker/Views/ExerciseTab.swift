@@ -296,7 +296,7 @@ struct ExerciseDetailView: View {
                         VStack(alignment: .leading, spacing: 28) {
                             ForEach(days) { day in
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text(day.date.formatted(.dateTime.day().month(.abbreviated).year())).type(.mono(16))
+                                    Text(day.date.werksShort).type(.mono(16))
                                     Text(day.sets.map(\.summary).joined(separator: ", ")).type(.rounded(12))
                                 }
                             }
@@ -448,7 +448,7 @@ struct ExerciseEditCard: View {
                         let _ = gymsData
                         Text(GymStore.current.map { "Weight step at \($0.name)" } ?? "Weight step").type(.rounded(12))
                         HStack(spacing: 0) {
-                            Text(exercise.step.formatted(.number.locale(.werks).precision(.fractionLength(0...2))) + "kg")
+                            Text(exercise.step.oneDecimal + "kg")
                                 .type(.mono(16))
                                 .contentTransition(.numericText())
                             Spacer(minLength: 8)
@@ -472,7 +472,7 @@ struct ExerciseEditCard: View {
                     .buildIn(4, shown: expanded)
 
                     Button("Save") { try? context.save(); close() }
-                        .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                        .buttonStyle(CardPillStyle())
                         .padding(.horizontal, 32)
                         .padding(.top, 515)
                         .buildIn(5, shown: expanded)
@@ -570,7 +570,7 @@ struct ClearConfirmCard: View {
                         .buildIn(1, shown: shown)
                     Spacer(minLength: 0)
                     Button("Clear") { close(then: onClear) }
-                        .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                        .buttonStyle(CardPillStyle())
                         .buildIn(2, shown: shown)
                 }
                 .padding(32)
@@ -581,7 +581,7 @@ struct ClearConfirmCard: View {
                 .cardShadow(shown)
 
                 Button("Cancel") { close(then: onCancel) }
-                    .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
+                    .buttonStyle(PillButtonStyle.secondary)
             }
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, Theme.margin)

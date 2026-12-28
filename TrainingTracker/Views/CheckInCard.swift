@@ -88,7 +88,7 @@ struct CheckInCard: View {
                 VStack(alignment: .leading, spacing: 20) {
                     row("Workouts", report.planned.map { "\(report.workouts) of \($0)" } ?? "\(report.workouts)")
                     row("Sets", "\(report.sets)")
-                    row("Volume", report.volume.formatted(.number.locale(.werks).precision(.fractionLength(0))) + "kg",
+                    row("Volume", report.volume.grouped + "kg",
                         detail: report.change.map { $0 >= 0 ? "+\($0) % on the week before" : "\($0) % on the week before" })
                     if let best = report.best {
                         row("Best lift", best.name,
@@ -99,7 +99,7 @@ struct CheckInCard: View {
                 .buildIn(1, shown: shown)
 
                 Button("Got it") { close() }
-                    .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                    .buttonStyle(CardPillStyle())
                     .padding(.top, 32)
                     .buildIn(2, shown: shown)
             }

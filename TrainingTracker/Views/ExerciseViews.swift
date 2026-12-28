@@ -257,7 +257,7 @@ struct ChoiceCard: View {
                 .rise(shown, distance: 72)
 
                 Button("Cancel") { close(then: onCancel) }
-                    .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
+                    .buttonStyle(PillButtonStyle.secondary)
                     .rise(shown, distance: 40)
             }
             .padding(.horizontal, Theme.margin)

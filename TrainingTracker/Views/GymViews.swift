@@ -60,7 +60,7 @@ struct PlateCard: View {
                                 .foregroundStyle(Theme.accent)
                                 .fixedSize(horizontal: false, vertical: true)
                             Button("Use \(load.total.oneDecimal)kg") { close(load.total) }
-                                .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                                .buttonStyle(CardPillStyle())
                         }
                         .padding(.top, 16)
                         .buildIn(3, shown: shown)
@@ -76,7 +76,7 @@ struct PlateCard: View {
                 .rise(shown, distance: 72)
 
                 Button("Done") { close(nil) }
-                    .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
+                    .buttonStyle(PillButtonStyle.secondary)
                     .rise(shown, distance: 40)
             }
             .padding(.horizontal, Theme.margin)

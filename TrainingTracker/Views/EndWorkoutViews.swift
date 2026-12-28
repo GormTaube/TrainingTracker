@@ -5,25 +5,49 @@ import SwiftUI
 ///   ("End now" on a Base A pill) grows out of the circle and shrinks back into it;
 /// - tapping Started / the elapsed time opens the same card;
 /// - in a plan workout, logging the last planned set brings up the sage version in the logger
-///   ("End now" charcoal, "Not yet" outlined).
+///   ("End now" charcoal, "Continue" outlined).
 struct EndWorkoutCard: View {
-    enum Style { case fromCircle, allSetsDone }
+    /// 28 Dec export: three cards, same 340 pt plate (410 with a gym), bottom at y 596.
+    /// - fromCircle: Accent "END WORKOUT", grown from the X circle; End now (Base A) + Cancel (outlined).
+    /// - duration: sage "WORKOUT", from tapping Started / the elapsed time; End now + Continue.
+    /// - allSetsDone: sage "WORKOUT DONE", shown by the app once every planned set is logged.
+    enum Style { case fromCircle, duration, allSetsDone }
 
     @Binding var isPresented: Bool
     var style: Style = .fromCircle
     let start: Date
     let setCount: Int
+    /// The checked-in gym; only shown when the person uses gyms.
+    var gymName: String? = nil
     var onEnd: () -> Void
 
     @State private var expanded = false
 
     private static let circle: CGFloat = 80
-    /// Card heights from the sketches: 310 (one pill) and 366 (two).
-    private var cardHeight: CGFloat { style == .fromCircle ? 310 : 366 }
-    /// Card bottoms: 581 and 609 on the 852 pt sketch frame, kept as distances from the bottom.
-    private var bottomGap: CGFloat { style == .fromCircle ? 852 - 581 : 852 - 609 }
+    private var showsGym: Bool { style != .fromCircle && !(gymName ?? "").isEmpty }
+    /// Gym row adds 70 pt (Location label + name).
+    private var extra: CGFloat { showsGym ? 70 : 0 }
+    private var cardHeight: CGFloat { 340 + extra }
+    /// Card bottom 596 on the 852 pt frame, kept as a distance from the bottom.
+    private var bottomGap: CGFloat { 852 - 596 }
     private var fill: Color { style == .fromCircle ? Theme.accent : Theme.sage }
     private var ink: Color { style == .fromCircle ? Theme.paper : Theme.ink }
+
+    private var title: String {
+        switch style {
+        case .fromCircle: "END WORKOUT"
+        case .duration: "WORKOUT"
+        case .allSetsDone: "WORKOUT DONE"
+        }
+    }
+
+    private var message: String {
+        switch style {
+        case .fromCircle: "Unlogged sets are dropped."
+        case .duration: "Ending now drops unlogged sets."
+        case .allSetsDone: "Every planned set is logged. Well done!"
+        }
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -49,7 +73,7 @@ struct EndWorkoutCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 40))
                 .cardOutline(cornerRadius: 40, shown: expanded)
                 .cardShadow(expanded)
-                // Sage card (logger): rises a little and scales in, like the other bottom cards.
+                // Sage cards rise a little and scale in, like the other bottom cards.
                 .scaleEffect(fromCircle ? 1 : (expanded ? 1 : 0.94), anchor: .bottom)
                 .opacity(fromCircle ? 1 : (expanded ? 1 : 0))
                 .position(fromCircle ? (expanded ? cardCenter : circleCenter)
@@ -60,11 +84,11 @@ struct EndWorkoutCard: View {
         .onAppear { withAnimation(CardMotion.open) { expanded = true } }
     }
 
-    /// In card coordinates (sketch: title y 39, line 103, Duration 140, pills 231 and 287).
+    /// In card coordinates (export: title 34, text 83, Duration 144, Gym 214, pills 203 / 259 + gym row).
     private var content: some View {
         ZStack(alignment: .topLeading) {
             Group {
-                Text("END WORKOUT")
+                Text(title)
                     .type(.mono(16))
                     .at(32, 34)
                 IconButton(.close, label: "Close") { close() }
@@ -72,9 +96,9 @@ struct EndWorkoutCard: View {
             }
             .buildIn(0, shown: expanded)
 
-            Text(style == .fromCircle ? "Unlogged sets are dropped." : "Every planned set is logged.")
+            Text(message)
                 .type(.rounded(16))
-                .at(32, 98)
+                .at(32, 83)
                 .buildIn(1, shown: expanded)
 
             Group {
@@ -82,26 +106,38 @@ struct EndWorkoutCard: View {
                     Text("Duration").type(.rounded(12))
                     Text(start, style: .timer).type(.mono(32)).monospacedDigit()
                 }
-                .at(32, 134)
+                .at(32, 144)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Sets").type(.rounded(12))
                     Text("\(setCount)").type(.mono(32)).monospacedDigit()
                 }
-                .at(247, 134)
+                .at(247, 144)
+                if showsGym, let gymName {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Gym").type(.rounded(12))
+                        Text(gymName).type(.mono(32)).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .padding(.trailing, 32)
+                    .at(32, 214)
+                }
             }
             .buildIn(2, shown: expanded)
 
             VStack(spacing: 8) {
-                Button("End now") { close(then: onEnd) }
-                    .buttonStyle(CardPillStyle(background: style == .fromCircle ? Theme.paper : Theme.ink,
-                                               foreground: style == .fromCircle ? Theme.ink : Theme.paper))
-                if style == .allSetsDone {
-                    Button("Not yet") { close() }
+                if style == .fromCircle {
+                    Button("End now") { close(then: onEnd) }
+                        .buttonStyle(CardPillStyle(background: Theme.paper, foreground: Theme.accent))
+                    Button("Cancel") { close() }
+                        .buttonStyle(CardPillStyle(foreground: Theme.paper, outlined: true))
+                } else {
+                    Button("End now") { close(then: onEnd) }
+                        .buttonStyle(CardPillStyle())
+                    Button("Continue") { close() }
                         .buttonStyle(CardPillStyle(foreground: Theme.ink, outlined: true))
                 }
             }
             .padding(.horizontal, 32)
-            .padding(.top, 231)
+            .padding(.top, 203 + extra)
             .buildIn(3, shown: expanded)
         }
         .foregroundStyle(ink)

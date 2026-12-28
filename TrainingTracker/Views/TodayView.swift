@@ -164,7 +164,7 @@ struct StartView: View {
                 .buttonStyle(.plain)
 
                 Button("Start a workout") { onStart(nil) }
-                    .buttonStyle(PillButtonStyle())
+                    .buttonStyle(PillButtonStyle.large)
                     .padding(.top, 68)
             }
         }
@@ -235,7 +235,7 @@ struct StartView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
 
         Button(rest ? "Workout anyway" : "Start now") { onStart(next) }
-            .buttonStyle(PillButtonStyle())
+            .buttonStyle(PillButtonStyle.large)
             .padding(.top, 60)
     }
 
@@ -396,7 +396,7 @@ struct WorkoutSummaryView: View {
                     if style == .detail {
                         // Mono 32 date 24 pt under the line, the year in Rounded 16 on the right.
                         HStack(alignment: .top, spacing: 0) {
-                            Text(workout.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                            Text(workout.date.werksWeekday)
                                 .type(.mono(32))
                             Spacer(minLength: 8)
                             Text(workout.date.formatted(.dateTime.year())).type(.rounded(16))
@@ -421,7 +421,7 @@ struct WorkoutSummaryView: View {
                         }
                         totalRow("Exercises", "\(workout.groups.count)")
                         totalRow("Sets done", "\(workout.sets.filter(\.isDone).count)")
-                        totalRow("Volume", "\(workout.volume.formatted(.number.locale(.werks).precision(.fractionLength(0...1))))kg")
+                        totalRow("Volume", "\(workout.volume.grouped)kg")
                         if style == .summary {
                             totalRow("Apple Health", workout.savedToHealth ? "Saved" : "Saving…")
                         }
@@ -636,7 +636,7 @@ struct NotesCard: View {
                     onSave(draft)
                     close()
                 }
-                .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                .buttonStyle(CardPillStyle())
                 .padding(.top, 16)
                 .buildIn(2, shown: shown)
             }

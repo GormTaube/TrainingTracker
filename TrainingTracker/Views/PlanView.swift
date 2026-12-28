@@ -347,10 +347,10 @@ struct SplitPreviewView: View {
             .overlay(alignment: .bottom) { BottomFade() }
 
             if edited {
-                Button("Save") { ask(thenUse: false) }
-                    .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
                 Button("Save and use") { ask(thenUse: true) }
                     .buttonStyle(PillButtonStyle())
+                Button("Save") { ask(thenUse: false) }
+                    .buttonStyle(PillButtonStyle.secondary)
                     .padding(.top, 8)
                     .padding(.bottom, Theme.bottomInset)
             } else {
@@ -546,15 +546,15 @@ struct StartingWeightsView: View {
             .padding(.leading, 16)
             .padding(.top, 54)
             Spacer(minLength: 24)
-            Button("Skip") { onDone(true) }
-                .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
             Button("Use these weights") {
                 StartingWeights.save(bench: bench, squat: squat, deadlift: deadlift)
                 onDone(true)
             }
             .buttonStyle(PillButtonStyle())
-            .padding(.top, 8)
-            .padding(.bottom, Theme.bottomInset)
+            Button("Skip") { onDone(true) }
+                .buttonStyle(PillButtonStyle.secondary)
+                .padding(.top, 8)
+                .padding(.bottom, Theme.bottomInset)
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)
@@ -718,7 +718,7 @@ struct PlanEditView: View {
                 .transition(.opacity)
         } else if let removed {
             Button("Undo") { undo(removed) }
-                .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
+                .buttonStyle(PillButtonStyle.secondary)
                 .transition(.opacity)
         } else {
             Button("Stop using this plan") { confirmStop = true }
@@ -872,8 +872,8 @@ struct PlanEditView: View {
 // MARK: - Plan workout (sketches "02/03 Plan - Workout edit")
 
 /// One workout of a plan: its name in Mono 32 (tap to rename; the rest dims while typing), then
-/// "Exercises": rows 32 pt apart (dot, name in capitals, "4 X 10"). Tap a row to open it: the
-/// trash replaces "4 X 10" and Sets, Reps and "up to" steppers (32 pt, values Mono 32) open below,
+/// "Exercises": rows 32 pt apart (dot, name in capitals, "4 × 10"). Tap a row to open it: the
+/// trash replaces "4 × 10" and Sets, Reps and "up to" steppers (32 pt, values Mono 32) open below,
 /// with the progression rule under them. "+ Add exercise" at the end. A new workout starts with
 /// its name being typed. Long press and drag a row to reorder.
 struct PlanWorkoutView: View {
@@ -1090,7 +1090,7 @@ struct PlanWorkoutView: View {
             }
     }
 
-    /// Closed: dot, name in capitals, "4 X 10" (Mono 16), 32 pt row. Open: the trash instead of
+    /// Closed: dot, name in capitals, "4 × 10" (Mono 16), 32 pt row. Open: the trash instead of
     /// the numbers, then Sets, Reps and "up to" with − value + (32 pt icons, Mono 32 values).
     private func itemRow(_ item: PlanItem) -> some View {
         let id = item.persistentModelID
@@ -1149,7 +1149,7 @@ struct PlanWorkoutView: View {
         .clipped()
     }
 
-    /// Dot, name in capitals and (closed) "4 X 10", Mono 16, 32 pt high.
+    /// Dot, name in capitals and (closed) "4 × 10", Mono 16, 32 pt high.
     private func itemLabel(_ item: PlanItem, counts: Bool) -> some View {
         HStack(spacing: 0) {
             GroupDot(group: item.exercise?.category?.name)
@@ -1158,7 +1158,7 @@ struct PlanWorkoutView: View {
                 .padding(.leading, 12)
             Spacer(minLength: 8)
             if counts {
-                Text("\(item.sets) X \(item.repsText)").type(.mono(16))
+                Text("\(item.sets) × \(item.repsText)").type(.mono(16))
             }
         }
         // 40 pt, the height of the swipe pill the row sits beside, so opening it doesn't move it.

@@ -23,6 +23,7 @@ struct ActiveWorkoutView: View {
     @State private var showTimer = false
     @State private var confirmFinish = false
     @State private var showEnd = false
+    @State private var endStyle: EndWorkoutCard.Style = .fromCircle
     /// Workouts that already opened the add-exercise list on start.
     @MainActor static var pickerShown: Set<PersistentIdentifier> = []
     @State private var swipedGroup: ExerciseGroup.Key?
@@ -40,15 +41,18 @@ struct ActiveWorkoutView: View {
 
                 HStack(alignment: .top, spacing: 0) {
                     // Tap Started / the elapsed time: the end card (Gorm, 21 Dec).
-                    Button { showEnd = true } label: {
+                    Button { endStyle = .duration; showEnd = true } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Started \(start.formatted(date: .omitted, time: .shortened))"
-                                 + (workout.gymName.map { " · \($0)" } ?? ""))
+                            Text("Started \(start.formatted(date: .omitted, time: .shortened))")
                                 .type(.rounded(16))
                                 .lineLimit(1)
                             Text(start, style: .timer)
                                 .type(.mono(16))
                                 .monospacedDigit()
+                            // 28 Dec export: the checked-in gym under the time (only with gyms).
+                            if let gym = workout.gymName, !gym.isEmpty {
+                                Text(gym).type(.rounded(12)).lineLimit(1)
+                            }
                         }
                         .contentShape(Rectangle())
                     }
@@ -125,7 +129,7 @@ struct ActiveWorkoutView: View {
             .padding(.bottom, Theme.bottomInset)
 
             // Sketch "1 Workout - End pill": 80 pt Accent circle with an X at x 16, y 756.
-            Button { showEnd = true } label: {
+            Button { endStyle = .fromCircle; showEnd = true } label: {
                 IconView(.close)
                     .foregroundStyle(Theme.paper)
                     .frame(width: 80, height: 80)
@@ -133,7 +137,7 @@ struct ActiveWorkoutView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("End workout")
-            .opacity(showEnd ? 0 : 1)
+            .opacity(showEnd && endStyle == .fromCircle ? 0 : 1)
             .padding(.leading, Theme.margin)
             .padding(.bottom, Theme.bottomInset)
             .frame(maxWidth: .infinity, alignment: .bottomLeading)
@@ -191,8 +195,9 @@ struct ActiveWorkoutView: View {
                 TimerOverlay(isPresented: $showTimer, pillTop: 132)
             }
             if showEnd {
-                EndWorkoutCard(isPresented: $showEnd, start: start,
-                               setCount: workout.sets.filter(\.isDone).count, onEnd: onFinish)
+                EndWorkoutCard(isPresented: $showEnd, style: endStyle, start: start,
+                               setCount: workout.sets.filter(\.isDone).count,
+                               gymName: workout.gymName, onEnd: onFinish)
             }
         }
         .onAppear {
@@ -671,7 +676,7 @@ struct ExerciseLogView: View {
             .scrollIndicators(.hidden)
 
             Button(editing == nil ? "Log set" : "Update set") { logSet(group) }
-                .buttonStyle(PillButtonStyle())
+                .buttonStyle(PillButtonStyle.large)
                 .padding(.top, 8)
                 .typingDim(typingField != nil)
         }
@@ -709,7 +714,8 @@ struct ExerciseLogView: View {
             if showAllDone {
                 EndWorkoutCard(isPresented: $showAllDone, style: .allSetsDone,
                                start: workout.startedAt ?? workout.date,
-                               setCount: workout.sets.filter(\.isDone).count, onEnd: onEndWorkout)
+                               setCount: workout.sets.filter(\.isDone).count,
+                               gymName: workout.gymName, onEnd: onEndWorkout)
             }
             if showImport {
                 ChoiceCard(title: "Import sets", options: importOptions(aim: aim, previous: previous),
@@ -1153,7 +1159,7 @@ struct AimOverlay: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(aim.reason)
                     if let date = previous.first?.workout?.date {
-                        Text("Last · \(date.formatted(.dateTime.day().month())) – \(previous.map(\.summary).joined(separator: ", "))")
+                        Text("Last · \(date.werksShort) – \(previous.map(\.summary).joined(separator: ", "))")
                     }
                 }
                 .font(Theme.rounded(12)).tracking(0.24)
@@ -1165,7 +1171,7 @@ struct AimOverlay: View {
                 .buildIn(3, shown: expanded)
 
                 Button("Add sets") { close(then: onAddSets) }
-                    .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                    .buttonStyle(CardPillStyle())
                     .padding(.horizontal, 32)
                     .padding(.top, 294)
                     .buildIn(4, shown: expanded)
@@ -1778,6 +1784,39 @@ extension Double {
     /// "37.5", "20.0"
     /// Gorm (27 Dec): always one decimal ("20.0"), two only when needed ("21.25", 1.25 kg plates).
     var oneDecimal: String { formatted(.number.locale(.werks).precision(.fractionLength(1...2))) }
+    /// Whole number with a thin space between thousands: "9 840" (28 Dec review).
+    var grouped: String {
+        formatted(.number.locale(.werks).precision(.fractionLength(0))).replacingOccurrences(of: ",", with: "\u{2009}")
+    }
+}
+
+extension Date {
+    private static func werks(_ format: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_GB")
+        f.setLocalizedDateFormatFromTemplate(format)
+        return f
+    }
+    private static let weekdayDay = werks("EEEdMMM")
+    private static let dayMonth = werks("dMMM")
+    private static let dayMonthYear = werks("dMMMyyyy")
+
+    private var isThisYear: Bool { Calendar.current.isDate(self, equalTo: .now, toGranularity: .year) }
+    /// One date style (28 Dec review): "Thu 22 Oct" this year, "22 Oct 2025" before.
+    var werksDay: String {
+        (isThisYear ? Self.weekdayDay : Self.dayMonthYear).string(from: self).replacingOccurrences(of: ",", with: "")
+    }
+    /// "22 Oct" this year, "22 Oct 2025" before.
+    var werksShort: String { (isThisYear ? Self.dayMonth : Self.dayMonthYear).string(from: self) }
+    /// "Thu 22 Oct" without the year, for places that show the year apart.
+    var werksWeekday: String { Self.weekdayDay.string(from: self).replacingOccurrences(of: ",", with: "") }
+}
+
+extension BinaryInteger {
+    /// "2 236 569" with thin spaces (28 Dec review).
+    var grouped: String {
+        Int(self).formatted(.number.locale(.werks)).replacingOccurrences(of: ",", with: "\u{2009}")
+    }
 }
 
 extension Int {

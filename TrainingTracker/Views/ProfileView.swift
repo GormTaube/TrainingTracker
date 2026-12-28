@@ -86,7 +86,7 @@ struct MeasurementRow: View {
                 Text(title)
                     .frame(width: 123, alignment: .leading)
                 if let latest = values.first {
-                    Text(latest.date.formatted(.dateTime.day().month(.abbreviated).year(.twoDigits)))
+                    Text(latest.date.werksShort)
                 }
                 Spacer(minLength: 0)
                 Text("Trend")

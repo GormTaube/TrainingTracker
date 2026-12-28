@@ -172,7 +172,7 @@ private struct LiftComparison: View {
                 HStack(alignment: .bottom, spacing: 8) {
                     Text(best.oneDecimal + "kg").type(.mono(32))
                     Spacer(minLength: 8)
-                    Text(liftedOn.map { $0.formatted(.dateTime.day().month(.abbreviated)) + "\n" + $0.formatted(.dateTime.year()) } ?? "Calculated")
+                    Text(liftedOn.map { $0.werksShort } ?? "Calculated")
                         .type(.rounded(12))
                         .multilineTextAlignment(.trailing)
                         .padding(.bottom, 4)
@@ -180,13 +180,13 @@ private struct LiftComparison: View {
                 .padding(.top, 16)
                 StrengthScaleBar(scale: scale, best: best, shown: shown)
                     .padding(.top, 13)
-                Text("Your \(liftedOn == nil ? "calculated " : "")1RM is stronger than \(pct) % of tested lifters \(found.scope == "all" ? "" : "of ")\(found.scope), \(scale.level(of: best).phrase).")
+                Text(StrengthScale.sentence(pct: pct, scope: found.scope, best: best, scale: scale))
                     .type(.rounded(12))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 13)
             } else if best == nil {
-                Text("–").type(.mono(32)).padding(.top, 8)
-                Text("Log a barbell \(lift.title.lowercased()) to compare.").type(.rounded(12))
+                Text("–").type(.mono(32)).opacity(0.3).padding(.top, 8)
+                Text("Log a \(lift.title.lowercased()) to see where you stand.").type(.rounded(12))
             }
         }
         .onAppear { withAnimation(CardMotion.open.delay(0.15)) { shown = true } }
@@ -202,8 +202,7 @@ struct StrengthScale {
     enum Level: Int, CaseIterable {
         case novice, intermediate, pro
         var title: String { ["Beginner", "Intermediate", "Advanced"][rawValue] }
-        var phrase: String { ["in the beginner range", "in the intermediate range", "in the advanced range"][rawValue] }
-        var color: Color {
+                var color: Color {
             switch self {
             case .novice: Theme.negative
             case .intermediate: Theme.amber
@@ -232,6 +231,21 @@ struct StrengthScale {
     func position(_ kg: Double) -> CGFloat { CGFloat(min(1, max(0, (kg - low) / max(high - low, 1)))) }
 
     func start(of level: Level) -> Double { [low, intermediate, pro][level.rawValue] }
+
+    /// Final Strength text (28 Dec, Gorm left the wording to Claude). One template: who you beat,
+    /// then, below Advanced, how far the next level is (the bar already shows the level).
+    /// "Stronger than 62% of tested lifters your age and weight class. 12.5kg more reaches Advanced."
+    static func sentence(pct: Int, scope: String, best: Double, scale: StrengthScale) -> String {
+        let who = scope == "all" ? "all tested lifters" : "tested lifters \(scope)"
+        var text = "Stronger than \(pct)% of \(who)."
+        let level = scale.level(of: best)
+        if level != .pro, let next = Level(rawValue: level.rawValue + 1) {
+            let gap = (scale.start(of: next) - best) / 2.5
+            let kg = max(2.5, gap.rounded(.up) * 2.5)
+            text += " \(kg.oneDecimal)kg more reaches \(next.title)."
+        }
+        return text
+    }
 }
 
 struct StrengthScaleBar: View {

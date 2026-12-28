@@ -152,9 +152,9 @@ struct ImportView: View {
     private var dataSummary: String {
         var parts: [String] = []
         if !setRows.isEmpty {
-            parts.append("\(setRows.count.formatted(.number.locale(.werks))) sets, \(Set(setRows.map(\.day)).count.formatted(.number.locale(.werks))) days")
+            parts.append("\(setRows.count.grouped) sets, \(Set(setRows.map(\.day)).count.grouped) days")
         }
-        if !bodyRows.isEmpty { parts.append("\(bodyRows.count.formatted(.number.locale(.werks))) body entries") }
+        if !bodyRows.isEmpty { parts.append("\(bodyRows.count.grouped) body entries") }
         return parts.joined(separator: ", ")
     }
 
@@ -305,14 +305,14 @@ struct ImportProgressView: View {
                 .buildIn(0, shown: shown)
 
                 group("Workouts", top: 24, rows: [
-                    ("Sets", summary.sets.formatted(.number.locale(.werks))),
-                    ("Days", summary.workouts.formatted(.number.locale(.werks))),
+                    ("Sets", summary.sets.grouped),
+                    ("Days", summary.workouts.grouped),
                     ("Merged into variants", "\(summary.mergesAccepted) of \(summary.mergesOffered)"),
                 ])
                 .buildIn(1, shown: shown)
 
                 if summary.bodyEntries > 0 {
-                    group("Body tracker", top: 24, rows: [("Entries", summary.bodyEntries.formatted(.number.locale(.werks)))]
+                    group("Body tracker", top: 24, rows: [("Entries", summary.bodyEntries.grouped)]
                           + summary.bodyKinds.enumerated().map { ($0.offset == 0 ? "Categories" : "", $0.element) })
                         .buildIn(2, shown: shown)
                 }
@@ -409,7 +409,7 @@ struct ConfirmCard: View {
                         .padding(.top, 24)
                         .buildIn(1, shown: shown)
                     Button(action) { close(then: onConfirm) }
-                        .buttonStyle(PillButtonStyle(height: 64, cornerRadius: 16))
+                        .buttonStyle(CardPillStyle())
                         .padding(.top, 32)
                         .buildIn(2, shown: shown)
                 }
@@ -420,7 +420,7 @@ struct ConfirmCard: View {
                 .cardShadow(shown)
 
                 Button("Cancel") { close(then: onCancel) }
-                    .buttonStyle(PillButtonStyle(background: Theme.sage, foreground: Theme.ink))
+                    .buttonStyle(PillButtonStyle.secondary)
             }
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, Theme.margin)

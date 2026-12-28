@@ -98,7 +98,7 @@ struct PlateStack: View {
             // Up to six rows centred on the bar; more start at the top and fade out at the bottom.
             VStack(alignment: .trailing, spacing: 4) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                    Text("\(row.count) x \(row.kg.formatted(.number.locale(.werks)))")
+                    Text("\(row.count) × \(row.kg.formatted(.number.locale(.werks)))")
                         .type(.mono(16))
                         .opacity(rows.count > 6 && index >= 6 ? (index == 6 ? 0.45 : index == 7 ? 0.15 : 0) : 1)
                         .contentTransition(.identity)
@@ -256,7 +256,7 @@ struct BarShoulder: View {
 // MARK: - Warning card (sketch "04 Warning - PopUp")
 
 /// The plates can't make the weight: an Accent card grows out of the warning icon (like the aim
-/// card from the crosshair), with "Use N kg" (the closest under) and "Update weight stack".
+/// card from the crosshair), with "Use N kg" (the closest under) and "Change plate setup".
 struct PlateWarningOverlay: View {
     @Binding var isPresented: Bool
     let target: Double
@@ -273,7 +273,7 @@ struct PlateWarningOverlay: View {
     private var use: Double { underBar ? load.empty : load.total }
 
     private var message: String {
-        let kg = { (x: Double) in x.formatted(.number.locale(.werks)) }
+        let kg = { (x: Double) in x.oneDecimal }
         if underBar {
             let what = load.collar ?? 0 > 0 ? "The bar with collars" : "The empty bar"
             return "\(what) is \(kg(load.empty))kg, so \(kg(target))kg can't be loaded."
@@ -311,8 +311,8 @@ struct PlateWarningOverlay: View {
                     .at(32, 95)
                     .buildIn(2, shown: expanded)
                 VStack(spacing: 8) {
-                    Button("Use \(use.formatted(.number.locale(.werks))) kg") { close { onUse(use) } }
-                    Button("Update weight stack") { close(then: onUpdateStack) }
+                    Button("Use \(use.oneDecimal) kg") { close { onUse(use) } }
+                    Button("Change plate setup") { close(then: onUpdateStack) }
                 }
                 .buttonStyle(CardPillStyle(background: Theme.paper, foreground: Theme.ink))
                 .padding(.horizontal, 32)
@@ -343,7 +343,7 @@ struct PlateWarningOverlay: View {
     }
 }
 
-/// The 48 pt pills inside cards (sketches 21 Dec): Rounded 16, 16 pt corners.
+/// The 48 pt pills inside cards (28 Dec export): Mono 16, 16 pt corners, 32 pt card padding.
 struct CardPillStyle: ButtonStyle {
     var background: Color = Theme.ink
     var foreground: Color = Theme.paper
@@ -352,7 +352,7 @@ struct CardPillStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .type(.rounded(16))
+            .type(.mono(16))
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity, minHeight: 48, maxHeight: 48)
             .background(outlined ? .clear : background, in: RoundedRectangle(cornerRadius: 16))

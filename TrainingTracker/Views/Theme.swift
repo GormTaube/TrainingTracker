@@ -275,20 +275,30 @@ struct GroupDot: View {
     }
 }
 
-/// Full-width pill, e.g. "Start new" and "Log set": 361 × 80, fully rounded, Rounded 32 label.
-/// With a corner radius it becomes the Aim card's "Add sets" (64 high, radius 16).
+/// Full-width pill (28 Dec export): 361 × 48, fully rounded, Mono 16, for every main action.
+/// Only Start now and Log set use the large 80 pt pill with Mono 32 (`PillButtonStyle.large`).
+/// Secondary actions are outlined. Bottom pills sit 16 pt above the bottom (Theme.bottomInset).
 struct PillButtonStyle: ButtonStyle {
     var background: Color = Theme.ink
     var foreground: Color = Theme.paper
-    var height: CGFloat = 80
+    var height: CGFloat = 48
     var cornerRadius: CGFloat? = nil
+    /// 1 pt outline in the text colour, no fill: secondary actions (Cancel, Skip).
+    var outlined = false
+
+    static var large: PillButtonStyle { PillButtonStyle(height: 80) }
+    /// Secondary action on a page: outlined in ink.
+    static var secondary: PillButtonStyle { PillButtonStyle(foreground: Theme.ink, outlined: true) }
 
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius ?? height / 2)
         configuration.label
-            .type(.rounded(32))
+            .type(.mono(height >= 80 ? 32 : 16))
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
-            .background(background, in: RoundedRectangle(cornerRadius: cornerRadius ?? height / 2))
+            .background(outlined ? .clear : background, in: shape)
+            .overlay { if outlined { shape.strokeBorder(foreground, lineWidth: 1) } }
+            .contentShape(shape)
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }

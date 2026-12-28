@@ -70,13 +70,13 @@ struct HistoryCalendarView: View {
     private var totals: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Total").type(.rounded(12))
-            Text("\(workoutCount.formatted(.number.locale(.werks))) workouts")
+            Text("\(workoutCount.grouped) workouts")
                 .type(.mono(16))
                 .padding(.top, 16)
             VStack(alignment: .leading, spacing: 8) {
-                Text("\(setCount.formatted(.number.locale(.werks))) sets").type(.rounded(12))
-                Text("\(reps.formatted(.number.locale(.werks))) reps").type(.rounded(12))
-                Text("\(volume.formatted(.number.locale(.werks).precision(.fractionLength(0)))) kg").type(.rounded(12))
+                Text("\(setCount.grouped) sets").type(.rounded(12))
+                Text("\(reps.grouped) reps").type(.rounded(12))
+                Text("\(volume.grouped) kg").type(.rounded(12))
             }
             .padding(.top, 8)
         }
@@ -106,7 +106,7 @@ struct HistoryCalendarView: View {
         // A new day replaces the old one outright (no cross-fade of two names on top of each
         // other) and fades in while the calendar slides to its new place.
         VStack(alignment: .leading, spacing: 0) {
-            Text(calendar.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+            Text(calendar.isDateInToday(day) ? "Today" : day.werksDay)
                 .type(.rounded(12))
             if picked.isEmpty, let due = planned[day] {
                 plannedEntry(due)
