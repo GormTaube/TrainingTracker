@@ -287,7 +287,8 @@ struct GroupDot: View {
 }
 
 /// Full-width pill (28 Dec export): 361 × 48, fully rounded, Mono 16, for every main action.
-/// Only Start now and Log set use the large 80 pt pill with Mono 32 (`PillButtonStyle.large`).
+/// Only Start now, Log set and Next exercise use the large 80 pt pill, with Mono 24
+/// (`PillButtonStyle.large`; Gorm 28 Dec: Mono 32 was too loud).
 /// Secondary actions are outlined. Bottom pills sit 16 pt above the bottom (Theme.bottomInset).
 struct PillButtonStyle: ButtonStyle {
     var background: Color = Theme.ink
@@ -304,7 +305,7 @@ struct PillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius ?? height / 2)
         configuration.label
-            .type(.mono(height >= 80 ? 32 : 16))
+            .type(.mono(height >= 80 ? 24 : 16))
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
             .background(outlined ? .clear : background, in: shape)
