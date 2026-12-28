@@ -196,3 +196,65 @@ enum GymEquipment: String, Codable, CaseIterable, Identifiable {
         return result
     }
 }
+
+/// Gyms kept as JSON in UserDefaults (restored 28 Dec: dropped by mistake in b853e55).
+enum GymStore {
+    static let listKey = "gyms.list"
+    static let currentKey = "gyms.current"
+    /// Within this distance of a saved gym location, that gym is picked on Start.
+    static let nearbyMeters: CLLocationDistance = 250
+
+    private static var d: UserDefaults { .standard }
+
+    static var gyms: [Gym] {
+        get {
+            guard let data = d.data(forKey: listKey),
+                  let list = try? JSONDecoder().decode([Gym].self, from: data) else { return [] }
+            return list
+        }
+        set { d.set(try? JSONEncoder().encode(newValue), forKey: listKey) }
+    }
+
+    /// The gym of the workout in progress, else the last one picked. nil: no gym (default setup).
+    static var currentID: UUID? {
+        get { d.string(forKey: currentKey).flatMap(UUID.init(uuidString:)) }
+        set { d.set(newValue?.uuidString ?? "", forKey: currentKey) }
+    }
+
+    static var current: Gym? {
+        guard let id = currentID else { return nil }
+        return gyms.first { $0.id == id }
+    }
+
+    static func gym(_ id: UUID?) -> Gym? {
+        guard let id else { return nil }
+        return gyms.first { $0.id == id }
+    }
+
+    static func save(_ gym: Gym) {
+        var list = gyms
+        if let index = list.firstIndex(where: { $0.id == gym.id }) { list[index] = gym } else { list.append(gym) }
+        gyms = list
+    }
+
+    static func delete(_ id: UUID) {
+        gyms = gyms.filter { $0.id != id }
+        if currentID == id { currentID = nil }
+    }
+
+    /// Edits the current gym in place (nothing happens without one).
+    static func updateCurrent(_ change: (inout Gym) -> Void) {
+        guard var gym = current else { return }
+        change(&gym)
+        save(gym)
+    }
+
+    /// The closest saved gym within `nearbyMeters` of a location.
+    static func nearest(to location: CLLocation) -> Gym? {
+        gyms.compactMap { gym in gym.location.map { (gym, $0.distance(from: location)) } }
+            .filter { $0.1 <= nearbyMeters }
+            .min { $0.1 < $1.1 }?.0
+    }
+
+    static var anyHasLocation: Bool { gyms.contains { $0.location != nil } }
+}
