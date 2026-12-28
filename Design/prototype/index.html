@@ -96,10 +96,21 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @keyframes pkin{from{opacity:0;transform:translateY(-8px);filter:blur(3px)}}
 #al .dimL{top:121px}
 #el .plate{top:64px;width:40px;height:40px;border-radius:20px;background:var(--sage);color:var(--ink);opacity:0;box-shadow:var(--flat)}
-#el.open .plate{top:57px;width:361px;height:650px;border-radius:40px;opacity:1;box-shadow:var(--lift)}
+#el.open .plate{top:57px;width:361px;height:666px;border-radius:40px;opacity:1;box-shadow:var(--lift)}
 #el .plate{transition:width .6s var(--spring),height .6s var(--spring),top .6s var(--spring),border-radius .6s var(--spring),opacity .14s linear,box-shadow .5s ease-out}
 #el.closing .plate{transition:width .36s var(--close) .05s,height .36s var(--close) .05s,top .36s var(--close) .05s,border-radius .36s var(--close) .05s,opacity .14s linear .3s,box-shadow .25s ease-in}
-#el .inner{position:absolute;right:0;top:0;width:361px;height:650px}
+#el .inner{position:absolute;right:0;top:0;width:361px;height:666px}
+.wl .wh{position:absolute;left:35px;top:202px;width:324px;height:404px;transform-origin:0 0;transition:transform .9s cubic-bezier(.2,.9,.25,1)}
+.wl .wh svg{position:static}
+.wl.grown .wh{transform:translate(-27px,-126px) scale(.5)}
+.wl .wt{position:absolute;left:64px;top:616px;transition:transform .9s cubic-bezier(.2,.9,.25,1)}
+.wl.grown .wt{transform:translate(-48px,-312px)}
+.wl .wt .w1{transform-origin:0 0;transition:transform .9s cubic-bezier(.2,.9,.25,1)}
+.wl.grown .wt .w1{transform:scale(2)}
+.wl .wt .w2{position:absolute;left:0;top:20px;white-space:nowrap;transition:top .9s cubic-bezier(.2,.9,.25,1)}
+.wl.grown .wt .w2{top:44px}
+.wl .wr{opacity:0;transform:translateY(24px);transition:opacity .5s ease-out,transform .6s cubic-bezier(.2,.9,.3,1)}
+.wl.rows .wr{opacity:1;transform:none}
 #el .ghost{position:absolute;left:337px;top:64px;width:40px;height:40px;transition:opacity .14s linear;color:var(--ink)}
 #el.open .ghost{opacity:0}#el.closing .ghost{opacity:1;transition:opacity .14s linear .3s}
 .exchart.draw path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1s cubic-bezier(.3,.7,.3,1) .15s forwards}
@@ -233,7 +244,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v90 · 28 Dec 15:29).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v91 · 28 Dec 15:54).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -566,14 +577,14 @@ function peditScr(){const P=S.plan;let h=`<input class="a m32 pname" spellcheck=
    both End now + outlined Continue. Same 340 pt plate, bottom y 596; with a gym, a Gym row adds 70 pt. */
 function endCard(){const el=Math.max(0,Math.round(now()-S.w.start)),n=S.w.groups.reduce((a,g)=>a+g.sets.filter(x=>x.done).length,0),k=S.endKind||'circle',sage=k!=='circle',dsc=n>0&&k!=='auto';
  const dur=Math.floor(el/3600)+':'+String(Math.floor(el/60)%60).padStart(2,'0')+':'+String(el%60).padStart(2,'0');
- const gym=sage&&S.w.gym?S.w.gym:'',ex=gym?70:0,H=340+ex+(dsc?48:0);
+ const gym=sage&&S.w.gym?S.w.gym:'',ex=gym?70:0,H=362+ex+(dsc?56:0);
  const title={circle:'END WORKOUT',dur:'WORKOUT',auto:'WORKOUT DONE'}[k],msg=n===0?"Nothing is logged, so this workout won't be saved.":{circle:'Unlogged sets are dropped.',dur:'Ending now drops unlogged sets.',auto:'Every planned set is logged. Well done!'}[k];
  const pb=(y,a,l,st2)=>`<button class="a m16" data-act="${a}" style="left:32px;top:${y}px;width:297px;height:48px;border-radius:16px;${st2}">${l}</button>`;
  const inner=st(0,t('m16',32,34,title)+ibtn('close',301,20,40,'closeov','Close'))+st(1,t('r16',32,83,msg))
   +st(2,t('r12',32,144,'Duration')+t('m32',32,162,dur)+t('r12',247,144,'Sets')+t('m32',247,162,''+n)+(gym?t('r12',32,214,'Gym')+t('m32',32,232,esc(gym)):''))
-  +st(3,sage?pb(204+ex,'endnow','End now','background:var(--ink);color:var(--bg)')+pb(260+ex,'closeov','Continue','box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)')
-            :pb(204,'endnow','End now','background:var(--bg);color:var(--acc)')+pb(260,'closeov','Cancel','box-shadow:inset 0 0 0 1px var(--bg);color:var(--bg)'))
-  +(dsc?st(3,`<button class="a m16" data-act="discardask" style="left:32px;top:${324+ex}px;width:297px;height:32px">Discard workout</button>`):'');
+  +st(3,sage?pb(226+ex,'endnow','End now','background:var(--ink);color:var(--bg)')+pb(282+ex,'closeov','Continue','box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)')
+            :pb(226,'endnow','End now','background:var(--bg);color:var(--acc)')+pb(282,'closeov','Cancel','box-shadow:inset 0 0 0 1px var(--bg);color:var(--bg)'))
+  +(dsc?st(3,pb(338+ex,'discardask','Discard workout',sage?'box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)':'box-shadow:inset 0 0 0 1px var(--bg);color:var(--bg)')):'');
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>`+(sage
   ?`<div class="card rise" style="left:16px;top:${596-H}px;width:361px;height:${H}px;background:var(--sage);color:var(--ink)">${inner}</div>`
   :`<div class="ecard" style="--eh:${H}px;--et:${596-H}px"><div style="position:absolute;left:0;top:0;width:361px;height:${H}px">${inner}</div></div>`)+`</div>`;}
@@ -707,8 +718,8 @@ function editLayer(){const [c,k]=S.ex,name=LIB[c][k][0],vn=LIB[c][k][1]?VARIANT[
  ${st(2,t('r12',32,101,'Variants')+vars.map((v,i)=>t('m16',32,129+40*i,v)+(i?ibtn('delete',305,125+40*i,24,'varask:'+v,'Delete variant'):'')).join('')+`<button class="a" data-act="newvar" style="left:32px;top:${129+40*vars.length}px;width:120px;height:24px">${icon('plus',0,0,16)}${t('r16',22,0,'Add')}</button>`)}
  ${st(3,t('r12',32,253,'Weight step')+t('m16',32,281,fmt1(S.exStep||exStepOf(name)).replace('.0','')+'kg')+ibtn('minus',241,265,40,'stp-','Smaller step')+ibtn('plus',289,265,40,'stp+','Bigger step'))}
  ${st(4,t('r12',32,333,'Best')+`<button class="a" data-act="exclear:records" style="left:32px;top:353px;width:297px;height:32px">${t('m16',0,8,'Clear records')}${icon('reset',273,4,24)}</button>`)}
- ${st(5,t('r12',32,413,'History')+`<button class="a" data-act="exclear:history" style="left:32px;top:433px;width:297px;height:32px">${t('m16',0,8,'Clear history')}${icon('reset',273,4,24)}</button><button class="a" data-act="exdelask" style="left:32px;top:473px;width:297px;height:32px;color:var(--acc)">${t('m16',0,8,'Delete exercise')}${icon('delete',273,4,24)}</button>`)}
- ${st(6,`<button class="a m16" data-act="closeedit" style="left:32px;top:570px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button>`)}
+ ${st(5,t('r12',32,413,'History')+`<button class="a" data-act="exclear:history" style="left:32px;top:433px;width:297px;height:32px">${t('m16',0,8,'Clear history')}${icon('reset',273,4,24)}</button>`)}
+ ${st(6,`<button class="a m16" data-act="closeedit" style="left:32px;top:530px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button><button class="a m16" data-act="exdelask" style="left:32px;top:586px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Delete exercise</button>`)}
  </div></div></div>`;}
 /* Replace plan: same bottom card as Clear, the new split starts right away on the Workout page */
 function replaceCard(){const D=S.draft,first=D.w[0]?D.w[0].n:'its first workout';
@@ -734,16 +745,19 @@ function askG(T,body,label,act){S.gc={T,body,label,act};const go=()=>setTimeout(
 /* Default rest timer: sage card, Mono 32 time between 56 pt − / + in 15 s steps */
 function restCard(){const v=S.restDef||120,mm=Math.floor(v/60)+':'+String(v%60).padStart(2,'0');
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
- <div class="card rise" style="left:16px;top:446px;width:361px;height:390px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'DEFAULT REST TIMER'))}
+ <div class="card rise" style="left:16px;top:469px;width:361px;height:367px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'DEFAULT REST TIMER'))}
  ${st(1,t('r16',32,72,'New exercises start with this rest. Each exercise can have its own.','width:297px;white-space:normal;line-height:20px'))}
- ${st(2,ibtn('minus',32,134,56,'rest:-15','Less')+`<div class="a m32" id="restv" style="left:88px;top:146px;width:185px;text-align:center">${mm}</div>`+ibtn('plus',273,134,56,'rest:15','More'))}
- ${st(3,`<button class="a m16" data-act="closeov" style="left:32px;top:254px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button><button class="a m16" data-act="closeov" style="left:32px;top:310px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button>`)}</div></div>`;}
+ ${st(2,t('r12',32,134,'Rest')+`<div class="a m32" id="restv" style="left:32px;top:167px">${mm}</div>`+ibtn('minus',217,167,32,'rest:-15','Less')+ibtn('plus',297,167,32,'rest:15','More'))}
+ ${st(3,`<button class="a m16" data-act="closeov" style="left:32px;top:231px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button><button class="a m16" data-act="closeov" style="left:32px;top:287px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button>`)}</div></div>`;}
 /* First run: what WERKS is and three ways in */
-function welcomeScr(){return `<div class="scr">${hdr('WERKS',ibtn('close',337,64,40,'wclose','Close'))}
- ${t('r16',16,144,'Log your sets, follow a plan and see what you lift grow.','width:361px;white-space:normal;line-height:20px')}
- ${infoRow(204,'wimport','Have a history?','Import training data','FitNotes 2 workouts and body tracker, CSV-format')}
- ${infoRow(308,'wplan','Want a program?','Set up a plan','Pick a split and WERKS sets your starting weights')}
- ${tr('r12',377,740,'Labor omnia vincit')}<button class="pill m16" data-act="start">Start a workout</button></div>`;}
+function welcomeScr(){const g=S.wGrown?'grown rows':'';if(!S.wGrown)setTimeout(()=>{const w=$('.wl');if(!w)return;w.classList.add('grown');setTimeout(()=>{w.classList.add('rows');S.wGrown=true;},450);},1100);
+ const r=(i,x)=>`<div class="a wr" style="left:0;top:0;width:393px;height:852px;pointer-events:none;transition-delay:${i*0.08}s"><div style="pointer-events:auto">${x}</div></div>`;
+ return `<div class="scr wl ${g}"><div class="wh">${HARES}</div><div class="wt"><div class="a m16 w1" style="left:0;top:0;white-space:nowrap">WERKS</div><div class="a r12 w2">Labor omnia vincit</div></div>
+ ${r(0,ibtn('close',337,64,40,'wclose','Close')+line(376))}
+ ${r(1,t('r16',16,400,'Log your sets, follow a plan and see what you lift grow.','width:361px;white-space:normal;line-height:20px'))}
+ ${r(2,infoRow(472,'wimport','Have a history?','Import training data','FitNotes 2 workouts and body tracker, CSV-format'))}
+ ${r(3,infoRow(576,'wplan','Want a program?','Set up a plan','Pick a split and WERKS sets your starting weights'))}
+ ${r(4,'<button class="pill m16" data-act="start">Start a workout</button>')}</div>`;}
 /* Tracking row: full-screen entry (Gorm 28 Dec; the picture tiles join with the pictures flow) */
 function measureScr(){const k=S.meas||0,M=[['Weight','kg',78.2,0.1,[['22 Oct','78.2'],['15 Oct','78.4'],['8 Oct','78.9']]],['Height','cm',166,1,[['4 May 2023','166']]],['Lean body mass','kg',60,0.1,[]]][k];
  const v=S.mv!=null?S.mv:M[2],dec=M[3]<1?1:0;let h='';
@@ -759,8 +773,8 @@ function newExScr(){const N=S.nx||(S.nx={g:null,k:0,rest:120,step:2.5});let h=t(
  h+=t('r12',16,300,'Muscle group');let [c,y]=chips(324,Object.keys(CAT).map(g=>[g,N.g===g,'nxg:'+g,CAT[g]]).concat([['+ New group',false,'noop']]));h+=c;
  h+=t('r12',16,y+32,'Tracks');let [c2,y2]=chips(y+56,['Weight and reps','Reps only','Weight and time','Time only','Distance and time'].map((k,i)=>[k,N.k===i,'nxk:'+i]));h+=c2;
  const mm=Math.floor(N.rest/60)+':'+String(N.rest%60).padStart(2,'0');let yy=y2+32;
- h+=t('r16',16,yy+8,'Rest timer')+tr('m16',273,yy+8,mm)+ibtn('minus',289,yy,32,'nxr:-15','Less')+ibtn('plus',329,yy,32,'nxr:15','More');yy+=60;
- if(N.k===0||N.k===2)h+=t('r16',16,yy+8,'Weight step')+tr('m16',273,yy+8,fmt1(N.step)+'kg')+ibtn('minus',289,yy,32,'nxs:-1','Less')+ibtn('plus',329,yy,32,'nxs:1','More')+t('r12',16,yy+40,'How much the aim goes up when you hit all your reps. Per-side variants use half.','width:361px;white-space:normal;line-height:14px');
+ h+=t('r12',16,yy,'Rest timer')+t('m16',16,yy+28,mm)+ibtn('minus',289,yy+12,40,'nxr:-15','Less')+ibtn('plus',337,yy+12,40,'nxr:15','More');yy+=80;
+ if(N.k===0||N.k===2)h+=t('r12',16,yy,'Weight step')+t('m16',16,yy+28,fmt1(N.step)+'kg')+ibtn('minus',289,yy+12,40,'nxs:-1','Less')+ibtn('plus',337,yy+12,40,'nxs:1','More')+t('r12',16,yy+64,'How much the aim goes up when you hit all your reps. Per-side variants use half.','width:361px;white-space:normal;line-height:14px');
  return `<div class="scr">${hdr('',ibtn('close',337,64,40,'nxclose','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:595px"><div class="rel" style="top:-121px;height:${yy+100-121+121}px">${h}</div></div><button class="pill m16" data-act="nxclose" style="top:732px">Save</button><button class="pill m16" data-act="nxclose" style="background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Cancel</button></div>`;}
 function newVarScr(){const n=LIB[S.ex[0]][S.ex[1]][0],on=S.nvSide!==false;
  return `<div class="scr">${hdr('',ibtn('close',337,64,40,'back:exdetail','Close'))}${t('m32',16,144,'New variant')}${t('m16',16,188,n.toUpperCase())}
@@ -799,9 +813,8 @@ function summary(w=S.w,detail=false){
  w.groups.forEach(g=>{const dn=g.sets.filter(s=>s.done);h+=dot(g.cat,48,e+2)+t('m16',72,e,g.name.toUpperCase())+icon('arrow-right',329,e,16)+t('r12',73,e+24,dn.map(s=>s.w+' kg × '+s.r).join(', '));
   let ny=e+47;dn.forEach((s,k)=>{if(s.note){h+=t('r12',73,ny,(k+1)+'. '+s.note.replace(/</g,'&lt;'));ny+=23;}});h+=`<button class="a" data-act="sx:${g.name}" aria-label="Open ${g.name}" style="left:40px;top:${e-8}px;width:313px;height:${ny-e+8}px"></button>`;e=ny+13;});
  y=e-60+36+32-0;const note=detail?w.note:S.note;h+=ln(y)+t('r12',48,y+16,'Notes')+`<button class="a" data-act="${detail?'noop':'notes'}" style="left:48px;top:${y+44}px;width:297px;height:16px">${t(detail?'m16':'r16',0,0,note||'How was the session?')}${detail?'':icon(note?'comment':'comment-add',281,0,16)}</button>`;y+=92;
- if(detail&&S.fixW){h+=ln(y)+`<button class="a m16" data-act="wdelask" style="left:48px;top:${y+8}px;width:297px;height:48px;text-align:left;color:var(--acc)">Delete workout</button>`;y+=64;}
- h+=ln(y)+tr('r12',345,y+16,'Labor omnia vincit');
- return `<div class="scr">${detail?hdr('',ibtn(S.fixW?'close':'edit',337,64,40,'fixw',S.fixW?'Done':'Edit workout'),ibtn('arrow-left',16,64,40,S.detFrom==='today'?'back:today':S.detFrom==='htotal'?'back:htotal':'back:history','Back')):hdr('Summary',ibtn('close',337,64,40,'closesummary','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60}px">${h}</div></div></div>`;}
+  h+=ln(y)+tr('r12',345,y+16,'Labor omnia vincit');
+ return `<div class="scr">${detail&&S.fixW?hdr('','',ibtn('arrow-left',16,64,40,'fixw','Done')):detail?hdr('',ibtn('edit',337,64,40,'fixw','Edit workout'),ibtn('arrow-left',16,64,40,S.detFrom==='today'?'back:today':S.detFrom==='htotal'?'back:htotal':'back:history','Back')):hdr('Summary',ibtn('close',337,64,40,'closesummary','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60+(S.fixW&&detail?120:0)}px">${h}</div></div>${detail&&S.fixW?'<button class="pill m16" data-act="fixw" style="top:732px">Save</button><button class="pill m16" data-act="wdelask" style="background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Delete workout</button>':''}</div>`;}
 
 // ---------- history / settings / import
 const SHARE=[['Legs',32],['Back',24],['Chest',12],['Shoulders',12],['Biceps',9],['Triceps',7],['Abs',2],['Cardio',2]];
@@ -1018,7 +1031,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver" data-act="fresh">v90 · 28 Dec 15:29${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark)+`<div id="ver" data-act="fresh">v91 · 28 Dec 15:54${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1111,7 +1124,7 @@ function act(a){
  case 'appear':{const a=['System','Day','Night'];S.appear=a[(a.indexOf(S.appear)+1)%3];try{localStorage.setItem('appear',S.appear)}catch(e){}break;}
  case 'impfile':if(S.fresh){S.imp.bad=true;break;}S.imp.file=true;break;
  case 'impbad':S.imp.bad=false;break;
- case 'fresh':S.fresh=!S.fresh;if(S.fresh){S.w=null;S.ov=null;S.scr='welcome';}render();return;
+ case 'fresh':S.fresh=!S.fresh;if(S.fresh){S.w=null;S.ov=null;S.wGrown=false;S.scr='welcome';}render();return;
  case 'wclose':S.scr='today';render();return;
  case 'wimport':depth(1,0,()=>{S.scr='import';});return;
  case 'wplan':S.scr='plan';render();return;
