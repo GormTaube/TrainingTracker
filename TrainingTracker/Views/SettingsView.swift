@@ -78,10 +78,12 @@ struct SettingsView: View {
                         SettingsSection("App", top: 32) {
                             VStack(alignment: .leading, spacing: 28) {
                                 // Day / Night from the Figma variable modes; tap to step through.
+                                if Appearance.nightReady {
                                 SettingsRow("Appearance", value: appearance.rawValue,
                                             note: "Day, Night, or follow the phone") {
                                     let all = Appearance.allCases
                                     appearance = all[(all.firstIndex(of: appearance)! + 1) % all.count]
+                                }
                                 }
                                 SettingsRowLabel("Version", value: version)
                             }

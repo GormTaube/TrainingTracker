@@ -182,7 +182,11 @@ struct HistoryView: View {
             .aspectRatio(1, contentMode: .fit)
             .padding(.top, 12)
             Spacer(minLength: 16)
-            Button("Start a workout") { showScreen(.today) }
+            // Gorm (28 Dec): starts the workout, not just the Workout page.
+            Button("Start a workout") {
+                StartRequest.pending = true
+                showScreen(.today)
+            }
                 .buttonStyle(PillButtonStyle())
                 .padding(.bottom, Theme.bottomInset)
         }

@@ -87,6 +87,12 @@ struct TodayView: View {
 
 // MARK: - Before START
 
+/// Set by a "Start a workout" button outside the Workout page: the page starts one as it opens
+/// (the plan's next workout, if a plan is set).
+enum StartRequest {
+    @MainActor static var pending = false
+}
+
 struct StartView: View {
     var onStart: (PlanWorkout?) -> Void
 
@@ -154,7 +160,7 @@ struct StartView: View {
                         Text("No plan set")
                             .type(.rounded(32))
                             .padding(.top, 16)
-                        Text("Click to setup a plan")
+                        Text("Tap to set up a plan")
                             .type(.rounded(12))
                             .padding(.top, 8)
                     }
@@ -196,7 +202,13 @@ struct StartView: View {
             }
         }
         .onAppear {
-            guard checkIn == nil, CheckIn.isDue() else { return }
+            if StartRequest.pending {
+                StartRequest.pending = false
+                onStart(plans.first?.next)
+                return
+            }
+            // Parked by Gorm (19/20 Dec) until the check-in card is designed.
+            guard CheckIn.enabled, checkIn == nil, CheckIn.isDue() else { return }
             if let report = WeekReport.lastWeek(workouts: workouts, plan: plans.first) {
                 checkIn = report
             } else {
@@ -377,6 +389,18 @@ struct WorkoutSummaryView: View {
     var style: Style = .summary
     @Environment(\.dismiss) private var dismiss
     @State private var editingNote = false
+    /// The Health save had its chance (it runs right after ending); after that "Saving…" would lie.
+    @State private var healthWaited = false
+
+    /// Saved, Not allowed (switched off in Health), Not connected (never asked), Saving…, Not saved.
+    private var healthText: String {
+        if workout.savedToHealth { return "Saved" }
+        switch HealthService.shared.status {
+        case .sharingDenied: return "Not allowed"
+        case .notDetermined: return "Not connected"
+        default: return healthWaited ? "Not saved" : "Saving…"
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -399,8 +423,11 @@ struct WorkoutSummaryView: View {
                             Text(workout.date.werksWeekday)
                                 .type(.mono(32))
                             Spacer(minLength: 8)
-                            Text(workout.date.formatted(.dateTime.year())).type(.rounded(16))
-                                .padding(.top, 5)
+                            // Date rule (28 Dec): the year only for earlier years.
+                            if !Calendar.current.isDate(workout.date, equalTo: .now, toGranularity: .year) {
+                                Text(workout.date.formatted(.dateTime.year())).type(.rounded(16))
+                                    .padding(.top, 5)
+                            }
                         }
                         .padding(.top, 24)
                     }
@@ -423,7 +450,7 @@ struct WorkoutSummaryView: View {
                         totalRow("Sets done", "\(workout.sets.filter(\.isDone).count)")
                         totalRow("Volume", "\(workout.volume.grouped)kg")
                         if style == .summary {
-                            totalRow("Apple Health", workout.savedToHealth ? "Saved" : "Saving…")
+                            totalRow("Apple Health", healthText)
                         }
                     }
                     .padding(.top, style == .summary ? 15 : 23)
@@ -499,6 +526,11 @@ struct WorkoutSummaryView: View {
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .figmaOverlay(style == .summary ? "summary" : "workout-detail")
+        .task {
+            guard style == .summary, !workout.savedToHealth else { return }
+            try? await Task.sleep(for: .seconds(6))
+            healthWaited = true
+        }
         .overlay {
             if editingNote {
                 NotesCard(text: workout.notes) { workout.notes = $0 } onClosed: { editingNote = false }

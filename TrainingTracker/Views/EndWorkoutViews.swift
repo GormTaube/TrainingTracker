@@ -20,6 +20,9 @@ struct EndWorkoutCard: View {
     /// The checked-in gym; only shown when the person uses gyms.
     var gymName: String? = nil
     var onEnd: () -> Void
+    /// Throws the workout away (asks first). Only offered once something is logged:
+    /// with nothing logged, End now already keeps nothing.
+    var onDiscard: (() -> Void)? = nil
 
     @State private var expanded = false
 
@@ -27,7 +30,10 @@ struct EndWorkoutCard: View {
     private var showsGym: Bool { style != .fromCircle && !(gymName ?? "").isEmpty }
     /// Gym row adds 70 pt (Location label + name).
     private var extra: CGFloat { showsGym ? 70 : 0 }
-    private var cardHeight: CGFloat { 340 + extra }
+    private var showsDiscard: Bool { onDiscard != nil && setCount > 0 && style != .allSetsDone }
+    /// "Discard workout" text 24 pt under the pills, still 32 pt above the card's bottom.
+    private var discardExtra: CGFloat { showsDiscard ? 40 : 0 }
+    private var cardHeight: CGFloat { 340 + extra + discardExtra }
     /// Card bottom 596 on the 852 pt frame, kept as a distance from the bottom.
     private var bottomGap: CGFloat { 852 - 596 }
     private var fill: Color { style == .fromCircle ? Theme.accent : Theme.sage }
@@ -42,6 +48,8 @@ struct EndWorkoutCard: View {
     }
 
     private var message: String {
+        // Nothing logged: the workout isn't kept (TodayView.finish drops it), so say so.
+        if setCount == 0 { return "Nothing is logged, so this workout won't be saved." }
         switch style {
         case .fromCircle: "Unlogged sets are dropped."
         case .duration: "Ending now drops unlogged sets."
@@ -134,6 +142,15 @@ struct EndWorkoutCard: View {
                         .buttonStyle(CardPillStyle())
                     Button("Continue") { close() }
                         .buttonStyle(CardPillStyle(foreground: Theme.ink, outlined: true))
+                }
+                if showsDiscard, let onDiscard {
+                    Button { close(then: onDiscard) } label: {
+                        Text("Discard workout").type(.mono(16))
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 16)
                 }
             }
             .padding(.horizontal, 32)

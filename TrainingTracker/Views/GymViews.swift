@@ -41,7 +41,7 @@ struct PlateCard: View {
 
                     Group {
                         if underBar {
-                            Text("Under the \(load.bar.clean)kg bar. Change the bar in Settings > Gym.")
+                            Text("Under the \(load.bar.clean)kg bar. Tap the bar weight to change it.")
                         } else if load.perSide.isEmpty {
                             Text("Just the \(load.bar.clean)kg bar.")
                         } else {
@@ -337,14 +337,16 @@ struct GymEditView: View {
         }
         // Plates and exercises are edited on their own pages: pick up their changes.
         .onChange(of: gym) { _, new in if let new { GymStore.save(new) } }
-        .confirmationDialog("Delete \(gym?.name ?? "gym")?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                GymStore.delete(id)
-                gym = nil
-                dismiss()
+        .overlay {
+            if confirmDelete {
+                ConfirmCard(title: "Delete gym",
+                            message: "\(gym?.name ?? "This gym") and its plates, steps and exercises are deleted. Workouts done there stay in History.",
+                            action: "Delete") {
+                    GymStore.delete(id)
+                    gym = nil
+                    dismiss()
+                } onCancel: { confirmDelete = false }
             }
-        } message: {
-            Text("Workouts done there stay in History.")
         }
     }
 

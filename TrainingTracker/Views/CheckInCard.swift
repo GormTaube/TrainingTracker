@@ -48,6 +48,9 @@ enum CheckIn {
     private static let key = "checkin.week"
 
     /// True once per new week, until the card is closed.
+    /// Off until the weekly check-in is designed (Gorm parked it, 20 Dec).
+    static let enabled = false
+
     static func isDue(now: Date = .now) -> Bool {
         var calendar = Calendar.current
         calendar.firstWeekday = 2

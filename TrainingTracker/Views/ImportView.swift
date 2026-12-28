@@ -44,10 +44,10 @@ struct ImportView: View {
                         .padding(.top, 12)
 
                     section("Workouts", top: 32) {
-                        fileButton(setRows.isEmpty ? "Click to add a file" : workoutFile, kind: .workouts)
+                        fileButton(setRows.isEmpty ? "Tap to add a file" : workoutFile, kind: .workouts)
                     }
                     section("Body tracker", top: 32) {
-                        fileButton(bodyRows.isEmpty ? "Click to add a file" : bodyFile, kind: .body)
+                        fileButton(bodyRows.isEmpty ? "Tap to add a file" : bodyFile, kind: .body)
                     }
                     // Sketch "09 Settings 2": the newest import can be taken out again.
                     if setRows.isEmpty && bodyRows.isEmpty, let lastImport {
@@ -413,7 +413,7 @@ struct ConfirmCard: View {
 
             VStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).type(.mono(16)).buildIn(0, shown: shown)
+                    Text(title.uppercased()).type(.mono(16)).buildIn(0, shown: shown)
                     Text(message)
                         .font(Theme.rounded(16)).tracking(0.16)
                         .lineSpacing(4)

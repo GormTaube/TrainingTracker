@@ -11,7 +11,7 @@ struct TrainingTrackerApp: App {
 
     /// What the app draws in: the Appearance setting, or the phone's own setting.
     private var drawnScheme: ColorScheme {
-        appearance.colorScheme
+        appearance.effective.colorScheme
             ?? (UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light)
     }
 
@@ -30,7 +30,7 @@ struct TrainingTrackerApp: App {
             // The status bar follows the window's colour scheme, so the window goes dark while
             // the menu is open; the app itself keeps drawing in the scheme it was in.
             .modifier(PinColorScheme(scheme: menuOpen ? drawnScheme : nil))
-            .preferredColorScheme(menuOpen ? .dark : appearance.colorScheme)
+            .preferredColorScheme(menuOpen ? .dark : appearance.effective.colorScheme)
             .task {
                 try? await Task.sleep(for: .seconds(1.2))
                 withAnimation(.easeOut(duration: 0.4)) { showSplash = false }

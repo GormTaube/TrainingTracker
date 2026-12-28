@@ -197,7 +197,19 @@ struct ActiveWorkoutView: View {
             if showEnd {
                 EndWorkoutCard(isPresented: $showEnd, style: endStyle, start: start,
                                setCount: workout.sets.filter(\.isDone).count,
-                               gymName: workout.gymName, onEnd: onFinish)
+                               gymName: workout.gymName, onEnd: onFinish,
+                               onDiscard: { confirmFinish = true })
+            }
+            if confirmFinish {
+                let count = workout.sets.filter(\.isDone).count
+                ConfirmCard(title: "Discard workout",
+                            message: "The \(count) logged \(count == 1 ? "set is" : "sets are") deleted. Nothing is saved to History or Apple Health.",
+                            action: "Discard") {
+                    confirmFinish = false
+                    restTimer.stop()
+                    context.delete(workout)
+                    try? context.save()
+                } onCancel: { confirmFinish = false }
             }
         }
         .onAppear {
@@ -209,15 +221,6 @@ struct ActiveWorkoutView: View {
                 Self.pickerShown.insert(id)
                 showPicker = true
             }
-        }
-        .confirmationDialog("End workout?", isPresented: $confirmFinish, titleVisibility: .visible) {
-            Button("Finish and save") { onFinish() }
-            Button("Discard workout", role: .destructive) {
-                restTimer.stop()
-                context.delete(workout)
-                try? context.save()
-            }
-            Button("Keep going", role: .cancel) {}
         }
     }
 }

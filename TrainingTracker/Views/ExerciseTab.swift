@@ -395,6 +395,8 @@ struct ExerciseEditCard: View {
     @Environment(\.modelContext) private var context
     @State private var expanded = false
     @State private var showNewVariant = false
+    /// The variant whose trash icon was tapped, waiting for the confirm card.
+    @State private var deletingVariant: Variant?
     /// Read so the step redraws when it's saved on the current gym.
     @AppStorage(GymStore.listKey) private var gymsData = Data()
 
@@ -426,7 +428,7 @@ struct ExerciseEditCard: View {
                         VStack(alignment: .leading, spacing: 24) {
                             row("Standard", icon: nil) {}
                             ForEach(exercise.sortedVariants) { variant in
-                                row(variant.name, icon: .delete) { context.delete(variant) }
+                                row(variant.name, icon: .delete) { deletingVariant = variant }
                             }
                             Button { showNewVariant = true } label: {
                                 HStack(spacing: 6) {
@@ -492,6 +494,21 @@ struct ExerciseEditCard: View {
             }
         }
         .onAppear { withAnimation(CardMotion.open) { expanded = true } }
+        .overlay {
+            // 28 Dec run-through: the trash icon used to delete at once.
+            if let variant = deletingVariant {
+                let count = variant.sets.count
+                ConfirmCard(title: "Delete variant",
+                            message: count == 0
+                                ? "\(variant.name) is removed from \(exercise.name)."
+                                : "\(variant.name) is removed. The \(count) \(count == 1 ? "set" : "sets") logged with it move to Standard.",
+                            action: "Delete") {
+                    context.delete(variant)
+                    try? context.save()
+                    deletingVariant = nil
+                } onCancel: { deletingVariant = nil }
+            }
+        }
         .sheet(isPresented: $showNewVariant) { VariantEditView(exercise: exercise) }
     }
 

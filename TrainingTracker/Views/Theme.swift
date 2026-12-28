@@ -97,6 +97,13 @@ enum Appearance: String, CaseIterable, Identifiable {
     case system = "System", day = "Day", night = "Night"
     var id: String { rawValue }
 
+    /// Night isn't designed yet (Gorm, 28 Dec: hide it for now). Until then the app is always Day
+    /// and Settings has no Appearance row.
+    static let nightReady = false
+
+    /// What the app actually draws in.
+    var effective: Appearance { Self.nightReady ? self : .day }
+
     var colorScheme: ColorScheme? {
         switch self {
         case .system: nil
