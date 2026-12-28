@@ -119,7 +119,7 @@ enum GymSettings {
     static func step(for name: String) -> Double {
         // A step set for this exercise at the current gym comes first.
         if let own = GymStore.current?.exercises[name]?.step { return own }
-        switch equipment(for: name) {
+        return switch equipment(for: name) {
         case .barbell, .other: barbellStep
         case .dumbbell: dumbbellStep
         case .machine: machineStep

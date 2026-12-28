@@ -52,7 +52,7 @@ struct EndWorkoutCard: View {
     private var message: String {
         // Nothing logged: the workout isn't kept (TodayView.finish drops it), so say so.
         if setCount == 0 { return "Nothing is logged, so this workout won't be saved." }
-        switch style {
+        return switch style {
         case .fromCircle: "Unlogged sets are dropped."
         case .duration: "Ending now drops unlogged sets."
         case .allSetsDone: "Every planned set is logged. Well done!"
