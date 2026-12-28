@@ -90,6 +90,7 @@ struct SettingsView: View {
                     .padding(.horizontal, Theme.margin)
                     .padding(.bottom, 32)
                 }
+                .scrollFade()
             }
             .foregroundStyle(Theme.ink)
             .background(Theme.background.ignoresSafeArea())

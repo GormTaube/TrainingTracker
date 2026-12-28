@@ -72,6 +72,7 @@ struct PlanView: View {
                         }
                     .padding(.bottom, 40)
                 }
+                .scrollFade()
             }
             .padding(.horizontal, Theme.margin)
             .foregroundStyle(Theme.ink)
@@ -344,6 +345,7 @@ struct SplitPreviewView: View {
             ScrollView {
                 if let draft { content(draft) }
             }
+            .scrollFade()
             .overlay(alignment: .bottom) { BottomFade() }
 
             if edited {
@@ -642,6 +644,7 @@ struct PlanEditView: View {
                 }
                 .padding(.bottom, 60)
             }
+            .scrollFade()
             .scrollDisabled(dragging != nil)
             .overlay(alignment: .bottom) { BottomFade() }
             bottomPill
@@ -953,6 +956,7 @@ struct PlanWorkoutView: View {
                 }
                 .padding(.bottom, 60)
             }
+            .scrollFade()
             .scrollDisabled(dragging != nil)
         }
         .padding(.horizontal, Theme.margin)

@@ -56,6 +56,7 @@ struct ProfileView: View {
                     }
                     .padding(.horizontal, Theme.margin)
                 }
+                .scrollFade()
             }
             .foregroundStyle(Theme.ink)
             .background(Theme.background.ignoresSafeArea())
@@ -182,6 +183,7 @@ struct MeasurementEntryView: View {
                 }
                 .padding(.bottom, 32)
             }
+            .scrollFade()
             Button("Save") { save() }
                 .buttonStyle(PillButtonStyle())
                 .padding(.bottom, Theme.bottomInset)

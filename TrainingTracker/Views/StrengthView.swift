@@ -107,6 +107,7 @@ struct StrengthView: View {
                 }
                 .padding(.bottom, 60)
             }
+            .scrollFade()
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)

@@ -42,6 +42,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .card{position:absolute;border-radius:40px;box-shadow:var(--lift)}
 .scroll{position:absolute;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
 .scroll::-webkit-scrollbar{display:none}
+.scroll.sc{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 32px);mask-image:linear-gradient(to bottom,transparent 0,#000 32px)}
 .rel{position:relative}
 .fade{transition:opacity .35s}
 /* timer plate */
@@ -244,7 +245,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v95 · 28 Dec 17:47).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v96 · 28 Dec 21:09).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -379,8 +380,8 @@ function logger(){
  <div class="lw a" style="pointer-events:none;left:0;top:${DY}px;width:393px;height:${748-DY}px">
  ${t('r16',17,212,'Weight')}${lbMach()?`<button class="a r12" data-act="lbsw" style="left:80px;top:212px;height:16px;opacity:.6">${lbOn()?Math.round(S.weight/0.45359237)+' lb':'kg steps'}</button>`:''}${ibtn('minus',17,240,56,'w-','Less weight')}${numField('w',236,lbOn()?fmt1(Math.round(S.weight)):fmt1(S.weight))}${ibtn('plus',321,240,56,'w+','More weight')}
  ${t('r16',17,324,'Reps')}${ibtn('minus',17,352,56,'r-','Fewer reps')}${numField('r',348,S.reps)}${ibtn('plus',321,352,56,'r+','More reps')}
- ${line(436)}${t('r16',17,460,'Sets')}${ibtn('import',353,456,24,'import','Import sets')}
- <div class="scroll" style="left:0;top:500px;width:393px;height:${248-DY-(pdone?88:0)}px"><div class="rel" style="height:${8+56*g.sets.length}px">${sets}</div></div></div>
+ ${line(436)}
+ <div class="scroll" style="left:0;top:437px;width:393px;height:${311-DY-(pdone?88:0)}px"><div class="rel" style="height:${71+56*g.sets.length}px">${t('r16',17,23,'Sets')}${ibtn('import',353,19,24,'import','Import sets')}<div style="position:absolute;left:0;top:63px;width:393px">${sets}</div></div></div></div>
  ${pdone?`<button class="pill big m32" data-act="logset" style="top:668px;background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Log extra set</button>`+(S.w.groups.some(G=>G.sets.some(x=>!x.done))?'<button class="pill big m32" data-act="nextex">Next exercise</button>':'<button class="pill big m32" data-act="finishw">Finish workout</button>'):'<button class="pill big m32" data-act="logset">Log set</button>'}</div>`;}
 function aimCard(){
  const g=S.w.groups[S.cur],l=LAST[g.name];
@@ -977,10 +978,11 @@ function aimLayer(){
  ${st(4,`<button class="a m16" data-act="aimsets" style="left:32px;top:310px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Add sets</button>`)}
  </div></div></div>`;}
 // ---------- render
+document.addEventListener('scroll',e=>{const el=e.target;if(el&&el.classList&&el.classList.contains('scroll'))el.classList.toggle('sc',el.scrollTop>1);},true);
 function render(){
  renderCore();
  if(S.scr==='logger'&&S.w&&S.w.groups[S.cur]){const g=S.w.groups[S.cur];let k=-1;g.sets.forEach((x,i)=>{if(x.done)k=i;});
-  if(k>=0){document.querySelectorAll('.scroll').forEach(el=>{if(el.style.top==='500px'){const vis=el.clientHeight,b=8+56*(k+1);el.scrollTop=Math.max(0,b-vis);}});}}
+  if(k>=0){document.querySelectorAll('.scroll').forEach(el=>{if(el.style.top==='437px'){const vis=el.clientHeight,b=71+56*(k+1);el.scrollTop=Math.max(0,b-vis);}});}}
 }
 function renderCore(){
  if(S.scr!==RS){DEEP[S.scr]=0;RS=S.scr;}
@@ -1037,7 +1039,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver" data-act="fresh">v95 · 28 Dec 17:47${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark)+`<div id="ver" data-act="fresh">v96 · 28 Dec 21:09${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();

@@ -83,6 +83,7 @@ struct ExercisesView: View {
                         }
                         .padding(.bottom, 40)
                     }
+                    .scrollFade()
                     .overlay {
                         if all.isEmpty {
                             VStack(spacing: 16) {
@@ -143,6 +144,7 @@ struct ExercisesView: View {
             .padding(.top, 32)
             .padding(.bottom, 40)
         }
+        .scrollFade()
         .scrollDismissesKeyboard(.immediately)
     }
 
@@ -307,6 +309,7 @@ struct ExerciseDetailView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 40)
                 }
+                .scrollFade()
             }
             .padding(.horizontal, Theme.margin)
             .foregroundStyle(Theme.ink)

@@ -325,6 +325,7 @@ struct GymEditView: View {
                     }
                     .padding(.bottom, 40)
                 }
+                .scrollFade()
             }
         }
         .padding(.horizontal, Theme.margin)
@@ -418,6 +419,7 @@ struct GymExercisesView: View {
                 }
                 .padding(.bottom, 40)
             }
+            .scrollFade()
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)
@@ -477,6 +479,7 @@ struct GymEquipmentView: View {
                 }
                 .padding(.bottom, 40)
             }
+            .scrollFade()
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)
@@ -539,6 +542,7 @@ struct PlatesView: View {
                 }
                 .padding(.top, 24)
             }
+            .scrollFade()
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)
@@ -614,6 +618,7 @@ struct NearbyGymsView: View {
                 .padding(.top, 16)
                 .padding(.bottom, 40)
             }
+            .scrollFade()
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)

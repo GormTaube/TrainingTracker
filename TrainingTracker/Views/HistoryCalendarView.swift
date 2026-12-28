@@ -55,6 +55,7 @@ struct HistoryCalendarView: View {
                     .padding(.horizontal, Theme.margin)
                     .padding(.bottom, 40)
                 }
+                .scrollFade()
             }
             .foregroundStyle(Theme.ink)
             .background(Theme.background.ignoresSafeArea())

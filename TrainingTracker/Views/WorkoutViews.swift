@@ -113,6 +113,7 @@ struct ActiveWorkoutView: View {
                     }
                     .padding(.bottom, 120)
                 }
+                .scrollFade()
             }
             .padding(.horizontal, Theme.margin)
 
@@ -558,13 +559,9 @@ struct ExerciseLogView: View {
             })
             .typingDim(typingField != nil)
 
-            // Gorm (21 Dec): with the plate stack on, the sets got too little room. Everything
-            // between the header and Log set scrolls as one, so the stack and steppers move up
-            // out of the way; it only scrolls when it doesn't fit.
-            // Gorm (28 Dec): the last logged set is always in view: on open and after each log
-            // the list scrolls so it sits at the bottom of the visible area.
-            ScrollViewReader { proxy in
-            ScrollView {
+            // Gorm (28 Dec): weight and reps stay put; only Sets and its rows scroll, up under the
+            // divider above Sets (with the shared top fade). The last logged set is always in
+            // view: on open and after each log the list scrolls so it sits just above the pills.
             VStack(alignment: .leading, spacing: 0) {
             ExerciseTitleRow(title: group.title, category: exercise.category?.name) {
                 if aim != nil {
@@ -657,9 +654,14 @@ struct ExerciseLogView: View {
             }
             .padding(.top, 52)
             .padding(.bottom, 28)
+            }
 
-            Group {
             Hairline()
+                .typingDim(typingField != nil)
+
+            ScrollViewReader { proxy in
+            ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
 
             // Figma: "Sets" at y 460, 24 pt import icon ending at x 377, top at y 456.
             HStack(spacing: 0) {
@@ -685,9 +687,9 @@ struct ExerciseLogView: View {
             }
             .typingDim(typingField != nil)
             }
-            }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
+            .scrollFade()
             .onAppear { scrollToLastLogged(group, proxy, animated: false) }
             .onChange(of: group.sets.filter(\.isDone).count) { scrollToLastLogged(group, proxy, animated: true) }
             }

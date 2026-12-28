@@ -79,6 +79,7 @@ struct ExercisePickerView: View {
                         }
                     }
                 }
+                .scrollFade()
                 .overlay {
                     if all.isEmpty {
                         Text("No exercises yet. Tap + to make one, or import from FitNotes 2 in Settings.")
@@ -420,6 +421,7 @@ struct ExerciseEditView: View {
                 }
                 .padding(.bottom, 32)
             }
+            .scrollFade()
             .scrollDismissesKeyboard(.interactively)
 
             VStack(spacing: 8) {

@@ -99,6 +99,7 @@ struct ImportView: View {
                 .padding(.horizontal, Theme.margin)
                 .padding(.bottom, 120)
             }
+            .scrollFade()
 
             Button(isImporting ? "Importing…" : "Import") { runImport() }
                 .buttonStyle(PillButtonStyle())

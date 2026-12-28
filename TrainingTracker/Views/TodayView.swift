@@ -543,6 +543,7 @@ struct WorkoutSummaryView: View {
                 .padding(.horizontal, 48)
                 .padding(.bottom, fixing ? 140 : 32)
             }
+            .scrollFade()
         }
         .overlay(alignment: .bottom) {
             if fixing {

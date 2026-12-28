@@ -403,3 +403,35 @@ extension View {
         }
     }
 }
+
+/// Gorm (28 Dec): content that scrolls up under a divider fades out over the top 32 pt
+/// instead of being cut hard at the line. The fade only shows once the content has moved,
+/// so a list at rest is fully visible.
+struct ScrollFade: ViewModifier {
+    var height: CGFloat = 32
+    @State private var scrolled = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { geo in
+                geo.contentOffset.y + geo.contentInsets.top > 1
+            } action: { _, isScrolled in
+                withAnimation(.easeOut(duration: 0.15)) { scrolled = isScrolled }
+            }
+            .mask {
+                VStack(spacing: 0) {
+                    ZStack {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                        Rectangle().fill(.black).opacity(scrolled ? 0 : 1)
+                    }
+                    .frame(height: height)
+                    Rectangle().fill(.black)
+                }
+            }
+    }
+}
+
+extension View {
+    /// Soft top edge for a scroll area under a divider (see ScrollFade).
+    func scrollFade() -> some View { modifier(ScrollFade()) }
+}

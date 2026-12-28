@@ -64,6 +64,7 @@ struct AddExerciseSheet: View {
                     .padding(.top, 36)
                     .padding(.bottom, 48)
                 }
+                .scrollFade()
                 .scrollIndicators(.hidden)
             }
             .padding(.horizontal, 32)
