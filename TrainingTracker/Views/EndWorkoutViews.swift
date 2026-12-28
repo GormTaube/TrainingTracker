@@ -31,8 +31,8 @@ struct EndWorkoutCard: View {
     /// Gym row adds 70 pt (Location label + name).
     private var extra: CGFloat { showsGym ? 70 : 0 }
     private var showsDiscard: Bool { onDiscard != nil && setCount > 0 && style != .allSetsDone }
-    /// "Discard workout" text 24 pt under the pills, still 32 pt above the card's bottom.
-    private var discardExtra: CGFloat { showsDiscard ? 40 : 0 }
+    /// "Discard workout" (32 pt row) 16 pt under the pills, still 32 pt above the card's bottom.
+    private var discardExtra: CGFloat { showsDiscard ? 48 : 0 }
     private var cardHeight: CGFloat { 340 + extra + discardExtra }
     /// Card bottom 596 on the 852 pt frame, kept as a distance from the bottom.
     private var bottomGap: CGFloat { 852 - 596 }

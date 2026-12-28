@@ -96,10 +96,10 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @keyframes pkin{from{opacity:0;transform:translateY(-8px);filter:blur(3px)}}
 #al .dimL{top:121px}
 #el .plate{top:64px;width:40px;height:40px;border-radius:20px;background:var(--sage);color:var(--ink);opacity:0;box-shadow:var(--flat)}
-#el.open .plate{top:57px;width:361px;height:610px;border-radius:40px;opacity:1;box-shadow:var(--lift)}
+#el.open .plate{top:57px;width:361px;height:650px;border-radius:40px;opacity:1;box-shadow:var(--lift)}
 #el .plate{transition:width .6s var(--spring),height .6s var(--spring),top .6s var(--spring),border-radius .6s var(--spring),opacity .14s linear,box-shadow .5s ease-out}
 #el.closing .plate{transition:width .36s var(--close) .05s,height .36s var(--close) .05s,top .36s var(--close) .05s,border-radius .36s var(--close) .05s,opacity .14s linear .3s,box-shadow .25s ease-in}
-#el .inner{position:absolute;right:0;top:0;width:361px;height:538px}
+#el .inner{position:absolute;right:0;top:0;width:361px;height:650px}
 #el .ghost{position:absolute;left:337px;top:64px;width:40px;height:40px;transition:opacity .14s linear;color:var(--ink)}
 #el.open .ghost{opacity:0}#el.closing .ghost{opacity:1;transition:opacity .14s linear .3s}
 .exchart.draw path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1s cubic-bezier(.3,.7,.3,1) .15s forwards}
@@ -148,7 +148,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #cl.open .rise.p{box-shadow:none}
 /* Gorm 21 Dec: the end card grows out of the Accent circle (x 16, y 756) to 361 x 310 at y 271 */
 #cl .ecard{position:absolute;left:16px;top:756px;width:80px;height:80px;border-radius:40px;overflow:hidden;background:var(--acc);color:var(--bg);box-shadow:var(--flat);transition:top .55s var(--spring),width .55s var(--spring),height .55s var(--spring),box-shadow .5s ease-out}
-#cl.open .ecard{top:256px;width:361px;height:340px;box-shadow:var(--lift)}
+#cl.open .ecard{top:var(--et,256px);width:361px;height:var(--eh,340px);box-shadow:var(--lift)}
 #cl.closing .ecard{transition:top .34s var(--close),width .34s var(--close),height .34s var(--close),box-shadow .2s}
 #cl.closing .rise{transition:transform .3s var(--close),opacity .22s ease-in .06s,box-shadow .2s ease-in}
 #cl .dimL.dark{background:color-mix(in srgb,var(--ink) 70%,transparent)}
@@ -233,7 +233,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v89 · 28 Dec 14:02).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v90 · 28 Dec 15:29).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -282,7 +282,7 @@ function today(){
  ${(S.gyms||[]).length?infoRow(336,'gympick','Gym',S.gym!=null&&S.gyms[S.gym]?esc(S.gyms[S.gym].n):'No gym',S.gymAuto?'Picked by your location':'Tap to change'):''}
  ${todayPlan()}</div>`;}
 function maybeCheckin(){if(S.checkSeen||S.scr!=='today'||S.ov)return;S.checkSeen=true;setTimeout(()=>{if(S.scr==='today'&&!S.ov&&!S.menu)openOv('checkin');},900);}
-function todayPlan(){const P=S.plan;if(!P)return `<button class="a" data-act="go:Plan" style="left:0;top:604px;width:393px;height:84px">${t('r16',16,0,'Today')}${t('r32',16,32,'No plan set')}${t('r12',16,72,'Click to setup a plan')}</button><button class="pill big m32" data-act="start">Start a workout</button>`;
+function todayPlan(){const P=S.plan;if(!P)return `<button class="a" data-act="go:Plan" style="left:0;top:604px;width:393px;height:84px">${t('r16',16,0,'Today')}${t('r32',16,32,'No plan set')}${t('r12',16,72,'Tap to set up a plan')}</button><button class="pill big m32" data-act="start">Start a workout</button>`;
  const w=pnext(P),rest=restDay(P),lines=Math.ceil(w.n.length*30/361),top=696-64*Math.max(1,lines)-28;
  return `<div class="a" style="left:0;top:${top}px;width:393px;height:${696-top}px">${t('r16',16,0,'Today')}${rest?tr('r16',377,0,'Next workout '+nextDay(P)):t('r16',139,0,w.it.length+' exercises')+tr('r16',377,0,w.it.reduce((a,x)=>a+x.s,0)+' sets')}${t('r64',16,28,rest?'Rest day':w.n,'white-space:normal;width:361px;line-height:64px;text-align:left')}</div><button class="pill big m32" data-act="pstart">${rest?'Workout anyway':'Start now'}</button>`;}
 function elapsedText(){const e=Math.max(0,Math.round(now()-S.w.start));return Math.floor(e/3600)+':'+String(Math.floor(e/60)%60).padStart(2,'0')+':'+String(e%60).padStart(2,'0');}
@@ -295,7 +295,7 @@ function menu(){
 function profile(){
  const rows=[['Weight','22 Oct','78.2kg','−0.2kg'],['Height','4 May 2023','166cm','±0'],['Lean body mass','','No data','±0']];
  return `<div class="scr">${hdr('Tracking',ibtn('menu',337,64,40,'menu','Menu'))}
- ${rows.map((r,k)=>t('r12',16,152+84*k,r[0])+t('r12',139,152+84*k,r[1])+tr('r12',377,152+84*k,'Trend')+t('m32',16,172+84*k,r[2])+tr('m32',377,172+84*k,r[3])).join('')}${line(404)}${infoRow(428,'strength','Compare','Strength','Squat, bench and deadlift against other lifters')}</div>`;}
+ ${rows.map((r,k)=>t('r12',16,152+84*k,r[0])+t('r12',139,152+84*k,r[1])+tr('r12',377,152+84*k,'Trend')+t('m32',16,172+84*k,r[2])+tr('m32',377,172+84*k,r[3])+`<button class="a" data-act="measure:${k}" aria-label="Add ${r[0]}" style="left:0;top:${144+84*k}px;width:393px;height:68px"></button>`).join('')}${line(404)}${infoRow(428,'strength','Compare','Strength','Squat, bench and deadlift against other lifters')}</div>`;}
 /* Tracking > Strength: OpenIPF percentiles, men 40-49, -83 kg class (real tables) */
 const OPL={squat:{n:1830,p:[113.4,125,137.5,145,150,160,162.5,170,172.5,177.5,180,185,190,195,200,205,210,220,235]},bench:{n:2679,p:[85,95,100,105,110,112.5,117.5,120,125,127.5,130,132.5,135,140,142.5,147.5,152.5,160,170]},deadlift:{n:1888,p:[142.5,160,170,175,182.5,190,195,200,204.2,207.5,212.5,217.5,220,227.5,230,237.5,245,255,265]}};
 function pctOf(kg,p){if(kg<p[0])return Math.floor(5*kg/p[0]);if(kg>=p[18])return kg>p[18]?99:95;for(let i=1;i<19;i++)if(kg<p[i]){const tt=(kg-p[i-1])/(p[i]-p[i-1]||1);return Math.round(5*i+5*tt);}return 95;}
@@ -564,18 +564,19 @@ function peditScr(){const P=S.plan;let h=`<input class="a m32 pname" spellcheck=
 /* End cards (28 Dec export): END WORKOUT (Accent, from the X circle: End now on Base A + outlined Cancel),
    WORKOUT (sage, from tapping the elapsed time) and WORKOUT DONE (sage, once every planned set is logged),
    both End now + outlined Continue. Same 340 pt plate, bottom y 596; with a gym, a Gym row adds 70 pt. */
-function endCard(){const el=Math.max(0,Math.round(now()-S.w.start)),n=S.w.groups.reduce((a,g)=>a+g.sets.filter(x=>x.done).length,0),k=S.endKind||'circle',sage=k!=='circle';
+function endCard(){const el=Math.max(0,Math.round(now()-S.w.start)),n=S.w.groups.reduce((a,g)=>a+g.sets.filter(x=>x.done).length,0),k=S.endKind||'circle',sage=k!=='circle',dsc=n>0&&k!=='auto';
  const dur=Math.floor(el/3600)+':'+String(Math.floor(el/60)%60).padStart(2,'0')+':'+String(el%60).padStart(2,'0');
- const gym=sage&&S.w.gym?S.w.gym:'',ex=gym?70:0,H=340+ex;
- const title={circle:'END WORKOUT',dur:'WORKOUT',auto:'WORKOUT DONE'}[k],msg={circle:'Unlogged sets are dropped.',dur:'Ending now drops unlogged sets.',auto:'Every planned set is logged. Well done!'}[k];
+ const gym=sage&&S.w.gym?S.w.gym:'',ex=gym?70:0,H=340+ex+(dsc?48:0);
+ const title={circle:'END WORKOUT',dur:'WORKOUT',auto:'WORKOUT DONE'}[k],msg=n===0?"Nothing is logged, so this workout won't be saved.":{circle:'Unlogged sets are dropped.',dur:'Ending now drops unlogged sets.',auto:'Every planned set is logged. Well done!'}[k];
  const pb=(y,a,l,st2)=>`<button class="a m16" data-act="${a}" style="left:32px;top:${y}px;width:297px;height:48px;border-radius:16px;${st2}">${l}</button>`;
  const inner=st(0,t('m16',32,34,title)+ibtn('close',301,20,40,'closeov','Close'))+st(1,t('r16',32,83,msg))
   +st(2,t('r12',32,144,'Duration')+t('m32',32,162,dur)+t('r12',247,144,'Sets')+t('m32',247,162,''+n)+(gym?t('r12',32,214,'Gym')+t('m32',32,232,esc(gym)):''))
   +st(3,sage?pb(204+ex,'endnow','End now','background:var(--ink);color:var(--bg)')+pb(260+ex,'closeov','Continue','box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)')
-            :pb(204,'endnow','End now','background:var(--bg);color:var(--acc)')+pb(260,'closeov','Cancel','box-shadow:inset 0 0 0 1px var(--bg);color:var(--bg)'));
+            :pb(204,'endnow','End now','background:var(--bg);color:var(--acc)')+pb(260,'closeov','Cancel','box-shadow:inset 0 0 0 1px var(--bg);color:var(--bg)'))
+  +(dsc?st(3,`<button class="a m16" data-act="discardask" style="left:32px;top:${324+ex}px;width:297px;height:32px">Discard workout</button>`):'');
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>`+(sage
   ?`<div class="card rise" style="left:16px;top:${596-H}px;width:361px;height:${H}px;background:var(--sage);color:var(--ink)">${inner}</div>`
-  :`<div class="ecard"><div style="position:absolute;left:0;top:0;width:361px;height:340px">${inner}</div></div>`)+`</div>`;}
+  :`<div class="ecard" style="--eh:${H}px;--et:${596-H}px"><div style="position:absolute;left:0;top:0;width:361px;height:${H}px">${inner}</div></div>`)+`</div>`;}
 function stopCard(){return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
  <div class="card rise" style="left:16px;top:494px;width:361px;height:342px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'STOP USING THIS PLAN'))}
  ${st(1,`<div class="a r16" style="left:32px;top:72px;width:297px;line-height:20px;white-space:normal">${esc(S.plan.n)} is kept under My splits. The Workout page goes back to a free workout.<br><br>Logged workouts stay.</div>`)}
@@ -676,7 +677,7 @@ function todayLink(C){const v=C.y*12+C.m,t=TODAY.y*12+TODAY.m;if(v===t)return ''
 function calToday(){const C=S.cal,dir=Math.sign((TODAY.y*12+TODAY.m)-(C.y*12+C.m));calChange(()=>{C.y=TODAY.y;C.m=TODAY.m;C.s={...TODAY};},dir);}
 function calMonth(dir){calChange(()=>{const C=S.cal;C.m+=dir;if(C.m<0){C.m=11;C.y--;}if(C.m>11){C.m=0;C.y++;}},dir);}
 function exercisesScr(){const {h,y}=groupList('x','xopen');
- return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:history','Back')}${ibtn('search',289,64,40,'noop','Search')}${ibtn('plus',337,64,40,'noop','New exercise')}${line(120,1)}${t('r12',16,144,'Exercises')}${t('m16',16,172,'162 exercises')}${line(220)}
+ return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:history','Back')}${ibtn('search',289,64,40,'noop','Search')}${ibtn('plus',337,64,40,'newex','New exercise')}${line(120,1)}${t('r12',16,144,'Exercises')}${t('m16',16,172,'162 exercises')}${line(220)}
  <div class="scroll" style="left:0;top:220.5px;width:393px;height:631px"><div class="rel" style="height:${y-121+40}px;top:-121px">${h}</div></div></div>`;}
 // sample numbers per exercise, steady so the page looks the same each visit
 function exData(name,vi){let x=0;for(const ch of name+vi)x=(x*31+ch.charCodeAt(0))%9973;const rnd=()=>{x=(x*1103+12345)%9973;return x/9973;};
@@ -703,11 +704,11 @@ function editLayer(){const [c,k]=S.ex,name=LIB[c][k][0],vn=LIB[c][k][1]?VARIANT[
  <div class="ghost">${icon('edit',0,0,40)}</div>
  <div class="plate"><div class="inner">
  ${st(0,ibtn('close',301,20,40,'closeedit','Close'))}${st(1,t('m16',32,32,'Edit')+t('m16',32,52,name.toUpperCase()))}
- ${st(2,t('r12',32,101,'Variants')+vars.map((v,i)=>t('m16',32,129+40*i,v)+ibtn('delete',305,125+40*i,24,'noop','Delete variant')).join('')+`<button class="a" data-act="noop" style="left:32px;top:${129+40*vars.length}px;width:120px;height:24px">${icon('plus',0,0,16)}${t('r16',22,0,'Add')}</button>`)}
+ ${st(2,t('r12',32,101,'Variants')+vars.map((v,i)=>t('m16',32,129+40*i,v)+(i?ibtn('delete',305,125+40*i,24,'varask:'+v,'Delete variant'):'')).join('')+`<button class="a" data-act="newvar" style="left:32px;top:${129+40*vars.length}px;width:120px;height:24px">${icon('plus',0,0,16)}${t('r16',22,0,'Add')}</button>`)}
  ${st(3,t('r12',32,253,'Weight step')+t('m16',32,281,fmt1(S.exStep||exStepOf(name)).replace('.0','')+'kg')+ibtn('minus',241,265,40,'stp-','Smaller step')+ibtn('plus',289,265,40,'stp+','Bigger step'))}
  ${st(4,t('r12',32,333,'Best')+`<button class="a" data-act="exclear:records" style="left:32px;top:353px;width:297px;height:32px">${t('m16',0,8,'Clear records')}${icon('reset',273,4,24)}</button>`)}
- ${st(5,t('r12',32,413,'History')+`<button class="a" data-act="exclear:history" style="left:32px;top:433px;width:297px;height:32px">${t('m16',0,8,'Clear history')}${icon('reset',273,4,24)}</button>`)}
- ${st(6,`<button class="a m16" data-act="closeedit" style="left:32px;top:530px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button>`)}
+ ${st(5,t('r12',32,413,'History')+`<button class="a" data-act="exclear:history" style="left:32px;top:433px;width:297px;height:32px">${t('m16',0,8,'Clear history')}${icon('reset',273,4,24)}</button><button class="a" data-act="exdelask" style="left:32px;top:473px;width:297px;height:32px;color:var(--acc)">${t('m16',0,8,'Delete exercise')}${icon('delete',273,4,24)}</button>`)}
+ ${st(6,`<button class="a m16" data-act="closeedit" style="left:32px;top:570px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button>`)}
  </div></div></div>`;}
 /* Replace plan: same bottom card as Clear, the new split starts right away on the Workout page */
 function replaceCard(){const D=S.draft,first=D.w[0]?D.w[0].n:'its first workout';
@@ -723,6 +724,49 @@ function confirmCard(what){const T=what==='records'?'Clear records':'Clear histo
  <div class="card rise" style="left:16px;top:494px;width:361px;height:342px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,T.toUpperCase()))}
  ${st(1,`<div class="a r16" style="left:32px;top:72px;width:297px;line-height:20px;white-space:normal">${body}<br><br>Once cleared they can’t be restored.</div>`)}
  ${st(2,`<button class="a m16" data-act="doclear:${what}" style="left:32px;top:206px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Clear</button>`)}${st(3,`<button class="a m16" data-act="closeov" style="left:32px;top:262px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button>`)}</div></div>`;}
+/* 28 Dec run-through: one sage confirm card for every "are you sure" (same as Clear records) */
+function gCard(){const G=S.gc||{};
+ return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
+ <div class="card rise" style="left:16px;top:494px;width:361px;height:342px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,G.T.toUpperCase()))}
+ ${st(1,`<div class="a r16" style="left:32px;top:72px;width:297px;line-height:20px;white-space:normal">${G.body}</div>`)}
+ ${st(2,`<button class="a m16" data-act="${G.act}" style="left:32px;top:206px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">${G.label}</button>`)}${st(3,`<button class="a m16" data-act="closeov" style="left:32px;top:262px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button>`)}</div></div>`;}
+function askG(T,body,label,act){S.gc={T,body,label,act};const go=()=>setTimeout(()=>openOv('gcard'),0);if(S.ov)closeOv(go);else if(S.editOpen)closeLayer('editOpen',go);else go();}
+/* Default rest timer: sage card, Mono 32 time between 56 pt − / + in 15 s steps */
+function restCard(){const v=S.restDef||120,mm=Math.floor(v/60)+':'+String(v%60).padStart(2,'0');
+ return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
+ <div class="card rise" style="left:16px;top:446px;width:361px;height:390px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'DEFAULT REST TIMER'))}
+ ${st(1,t('r16',32,72,'New exercises start with this rest. Each exercise can have its own.','width:297px;white-space:normal;line-height:20px'))}
+ ${st(2,ibtn('minus',32,134,56,'rest:-15','Less')+`<div class="a m32" id="restv" style="left:88px;top:146px;width:185px;text-align:center">${mm}</div>`+ibtn('plus',273,134,56,'rest:15','More'))}
+ ${st(3,`<button class="a m16" data-act="closeov" style="left:32px;top:254px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button><button class="a m16" data-act="closeov" style="left:32px;top:310px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button>`)}</div></div>`;}
+/* First run: what WERKS is and three ways in */
+function welcomeScr(){return `<div class="scr">${hdr('WERKS',ibtn('close',337,64,40,'wclose','Close'))}
+ ${t('r16',16,144,'Log your sets, follow a plan and see what you lift grow.','width:361px;white-space:normal;line-height:20px')}
+ ${infoRow(204,'wimport','Have a history?','Import training data','FitNotes 2 workouts and body tracker, CSV-format')}
+ ${infoRow(308,'wplan','Want a program?','Set up a plan','Pick a split and WERKS sets your starting weights')}
+ ${tr('r12',377,740,'Labor omnia vincit')}<button class="pill m16" data-act="start">Start a workout</button></div>`;}
+/* Tracking row: full-screen entry (Gorm 28 Dec; the picture tiles join with the pictures flow) */
+function measureScr(){const k=S.meas||0,M=[['Weight','kg',78.2,0.1,[['22 Oct','78.2'],['15 Oct','78.4'],['8 Oct','78.9']]],['Height','cm',166,1,[['4 May 2023','166']]],['Lean body mass','kg',60,0.1,[]]][k];
+ const v=S.mv!=null?S.mv:M[2],dec=M[3]<1?1:0;let h='';
+ if(!S.fresh&&M[4].length){h+=t('r12',16,392,'Earlier');M[4].forEach((e,i)=>{h+=t('r16',16,424+40*i,e[0])+t('m16',139,424+40*i,e[1]+M[1])+ibtn('delete',353,420+40*i,24,'measdel:'+e[0],'Delete entry');});}
+ return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:profile','Back')}${line(120,1)}
+ ${t('m32',16,144,M[0])}${t('r12',16,188,'Today, 15:20')}${t('r16',16,236,M[0]+' ('+M[1]+')')}
+ ${ibtn('minus',16,268,56,'mv:-1','Less')}<div class="a m64" style="left:72px;top:262px;width:249px;text-align:center">${(+v).toFixed(dec)}</div>${ibtn('plus',321,268,56,'mv:1','More')}${line(368)}${h}
+ <button class="pill m16" data-act="back:profile">Save</button></div>`;}
+/* New exercise / New variant: WERKS pages instead of the stock iOS form */
+function chip(x,y,txt,on,act,dotc){const w=Math.round(txt.length*9.6+24+(dotc?22:0));return [`<button class="a m16" data-act="${act}" style="left:${x}px;top:${y}px;width:${w}px;height:32px;border-radius:16px;${on?'background:var(--ink);color:var(--bg)':'box-shadow:inset 0 0 0 1px var(--ink)'}">${dotc?`<span class="a" style="left:12px;top:10px;width:12px;height:12px;border-radius:6px;background:${dotc}"></span>`:''}<span class="a" style="left:${dotc?34:12}px;top:8px;white-space:nowrap">${txt}</span></button>`,w];}
+function chips(y,list){let x=16,h='';list.forEach(([txt,on,act,dc])=>{const w=chip(0,0,txt,on,act,dc)[1];if(x+w>377){x=16;y+=38;}h+=chip(x,y,txt,on,act,dc)[0];x+=w+4;});return [h,y+32];}
+function newExScr(){const N=S.nx||(S.nx={g:null,k:0,rest:120,step:2.5});let h=t('m32',16,144,'New exercise')+t('r12',16,212,'Name')+`<input id="nxn" class="a m16" placeholder="Exercise name" style="left:16px;top:236px;width:361px;height:24px;border:0;background:none;outline:none;color:var(--ink);font:inherit">`+`<div class="line h" style="top:268px;left:16px;right:16px"></div>`;
+ h+=t('r12',16,300,'Muscle group');let [c,y]=chips(324,Object.keys(CAT).map(g=>[g,N.g===g,'nxg:'+g,CAT[g]]).concat([['+ New group',false,'noop']]));h+=c;
+ h+=t('r12',16,y+32,'Tracks');let [c2,y2]=chips(y+56,['Weight and reps','Reps only','Weight and time','Time only','Distance and time'].map((k,i)=>[k,N.k===i,'nxk:'+i]));h+=c2;
+ const mm=Math.floor(N.rest/60)+':'+String(N.rest%60).padStart(2,'0');let yy=y2+32;
+ h+=t('r16',16,yy+8,'Rest timer')+tr('m16',273,yy+8,mm)+ibtn('minus',289,yy,32,'nxr:-15','Less')+ibtn('plus',329,yy,32,'nxr:15','More');yy+=60;
+ if(N.k===0||N.k===2)h+=t('r16',16,yy+8,'Weight step')+tr('m16',273,yy+8,fmt1(N.step)+'kg')+ibtn('minus',289,yy,32,'nxs:-1','Less')+ibtn('plus',329,yy,32,'nxs:1','More')+t('r12',16,yy+40,'How much the aim goes up when you hit all your reps. Per-side variants use half.','width:361px;white-space:normal;line-height:14px');
+ return `<div class="scr">${hdr('',ibtn('close',337,64,40,'nxclose','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:595px"><div class="rel" style="top:-121px;height:${yy+100-121+121}px">${h}</div></div><button class="pill m16" data-act="nxclose" style="top:732px">Save</button><button class="pill m16" data-act="nxclose" style="background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Cancel</button></div>`;}
+function newVarScr(){const n=LIB[S.ex[0]][S.ex[1]][0],on=S.nvSide!==false;
+ return `<div class="scr">${hdr('',ibtn('close',337,64,40,'back:exdetail','Close'))}${t('m32',16,144,'New variant')}${t('m16',16,188,n.toUpperCase())}
+ ${t('r12',16,236,'Name')}<input class="a m16" value="Single arm" style="left:16px;top:260px;width:361px;height:24px;border:0;background:none;outline:none;color:var(--ink);font:inherit"><div class="line h" style="top:292px;left:16px;right:16px"></div>
+ <button class="a" data-act="nvside" style="left:0;top:324px;width:393px;height:56px">${t('r16',16,0,'Weight per side')}${t('r12',16,24,'For one-arm and one-leg work: log the weight of one side.')}<span class="tg ${on?'on':''}" style="position:absolute;left:313px;top:4px"></span></button>
+ <button class="pill m16" data-act="back:exdetail" style="top:732px">Save</button><button class="pill m16" data-act="back:exdetail" style="background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Cancel</button></div>`;}
 /* Add notes (04 Workout done 3): sage card at y 192, ADD NOTES + X, bordered field, Save pill */
 function notesCard(){const si=S.noteSet,g=si!=null&&S.w&&S.w.groups[S.cur];const v=((si!=null&&g?g.sets[si].note:S.note)||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
@@ -745,9 +789,9 @@ function summary(w=S.w,detail=false){
  const done=w.groups.flatMap(g=>g.sets.filter(s=>s.done)),vol=done.reduce((a,s)=>a+s.w*s.r,0);
  const dur=Math.max(60,Math.round((w.end||now())-w.start)),durT=Math.floor(dur/3600)+'h '+String(Math.floor(dur/60)%60).padStart(2,'0')+'m';
  const rows=detail?[['Started',hm(w.start)],['Ended',hm(w.end)],['Duration',durT],['Exercises',w.groups.length],['Sets done',done.length],['Volume',vol.toLocaleString('en-US').replace(/,/g,'\u2009')+'kg']]
-  :[['Duration',durT],['Exercises',w.groups.length],['Sets done',done.length],['Volume',vol.toLocaleString('en-US').replace(/,/g,'\u2009')+'kg'],['Apple Health','Saved']];
+  :[['Duration',durT],['Exercises',w.groups.length],['Sets done',done.length],['Volume',vol.toLocaleString('en-US').replace(/,/g,'\u2009')+'kg'],['Apple Health',S.fresh?'Not allowed':'Saved']];
  const top=detail?200:136;
- let h=(detail?t('m32',48,145,w.title)+tr('r16',345,150,'2026'):'')+rows.map((r,k)=>t('r16',48,top+24*k,r[0])+tr('m16',345,top+24*k,r[1])).join('');
+ let h=(detail?t('m32',48,145,w.title):'')+rows.map((r,k)=>t('r16',48,top+24*k,r[0])+tr('m16',345,top+24*k,r[1])).join('');
  let y=top+24*(rows.length-1)+40;const rec=w.groups.find(g=>g.sets.some(s=>s.rec));
  const ln=yy=>`<div class="line" style="top:${yy}px;left:48px;right:48px"></div>`;
  if(rec){const best=Math.max(...rec.sets.filter(s=>s.done).map(s=>s.w*(1+s.r/30)));h+=ln(y)+t('r12',48,y+16,'New record')+icon('star',329,y+14,16)+t('m16',48,y+44,rec.name.toUpperCase())+t('r16',48,y+68,'EST. 1RM')+tr('m16',345,y+68,Math.round(best)+'kg');y+=108;}
@@ -755,8 +799,9 @@ function summary(w=S.w,detail=false){
  w.groups.forEach(g=>{const dn=g.sets.filter(s=>s.done);h+=dot(g.cat,48,e+2)+t('m16',72,e,g.name.toUpperCase())+icon('arrow-right',329,e,16)+t('r12',73,e+24,dn.map(s=>s.w+' kg × '+s.r).join(', '));
   let ny=e+47;dn.forEach((s,k)=>{if(s.note){h+=t('r12',73,ny,(k+1)+'. '+s.note.replace(/</g,'&lt;'));ny+=23;}});h+=`<button class="a" data-act="sx:${g.name}" aria-label="Open ${g.name}" style="left:40px;top:${e-8}px;width:313px;height:${ny-e+8}px"></button>`;e=ny+13;});
  y=e-60+36+32-0;const note=detail?w.note:S.note;h+=ln(y)+t('r12',48,y+16,'Notes')+`<button class="a" data-act="${detail?'noop':'notes'}" style="left:48px;top:${y+44}px;width:297px;height:16px">${t(detail?'m16':'r16',0,0,note||'How was the session?')}${detail?'':icon(note?'comment':'comment-add',281,0,16)}</button>`;y+=92;
+ if(detail&&S.fixW){h+=ln(y)+`<button class="a m16" data-act="wdelask" style="left:48px;top:${y+8}px;width:297px;height:48px;text-align:left;color:var(--acc)">Delete workout</button>`;y+=64;}
  h+=ln(y)+tr('r12',345,y+16,'Labor omnia vincit');
- return `<div class="scr">${detail?hdr('','',ibtn('arrow-left',16,64,40,S.detFrom==='today'?'back:today':S.detFrom==='htotal'?'back:htotal':'back:history','Back')):hdr('Summary',ibtn('close',337,64,40,'closesummary','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60}px">${h}</div></div></div>`;}
+ return `<div class="scr">${detail?hdr('',ibtn(S.fixW?'close':'edit',337,64,40,'fixw',S.fixW?'Done':'Edit workout'),ibtn('arrow-left',16,64,40,S.detFrom==='today'?'back:today':S.detFrom==='htotal'?'back:htotal':'back:history','Back')):hdr('Summary',ibtn('close',337,64,40,'closesummary','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60}px">${h}</div></div></div>`;}
 
 // ---------- history / settings / import
 const SHARE=[['Legs',32],['Back',24],['Chest',12],['Shoulders',12],['Biceps',9],['Triceps',7],['Abs',2],['Cardio',2]];
@@ -784,7 +829,7 @@ function history(){
   return `<div class="scr">${hdr('History',ibtn('menu',337,64,40,'menu','Menu'))}${t('r12',16,144,'Total')}${t('m16',16,172,'0 workouts')}${bar}${t('r12',16,244,'0 kg')}${t('r12',0,244,'0 sets','width:393px;text-align:center')}${tr('r12',377,244,'0 reps')}
   <button class="a" data-act="hex" style="left:0;top:286px;width:393px;height:72px">${t('r12',17,0,'Exercises')}${t('m16',17,28,'162 exercises')}${icon('arrow-right',353,24,24)}${t('r12',17,52,'Records, progress and edits')}</button>
   ${t('r12',16,385,'Last 12 months')}${icon('adjust',353,379,24,'opacity:.3')}<div class="a" style="left:16px;top:394px;width:361px;height:361px;border-radius:50%;border:.5px dashed rgba(43,45,44,.35)"></div>${t('r16',64,552,'Your training shows up here after your first workout.','white-space:normal;width:200px;line-height:16px')}
-  <button class="pill m16" data-act="go:Workout">Start a workout</button></div>`;}
+  <button class="pill m16" data-act="start">Start a workout</button></div>`;}
  const per=S.period||0,periods=['Last 12 months','Last 30 days','All time'],shares=historyShares();
  let x=16,bar='';const tot=SHARE.reduce((a,b)=>a+b[1],0);SHARE.forEach(([c,v],i)=>{const w=361*v/tot;bar+=`<div class="seg" style="--i:${i};left:${x}px;width:${w+.5}px;background:${CAT[c]}"></div>`;x+=w;});
  const circ=bubbles(shares).map(b=>`<div class="bub" data-k="${b.k}" style="--i:${b.i};${b.st}"><span class="r16">${pct(b)}</span></div>`).join('');
@@ -804,11 +849,11 @@ function settings(){
  const g=t('r12',16,220,'Gym')+gl+`<div class="a lw" style="pointer-events:none;left:0;top:${dy}px;width:393px;height:600px">`+row(248,'Barbell',tr('m16',377,8,GYM.bar+'kg'),'gymbar')+t('r12',16,272,'Used by the plate calculator and warm-ups')+row(312,'Plates',tr('m16',377,8,GYM.plates.join(', ')),'gymplates')+row(352,'Collars',tr('m16',377,8,GYM.collar<0?'None':GYM.collar===0?'Clips':GYM.collar+'kg each'),'gymcollar')+t('r12',16,376,'Clips weigh nothing; competition collars count')+row(416,'Barbell step',tr('m16',377,8,f(GYM.bstep)+'kg'),'gymstep:bstep')+row(456,'Dumbbell step',tr('m16',377,8,f(GYM.dstep)+'kg'),'gymstep:dstep')+row(496,'Machine and cable step',tr('m16',377,8,f(GYM.mstep)+'kg'),'gymstep:mstep')+t('r12',16,520,'Exercises follow these steps unless you set one on the exercise')+'</div>';
  const o=344+dy;
  return `<div class="scr">${hdr('Settings',ibtn('menu',337,64,40,'menu','Menu'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${640+o}px">
- ${t('r12',16,144,'Workouts')}${row(172,'Default rest timer',tr('m16',377,8,'2:00'))}${g}
+ ${t('r12',16,144,'Workouts')}${row(172,'Default rest timer',tr('m16',377,8,(()=>{const x=S.restDef||120;return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')})()),'restcard')}${g}
  ${t('r12',16,220+o,'Connections')}${row(248+o,'Apple Health',tr('m16',377,8,S.fresh?'Not allowed':'Connected'))}${t('r12',16,272+o,S.fresh?'Workouts aren’t saved to Health. Allow it in the Health app: Sharing > Apps > WERKS.':'Finished workouts are saved to Health.','white-space:normal;width:260px;line-height:12px')}
  ${t('r12',16,316+o,'Data')}${row(344+o,'Import training data',icon('download',353,4,24),'go:Import')}${t('r12',16,368+o,'CSV-format')}
  ${row(408+o,'Export training data',icon('upload',353,4,24),'export')}${t('r12',16,432+o,S.exported?'Saved Werks-2026-12-18.csv':'CSV, readable by FitNotes 2 and spreadsheets')}
- ${t('r12',16,476+o,'App')}${row(504+o,'Appearance',tr('m16',377,8,S.appear),'appear')}${t('r12',16,528+o,'Day, Night, or follow the phone')}${row(572+o,'Version',tr('m16',377,8,'0.1 Alpha'))}</div></div></div>`;}
+ ${t('r12',16,476+o,'App')}${row(504+o,'Version',tr('m16',377,8,'0.1 Alpha'))}</div></div></div>`;}
 const HOMESWAP={'Lat Pulldown':'Pull Up','Seated Cable Row':'Dumbbell Row','Cable Row':'Dumbbell Row','V-Bar Push Down':'Dumbbell Overhead Triceps Extension','Rope Push Down':'Dumbbell Overhead Triceps Extension','Cable Overhead Triceps Extension':'Dumbbell Overhead Triceps Extension','Leg Extension':'Bulgarian Split Squat','Seated Leg Curl':'Nordic Curl','Leg Press':'Goblet Squat','Cable Face Pull':'Rear Delt Dumbbell Raise','Cable Crunch':'Crunch','Cable Flies Under Standing':'Flat Dumbbell Fly'};
 const NEARBY=[['City Gym',120],['Iron Works Fitness',450],['Northside Strength',900],['Park Lane Health Club',1600]];
 function nearbyScr(){let h='';NEARBY.forEach(([n,m],i)=>{const y=232+56*i;h+=`<button class="a" data-act="nbpick:${i}" style="left:0;top:${y}px;width:393px;height:56px">${t('m16',16,20,n)}${tr('r12',377,22,m<1000?m+' m':(m/1000).toFixed(1)+' km')}</button>${line(y+56)}`;});
@@ -877,7 +922,7 @@ function gymScr(){const G=S.gyms[S.ge];if(!G)return '';const row=(y,a,b,act='noo
  ${row(508,'Equipment',(G.eq?G.eq.length:GEQN)===GEQN?'Everything':G.eq.length+' of '+GEQN,'geq','What the gym has decides which exercises can be done here')}
  ${row(576,'Exercises',gmiss(G)?gmiss(G)+' not here':'All possible','noop','Plan workouts swap what can\'t be done here')}
  ${row(644,'Location',G.loc?'Saved':'Set to here','gloc',S.fresh?'':G.loc?'Picked for you on Start when you\'re here.':'Optional. Tap while at the gym and it\'s picked for you on Start.')}${S.fresh?`<div class="a" style="left:16px;top:676px;width:361px;height:100px;border-radius:20px;background:var(--acc);color:var(--bg)">${icon('warning',16,16,40)}${t('r12',68,20,'Location is off for WERKS, so the app can’t see when you arrive at '+esc(G.n)+'. You can still pick the gym when you start a workout.','white-space:normal;width:277px;line-height:14px')}${t('r12',68,72,'Turn on Location in Settings')}</div>`:''}
- <button class="a m16" data-act="gdel" style="left:16px;top:${S.fresh?784:720}px;width:160px;height:32px;text-align:left;color:var(--acc)">Delete gym</button></div>`;}
+ <button class="a m16" data-act="gymdelask" style="left:16px;top:${S.fresh?784:720}px;width:160px;height:32px;text-align:left;color:var(--acc)">Delete gym</button></div>`;}
 function platesScr(){let h='';ALLPL.forEach((p,i)=>{const y=212+48*i,on=GYM.plates.includes(p);h+=`<button class="a" data-act="plt:${p}" style="left:0;top:${y}px;width:393px;height:48px">${t('m16',16,16,p+'kg')}<span class="dot" style="left:357px;top:14px;width:20px;height:20px;background:${on?'var(--ink)':'transparent'};box-shadow:inset 0 0 0 1px var(--ink)"></span></button>${line(y+48)}`;});
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:'+(S.platesFrom||'settings'),'Back')}${line(120,1)}${t('m32',16,144,'Plates')}${t('r12',16,188,'Tap the plates your gym has. The calculator loads the heaviest first.')}${h}</div>`;}
 const MERGE=[['Cable Single Arm Row','Cable Row (new) · Single arm'],['Leg Extension, Single Leg','Leg Extension · Single leg'],['Straight Arm Single Cable','Straight Arm Cable (new) · Single arm']];
@@ -891,8 +936,8 @@ function importScr(){
   <div class="bi" style="--i:2">${t('r12',45,317,'Body tracker')}${L(353,'Entries','245')}${L(377,'Categories','Weight')}${tr('m16',345,401,'Height')}${tr('m16',345,425,'Lean body mass')}</div>
   <div class="bi" style="--i:3"><div class="line" style="top:472px;left:48px;right:48px"></div>${tr('r12',345,488,'Labor omnia vincit')}</div></div>`;}
  const f=S.imp.file,on=S.imp.on;let h=t('m32',16,144,'Import training<br>data','line-height:32px;white-space:normal;width:361px')+t('r12',16,216,'Data saved in CSV format (FitNotes 2 workouts and body tracker) can be imported and added to the training history','white-space:normal;width:240px');
- h+=t('r12',16,270,'Workouts')+`<button class="a" data-act="impfile" style="left:0;top:290px;width:393px;height:32px">${t('m16',16,8,f?'FitNotes-workouts-2026-10-22.csv':'Click to add a file')}</button>`;
- h+=t('r12',16,346,'Body tracker')+`<button class="a" data-act="noop" style="left:0;top:366px;width:393px;height:32px">${t('m16',16,8,'Click to add a file')}</button>`;
+ h+=t('r12',16,270,'Workouts')+`<button class="a" data-act="impfile" style="left:0;top:290px;width:393px;height:32px">${t('m16',16,8,f?'FitNotes-workouts-2026-10-22.csv':'Tap to add a file')}</button>`;
+ h+=t('r12',16,346,'Body tracker')+`<button class="a" data-act="noop" style="left:0;top:366px;width:393px;height:32px">${t('m16',16,8,'Tap to add a file')}</button>`;
  if(!f&&S.imp.done)h+=t('r12',16,423,'Last import')+`<button class="a" data-act="noop" style="left:0;top:442px;width:393px;height:56px">${t('m16',16,8,'Delete last import')}${t('r12',16,32,'19-12-2026')}</button>`;
  if(f){h+=t('r12',16,422,'Data')+t('m16',16,451,'6,746 sets, 268 days')+t('r12',16,498,`Merge into variants (<span id="mc">${on.filter(Boolean).length+20}</span> OF 23)`);
   MERGE.forEach(([a,b],k)=>{const y=526+52*k,o=on[k];h+=`<button class="a" data-act="tog:${k}" style="left:0;top:${y-6}px;width:393px;height:44px">${t('m16',16,6,a)}${t('r12',16,30,'→ '+b)}<span class="tg${o?' on':''}" style="left:313px;top:6px"><i></i></span></button>`;});
@@ -946,12 +991,18 @@ function render(){
  else if(S.scr==='htotal')h=histTotal();
  else if(S.scr==='exdetail')h=exDetail();
  else if(S.scr==='import')h=importScr();
+ else if(S.scr==='welcome')h=welcomeScr();
+ else if(S.scr==='measure')h=measureScr();
+ else if(S.scr==='newex')h=newExScr();
+ else if(S.scr==='newvar')h=newVarScr();
  else h=today();
  if(S.aimOpen)h+=aimLayer();
  if(S.warnOpen)h+=warnLayer();
  if(S.editOpen)h+=editLayer();
  if(S.ov&&S.ov.startsWith('clear:'))h+=confirmCard(S.ov.slice(6));
  if(S.ov==='notes')h+=notesCard();
+ if(S.ov==='gcard')h+=gCard();
+ if(S.ov==='rest')h+=restCard();
  if(S.ov==='splitname')h+=nameCard();
  if(S.ov==='replace')h+=replaceCard();
  if(S.ov==='stopplan')h+=stopCard();
@@ -967,7 +1018,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver" data-act="fresh">v89 · 28 Dec 14:02${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark)+`<div id="ver" data-act="fresh">v90 · 28 Dec 15:29${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1060,7 +1111,33 @@ function act(a){
  case 'appear':{const a=['System','Day','Night'];S.appear=a[(a.indexOf(S.appear)+1)%3];try{localStorage.setItem('appear',S.appear)}catch(e){}break;}
  case 'impfile':if(S.fresh){S.imp.bad=true;break;}S.imp.file=true;break;
  case 'impbad':S.imp.bad=false;break;
- case 'fresh':S.fresh=!S.fresh;render();return;
+ case 'fresh':S.fresh=!S.fresh;if(S.fresh){S.w=null;S.ov=null;S.scr='welcome';}render();return;
+ case 'wclose':S.scr='today';render();return;
+ case 'wimport':depth(1,0,()=>{S.scr='import';});return;
+ case 'wplan':S.scr='plan';render();return;
+ case 'measure':S.meas=+v;S.mv=null;depth(1,0,()=>{S.scr='measure';});return;
+ case 'mv':{const st0=S.meas===1?1:0.1,cur=S.mv!=null?S.mv:[78.2,166,60][S.meas||0];S.mv=Math.round((cur+(+v)*st0)*10)/10;render();return;}
+ case 'measdel':askG('Delete entry','Weight from '+v+' is deleted.','Delete','closeov');return;
+ case 'restcard':openOv('rest');return;
+ case 'rest':{S.restDef=Math.max(0,Math.min(3600,(S.restDef||120)+(+v)));const e=$('#restv');if(e){const x=S.restDef;e.textContent=Math.floor(x/60)+':'+String(x%60).padStart(2,'0');return;}break;}
+ case 'newex':S.nx=null;S.nxFrom=S.scr;depth(1,0,()=>{S.scr='newex';});return;
+ case 'nxclose':depth(-1,0,()=>{S.scr=S.nxFrom||'exercises';});return;
+ case 'nxg':S.nx.g=S.nx.g===v?null:v;render();return;
+ case 'nxk':S.nx.k=+v;render();return;
+ case 'nxr':S.nx.rest=Math.max(0,Math.min(600,S.nx.rest+(+v)));render();return;
+ case 'nxs':{const L=[0.5,1,1.25,2,2.5,5,10];let i=L.indexOf(S.nx.step);i=Math.max(0,Math.min(L.length-1,i+(+v)));S.nx.step=L[i];render();return;}
+ case 'newvar':closeLayer('editOpen',()=>depth(1,0,()=>{S.scr='newvar';}));return;
+ case 'nvside':S.nvSide=S.nvSide===false;render();return;
+ case 'varask':askG('Delete variant',v+' is removed. The 12 sets logged with it move to Standard.','Delete','closeov');return;
+ case 'exdelask':askG('Delete exercise','This will remove the exercise, its variants and every set logged on it, also from plans.<br><br>Once deleted it can’t be restored.','Delete','exdelok');return;
+ case 'exdelok':closeOv(()=>{S.ov=null;depth(-1,0,()=>{S.scr='exercises';});});return;
+ case 'gymdelask':askG('Delete gym',esc(S.gyms[S.ge].n)+' and its plates, steps and exercises are deleted. Workouts done there stay in History.','Delete','gymdelok');return;
+ case 'gymdelok':closeOv(()=>{S.ov=null;act('gdel');});return;
+ case 'discardask':{const n=S.w.groups.reduce((a,g)=>a+g.sets.filter(x=>x.done).length,0);askG('Discard workout','The '+n+' logged '+(n===1?'set is':'sets are')+' deleted. Nothing is saved to History or Apple Health.','Discard','discardok');return;}
+ case 'discardok':closeOv(()=>{S.ov=null;S.w=null;S.scr='today';S.rest={end:0,paused:null};render();});return;
+ case 'fixw':S.fixW=!S.fixW;render();return;
+ case 'wdelask':{const n=S.detail.groups.reduce((a,g)=>a+g.sets.filter(x=>x.done).length,0);askG('Delete workout','This workout and its '+n+' sets are deleted from History and your records. It stays in Apple Health if it was saved there.','Delete','wdelok');return;}
+ case 'wdelok':closeOv(()=>{S.ov=null;const i=S.log.indexOf(S.detail);if(i>=0)S.log.splice(i,1);S.fixW=false;depth(-1,0,()=>{S.scr=S.detFrom||'history';});});return;
  case 'tog':{S.imp.on[+v]=!S.imp.on[+v];const b=ph.querySelector(`[data-act="tog:${v}"] .tg`);if(b){b.classList.toggle('on',!!S.imp.on[+v]);$('#mc').textContent=S.imp.on.filter(Boolean).length+20;return;}break;}
  case 'doimport':{S.imp.phase='working';render();const t0=performance.now();clearInterval(S.ip);S.ip=setInterval(()=>{const x=Math.min(1,(performance.now()-t0)/3200),e=$('#imppct');if(e)e.textContent=Math.floor((1-Math.pow(1-x,2.2))*99);},50);
   clearTimeout(S.it);S.it=setTimeout(()=>{clearInterval(S.ip);S.imp.phase='done';S.imp.done=true;S.imp.file=false;render();},3300);return;}
