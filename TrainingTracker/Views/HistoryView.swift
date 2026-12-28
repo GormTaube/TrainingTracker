@@ -207,7 +207,7 @@ struct HistoryView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Total").type(.rounded(12))
                     HStack(spacing: 0) {
-                        Text("\(workouts.count) workouts").type(.mono(16))
+                        Text("\(workouts.count) " + (workouts.count == 1 ? "workout" : "workouts")).type(.mono(16))
                         Spacer(minLength: 8)
                         IconView(.arrowRight, size: 24)
                     }
