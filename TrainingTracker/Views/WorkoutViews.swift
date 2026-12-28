@@ -686,7 +686,10 @@ struct ExerciseLogView: View {
             .padding(.bottom, 16)
             }
             .typingDim(typingField != nil)
+            // The scroll area spans the full width so the edit plate isn't clipped at the margin.
+            .padding(.horizontal, Theme.margin)
             }
+            .padding(.horizontal, -Theme.margin)
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
             .scrollFade()
@@ -875,7 +878,15 @@ struct ExerciseLogView: View {
             }
             .foregroundStyle(set.notes.isEmpty ? Theme.ink : Theme.accent)
         }
-        .background(editing?.persistentModelID == set.persistentModelID ? Theme.sage.opacity(0.6) : .clear)
+        // Gorm (28 Dec): the set being edited sits on a sage plate with 8 pt of room around it.
+        .background {
+            if editing?.persistentModelID == set.persistentModelID {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Theme.sage.opacity(0.6))
+                    .padding(.horizontal, -8)
+                    .padding(.vertical, -8)
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture {
             if swipedSet != nil {
