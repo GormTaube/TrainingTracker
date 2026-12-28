@@ -24,6 +24,9 @@ extension EnvironmentValues {
 /// morphs into the close icon (and back on close).
 struct RootView: View {
     @State private var screen: AppScreen = .today
+    @AppStorage("welcomeSeen") private var welcomeSeen = false
+    @State private var showWelcome = false
+    @Query(sort: \Workout.date, order: .reverse) private var anyWorkout: [Workout]
     /// The menu is on screen (also while it slides out).
     @State private var menuShown = false
     /// Drives the slide and the icon morph.
@@ -81,6 +84,22 @@ struct RootView: View {
         // was added or removed). Pages keep their own 16 pt gap to the edge, as in Figma.
         .ignoresSafeArea(.container, edges: .bottom)
         .preference(key: MenuOpenKey.self, value: menuOpen)
+        // First run (Gorm, 28 Dec): one welcome page with the three ways in.
+        // Decided once at launch, so an import running inside it doesn't pull it away.
+        .onAppear { if !welcomeSeen && anyWorkout.isEmpty { showWelcome = true } else { welcomeSeen = true } }
+        .fullScreenCover(isPresented: $showWelcome, onDismiss: { welcomeSeen = true }) {
+            WelcomeView { choice in
+                welcomeSeen = true
+                showWelcome = false
+                switch choice {
+                case .plan: screen = .plan
+                case .start:
+                    screen = .today
+                    StartRequest.pending = true
+                case .imported, .look: screen = .today
+                }
+            }
+        }
     }
 
     private func openMenu() {
@@ -220,5 +239,59 @@ struct MenuMorphIcon: View {
                                bottomTrailingRadius: trailing ? 1 : 0, topTrailingRadius: trailing ? 1 : 0)
             .frame(width: width, height: 2)
             .offset(x: x)
+    }
+}
+
+/// First-run page: what WERKS is and three ways in (import, a plan, or just start).
+/// Same parts as the Workout page: InfoRows under the line, a 48 pt pill 16 pt from the bottom.
+struct WelcomeView: View {
+    enum Choice { case imported, plan, start, look }
+    var onDone: (Choice) -> Void
+
+    @Query private var workouts: [Workout]
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeader(title: "WERKS", trailing: {
+                    IconButton(.close, label: "Close") { onDone(.look) }
+                })
+                Text("Log your sets, follow a plan and see what you lift grow.")
+                    .type(.rounded(16))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 23)
+
+                NavigationLink {
+                    // Back from Import: with workouts in, the welcome has done its job.
+                    ImportView()
+                        .onDisappear { if !workouts.isEmpty { onDone(.imported) } }
+                } label: {
+                    InfoRow(label: "Have a history?", value: "Import training data",
+                            detail: "FitNotes 2 workouts and body tracker, CSV-format")
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 40)
+
+                Button { onDone(.plan) } label: {
+                    InfoRow(label: "Want a program?", value: "Set up a plan",
+                            detail: "Pick a split and WERKS sets your starting weights")
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 32)
+
+                Spacer(minLength: 24)
+                Text("Labor omnia vincit").type(.rounded(12))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.bottom, 24)
+                Button("Start a workout") { onDone(.start) }
+                    .buttonStyle(PillButtonStyle())
+                    .padding(.bottom, Theme.bottomInset)
+            }
+            .padding(.horizontal, Theme.margin)
+            .foregroundStyle(Theme.ink)
+            .background(Theme.background.ignoresSafeArea())
+            .ignoresSafeArea(.container, edges: .bottom)
+            .toolbar(.hidden, for: .navigationBar)
+        }
     }
 }
