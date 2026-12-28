@@ -37,26 +37,42 @@ struct ExercisesView: View {
                 if let onBack {
                     // Sketch "07 History 6 - Excercises - List": back, search and + in the header,
                     // then "Exercises" (Rounded 12) and the count (Mono 16) over a 0.5 pt line at y 220.
-                    ScreenHeader(title: "", leading: {
-                        IconButton(.arrowLeft, label: "Back", action: onBack)
-                    }, trailing: {
-                        HStack(spacing: 8) {
-                            IconButton(.search, label: "Search") {
-                                withAnimation(CardMotion.open) { searching.toggle() }
-                                if !searching { query = "" }
-                            }
-                            IconButton(.plus, label: "New exercise") { showNew = true }
-                        }
-                    })
+                    // Gorm (28 Dec): search takes over the header (field + X on the right), so
+                    // there's one obvious way out; back and + come back when it closes.
                     if searching {
-                        TextField("Search exercises", text: $query)
-                            .font(Theme.mono(16))
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .focused($searchFocused)
-                            .frame(height: 64)
-                            .onAppear { searchFocused = true }
-                        Hairline()
+                        ScreenHeader(title: "", leading: {
+                            HStack(spacing: 8) {
+                                IconView(.search, size: 40)
+                                TextField("Search exercises", text: $query)
+                                    .font(Theme.mono(16))
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .submitLabel(.search)
+                                    .focused($searchFocused)
+                                    .onAppear { searchFocused = true }
+                            }
+                            .transition(.opacity)
+                        }, trailing: {
+                            IconButton(.close, label: "Close search") {
+                                searchFocused = false
+                                withAnimation(CardMotion.open) { searching = false }
+                                query = ""
+                            }
+                        })
+                    } else {
+                        ScreenHeader(title: "", leading: {
+                            IconButton(.arrowLeft, label: "Back", action: onBack)
+                        }, trailing: {
+                            HStack(spacing: 8) {
+                                IconButton(.search, label: "Search") {
+                                    withAnimation(CardMotion.open) { searching = true }
+                                }
+                                IconButton(.plus, label: "New exercise") { showNew = true }
+                            }
+                        })
+                    }
+                    if searching {
+                        EmptyView()
                     } else {
                         VStack(alignment: .leading, spacing: 0) {
                             Text("Exercises").type(.rounded(12))
