@@ -42,6 +42,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .card{position:absolute;border-radius:40px;box-shadow:var(--lift)}
 .scroll{position:absolute;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
 .scroll::-webkit-scrollbar{display:none}
+.pill.ht{transition:opacity .2s,transform .2s}
+body.typing .pill.ht{opacity:0;transform:translateY(16px);pointer-events:none}
 .scroll.sc{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 32px);mask-image:linear-gradient(to bottom,transparent 0,#000 32px)}
 .scroll.sb{-webkit-mask-image:linear-gradient(to top,transparent 0,#000 32px);mask-image:linear-gradient(to top,transparent 0,#000 32px)}
 .scroll.sc.sb{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 32px,#000 calc(100% - 32px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 32px,#000 calc(100% - 32px),transparent 100%)}
@@ -247,7 +249,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v102 · 28 Dec 21:30).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v103 · 28 Dec 21:32).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -780,12 +782,12 @@ function newExScr(){const N=S.nx||(S.nx={g:null,k:0,rest:120,step:2.5});let h=t(
  const mm=Math.floor(N.rest/60)+':'+String(N.rest%60).padStart(2,'0');let yy=y2+32;
  h+=t('r12',16,yy,'Rest timer')+t('m16',16,yy+28,mm)+ib24('minus',265,yy+16,'nxr:-15','Less')+ib24('plus',337,yy+16,'nxr:15','More');yy+=80;
  if(N.k===0||N.k===2)h+=t('r12',16,yy,'Weight step')+t('m16',16,yy+28,fmt1(N.step)+'kg')+ib24('minus',265,yy+16,'nxs:-1','Less')+ib24('plus',337,yy+16,'nxs:1','More')+t('r12',16,yy+64,'How much the aim goes up when you hit all your reps. Per-side variants use half.','width:361px;white-space:normal;line-height:14px');
- return `<div class="scr">${hdr('',ibtn('close',337,64,40,'nxclose','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:595px"><div class="rel" style="top:-121px;height:${yy+100-121+121}px">${h}</div></div><button class="pill m16" data-act="nxclose" style="top:732px">Save</button><button class="pill m16" data-act="nxclose" style="background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Cancel</button></div>`;}
+ return `<div class="scr">${hdr('',ibtn('close',337,64,40,'nxclose','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:595px"><div class="rel" style="top:-121px;height:${yy+100-121+121}px">${h}</div></div><button class="pill m16 ht" data-act="nxclose" style="top:732px">Save</button><button class="pill m16 ht" data-act="nxclose" style="background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Cancel</button></div>`;}
 function newVarScr(){const n=LIB[S.ex[0]][S.ex[1]][0],on=S.nvSide!==false;
  return `<div class="scr">${hdr('',ibtn('close',337,64,40,'back:exdetail','Close'))}${t('m32',16,144,'New variant')}${t('m16',16,188,n.toUpperCase())}
  ${t('r12',16,236,'Name')}<input class="a m16" value="Single arm" style="left:16px;top:260px;width:361px;height:24px;border:0;background:none;outline:none;color:var(--ink);font:inherit"><div class="line h" style="top:292px;left:16px;right:16px"></div>
  <button class="a" data-act="nvside" style="left:0;top:324px;width:393px;height:56px">${t('r16',16,0,'Weight per side')}${t('r12',16,24,'For one-arm and one-leg work: log the weight of one side.')}<span class="tg ${on?'on':''}" style="position:absolute;left:313px;top:4px"></span></button>
- <button class="pill m16" data-act="back:exdetail" style="top:732px">Save</button><button class="pill m16" data-act="back:exdetail" style="background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Cancel</button></div>`;}
+ <button class="pill m16 ht" data-act="back:exdetail" style="top:732px">Save</button><button class="pill m16 ht" data-act="back:exdetail" style="background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Cancel</button></div>`;}
 /* Add notes (04 Workout done 3): sage card at y 192, ADD NOTES + X, bordered field, Save pill */
 function notesCard(){const si=S.noteSet,g=si!=null&&S.w&&S.w.groups[S.cur];const v=((si!=null&&g?g.sets[si].note:S.note)||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
@@ -981,6 +983,7 @@ function aimLayer(){
  ${st(4,`<button class="a m16" data-act="aimsets" style="left:32px;top:310px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Add sets</button>`)}
  </div></div></div>`;}
 // ---------- render
+document.addEventListener('focusin',e=>{if(e.target.matches&&e.target.matches('input,textarea'))document.body.classList.add('typing');});document.addEventListener('focusout',()=>document.body.classList.remove('typing'));document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('input'))e.target.blur();});
 function fadeEdges(el){el.classList.toggle('sc',el.scrollTop>1);el.classList.toggle('sb',el.scrollTop+el.clientHeight<el.scrollHeight-1);}
 document.addEventListener('scroll',e=>{const el=e.target;if(el&&el.classList&&el.classList.contains('scroll'))fadeEdges(el);},true);
 function render(){
@@ -1044,7 +1047,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver" data-act="fresh">v102 · 28 Dec 21:30${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark)+`<div id="ver" data-act="fresh">v103 · 28 Dec 21:32${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();

@@ -187,6 +187,7 @@ struct MeasurementEntryView: View {
             Button("Save") { save() }
                 .buttonStyle(PillButtonStyle())
                 .padding(.bottom, Theme.bottomInset)
+                .hiddenWhileTyping()
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)

@@ -449,3 +449,41 @@ extension View {
     /// Soft top and bottom edges for a scroll area (see ScrollFade).
     func scrollFade() -> some View { modifier(ScrollFade()) }
 }
+
+/// Whether the software keyboard is on screen (from UIKit's keyboard notifications).
+@Observable
+final class KeyboardWatch {
+    static let shared = KeyboardWatch()
+    private(set) var visible = false
+    private var tokens: [NSObjectProtocol] = []
+
+    private init() {
+        let center = NotificationCenter.default
+        tokens.append(center.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.visible = true
+        })
+        tokens.append(center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.visible = false
+        })
+    }
+}
+
+/// Gorm (28 Dec): bottom pills step aside while you type; return, or scrolling the page,
+/// puts the keyboard away and brings them back.
+struct HiddenWhileTyping: ViewModifier {
+    @State private var keyboard = KeyboardWatch.shared
+
+    func body(content: Content) -> some View {
+        Group {
+            if !keyboard.visible {
+                content.transition(.opacity.combined(with: .offset(y: 16)))
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: keyboard.visible)
+    }
+}
+
+extension View {
+    /// Hides this (bottom pills) while the keyboard is up.
+    func hiddenWhileTyping() -> some View { modifier(HiddenWhileTyping()) }
+}

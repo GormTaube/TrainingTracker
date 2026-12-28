@@ -649,6 +649,7 @@ struct PlanEditView: View {
             .overlay(alignment: .bottom) { BottomFade() }
             bottomPill
                 .padding(.bottom, Theme.bottomInset)
+                .hiddenWhileTyping()
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)

@@ -422,7 +422,7 @@ struct ExerciseEditView: View {
                 .padding(.bottom, 32)
             }
             .scrollFade()
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(.immediately)
 
             VStack(spacing: 8) {
                 Button("Save") { save() }
@@ -433,6 +433,7 @@ struct ExerciseEditView: View {
                     .buttonStyle(PillButtonStyle.secondary)
             }
             .padding(.bottom, Theme.bottomInset)
+            .hiddenWhileTyping()
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)
@@ -534,6 +535,7 @@ struct VariantEditView: View {
                     .buttonStyle(PillButtonStyle.secondary)
             }
             .padding(.bottom, Theme.bottomInset)
+            .hiddenWhileTyping()
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)
