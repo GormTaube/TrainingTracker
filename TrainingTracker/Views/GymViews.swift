@@ -65,6 +65,11 @@ struct PlateCard: View {
                         .padding(.top, 16)
                         .buildIn(3, shown: shown)
                     }
+                    // Done inside the card, outlined (28 Dec export: secondary actions outlined, 32 pt to the bottom).
+                    Button("Done") { close(nil) }
+                        .buttonStyle(CardPillStyle(foreground: Theme.ink, outlined: true))
+                        .padding(.top, !exact && !underBar ? 8 : 24)
+                        .buildIn(4, shown: shown)
                 }
                 .padding(.horizontal, 32)
                 .padding(.bottom, 32)
@@ -74,10 +79,6 @@ struct PlateCard: View {
                 .cardOutline(cornerRadius: 40)
                 .cardShadow(shown)
                 .rise(shown, distance: 72)
-
-                Button("Done") { close(nil) }
-                    .buttonStyle(PillButtonStyle.secondary)
-                    .rise(shown, distance: 40)
             }
             .padding(.horizontal, Theme.margin)
             .padding(.bottom, Theme.bottomInset)

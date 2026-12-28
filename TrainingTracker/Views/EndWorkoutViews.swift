@@ -84,7 +84,7 @@ struct EndWorkoutCard: View {
         .onAppear { withAnimation(CardMotion.open) { expanded = true } }
     }
 
-    /// In card coordinates (export: title 34, text 83, Duration 144, Gym 214, pills 203 / 259 + gym row).
+    /// In card coordinates (export: title 34, text 83, Duration 144, Gym 214, pills 204 / 260 + gym row).
     private var content: some View {
         ZStack(alignment: .topLeading) {
             Group {
@@ -137,7 +137,7 @@ struct EndWorkoutCard: View {
                 }
             }
             .padding(.horizontal, 32)
-            .padding(.top, 203 + extra)
+            .padding(.top, 204 + extra)
             .buildIn(3, shown: expanded)
         }
         .foregroundStyle(ink)

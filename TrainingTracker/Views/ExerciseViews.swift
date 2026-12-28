@@ -245,8 +245,14 @@ struct ChoiceCard: View {
                         }
                     }
                     .padding(.top, 48)
-                    .padding(.bottom, 32)
+                    .padding(.bottom, 24)
                     }
+                    // 28 Dec export: Cancel sits inside the card, outlined, 24 pt under the options
+                    // and 32 pt above the card's bottom.
+                    Button("Cancel") { close(then: onCancel) }
+                        .buttonStyle(CardPillStyle(foreground: Theme.ink, outlined: true))
+                        .buildIn(options.count + 1, shown: shown)
+                        .padding(.bottom, 32)
                 }
                 .padding(.horizontal, 32)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -255,10 +261,6 @@ struct ChoiceCard: View {
                 .cardOutline(cornerRadius: 40)
                 .cardShadow(shown)
                 .rise(shown, distance: 72)
-
-                Button("Cancel") { close(then: onCancel) }
-                    .buttonStyle(PillButtonStyle.secondary)
-                    .rise(shown, distance: 40)
             }
             .padding(.horizontal, Theme.margin)
             .padding(.bottom, Theme.bottomInset)
@@ -294,8 +296,9 @@ struct ChoiceCard: View {
                     .buildIn(index + 1, shown: shown)
             }
         }
-        .padding(.top, note == nil ? 24 : 28)
-        .padding(.bottom, 32)
+        // Export "16 Logger - Import Sets": first pill 120 pt under the card's top.
+        .padding(.top, note == nil ? 33 : 37)
+        .padding(.bottom, 24)
     }
 
     private func close(then next: @escaping () -> Void) {

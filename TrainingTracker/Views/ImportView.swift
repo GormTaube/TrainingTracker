@@ -412,15 +412,16 @@ struct ConfirmCard: View {
                         .buttonStyle(CardPillStyle())
                         .padding(.top, 32)
                         .buildIn(2, shown: shown)
+                    Button("Cancel") { close(then: onCancel) }
+                        .buttonStyle(CardPillStyle(foreground: Theme.ink, outlined: true))
+                        .padding(.top, 8)
+                        .buildIn(3, shown: shown)
                 }
                 .padding(32)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.sage, in: RoundedRectangle(cornerRadius: 40))
                 .cardOutline(cornerRadius: 40)
                 .cardShadow(shown)
-
-                Button("Cancel") { close(then: onCancel) }
-                    .buttonStyle(PillButtonStyle.secondary)
             }
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, Theme.margin)

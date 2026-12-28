@@ -233,7 +233,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v85 · 28 Dec 12:48).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v86 · 28 Dec 12:55).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -382,27 +382,24 @@ function plateCard(){const kg=S.weight,L=plateLoad(kg),exact=Math.abs(L.total-kg
  L.side.forEach(p=>{const w=p>=5?14:9,hh=H(p);bar+=`<div class="a" style="left:${x+(22-w)/2}px;top:${151-hh/2}px;width:${w}px;height:${hh}px;border-radius:3px;background:var(--ink)"></div>`+t('r12',x,206,(''+p),'width:22px;text-align:center');x+=25;});
  bar+=`<div class="a" style="left:${x}px;top:148px;width:${329-x}px;height:6px;background:var(--ink)"></div>`;
  const txt=under?'Under the '+GYM.bar+'kg bar.':L.side.length?GYM.bar+'kg bar + '+L.side.join(' + ')+' each side':'Just the '+GYM.bar+'kg bar.';
- const extra=!exact&&!under;const h=extra?400:290,top=740-h;
+ const extra=!exact&&!under;const dy=extra?382:290,h=dy+48+32,top=836-h;
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
  <div class="card rise" style="left:16px;top:${top}px;width:361px;height:${h}px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'PLATES')+tr('m16',329,32,fmt1(kg)+'kg','',361))}${st(1,bar)}${st(2,t('r16',32,234,txt,'width:297px;white-space:normal;line-height:20px'))}
- ${extra?st(3,t('r12',32,274,"Your plates can't make "+fmt1(kg)+'kg. Closest under it is '+fmt1(L.total)+'kg.','width:297px;white-space:normal;line-height:14px;color:var(--acc)')+`<button class="a m16" data-act="useplates" style="left:32px;top:326px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Use ${fmt1(L.total)}kg</button>`):''}</div>
- <button class="pill m16 rise p" data-act="closeov" style="background:none;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Done</button></div>`;}
+ ${extra?st(3,t('r12',32,274,"Your plates can't make "+fmt1(kg)+'kg. Closest under it is '+fmt1(L.total)+'kg.','width:297px;white-space:normal;line-height:14px;color:var(--acc)')+`<button class="a m16" data-act="useplates" style="left:32px;top:326px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Use ${fmt1(L.total)}kg</button>`):''}${st(4,`<button class="a m16" data-act="closeov" style="left:32px;top:${dy}px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Done</button>`)}</div></div>`;}
 /* Sketch "16 Logger - Import Sets": sage card, Mono 16 title, Rounded 16 line, 48 pt charcoal pills 8 pt apart,
    Cancel as the sage bottom pill. An option that can't be used is dimmed; the first such note shows under the line. */
 function pillCard(title,sub,opts){
- const note=(opts.find(o=>o[2])||[])[2],y0=111+(note?24:0),h=y0+56*opts.length-8+32,top=748-h;
+ const note=(opts.find(o=>o[2])||[])[2],y0=120+(note?24:0),cy=y0+56*opts.length-8+24,h=cy+48+32,top=836-h;
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
  <div class="card rise" style="left:16px;top:${top}px;width:361px;height:${h}px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,title.toUpperCase()))}${st(1,t('r16',32,71,sub)+(note?t('r12',32,95,note,'width:297px;opacity:.6'):''))}
- ${opts.map((o,k)=>st(k+2,`<button class="a m16" ${o[2]?'disabled aria-disabled="true"':`data-act="${o[1]}"`} style="left:32px;top:${y0+56*k}px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg);${o[2]?'opacity:.4;cursor:default':''}">${o[0]}</button>`)).join('')}</div>
- <button class="pill m16 rise p" data-act="closeov" style="background:none;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button></div>`;}
+ ${opts.map((o,k)=>st(k+2,`<button class="a m16" ${o[2]?'disabled aria-disabled="true"':`data-act="${o[1]}"`} style="left:32px;top:${y0+56*k}px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg);${o[2]?'opacity:.4;cursor:default':''}">${o[0]}</button>`)).join('')}${st(opts.length+2,`<button class="a m16" data-act="closeov" style="left:32px;top:${cy}px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button>`)}</div></div>`;}
 function choiceCard(title,opts,dark){
  /* o[2]: a note when the option can't be used now (dimmed, note in Rounded 12 under it). */
  const ys=[];let yy=96;opts.forEach(o=>{ys.push(yy);yy+=80+(o[2]?24:0);});
- const h=yy-48+32,top=740-h;
+ const cy=yy-48+24,h=cy+48+32,top=836-h;
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL${dark?' dark':''}" data-act="closeov"></div>
  <div class="card rise" style="left:16px;top:${top}px;width:361px;height:${h}px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,title.toUpperCase()))}
- ${opts.map((o,k)=>st(k+1,o[2]?`<div class="a" style="left:32px;top:${ys[k]}px;width:297px;height:56px"><div style="opacity:.4">${t('m32',0,0,o[0])}${icon('arrow-right',249,-8,48)}</div>${t('r12',0,40,o[2],'width:297px;white-space:normal;line-height:14px')}</div>`:`<button class="a" data-act="${o[1]}" style="left:32px;top:${ys[k]}px;width:297px;height:32px">${t('m32',0,0,o[0])}${icon('arrow-right',249,-8,48)}</button>`)).join('')}</div>
- <button class="pill m16 rise p" data-act="closeov" style="background:none;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button></div>`;}
+ ${opts.map((o,k)=>st(k+1,o[2]?`<div class="a" style="left:32px;top:${ys[k]}px;width:297px;height:56px"><div style="opacity:.4">${t('m32',0,0,o[0])}${icon('arrow-right',249,-8,48)}</div>${t('r12',0,40,o[2],'width:297px;white-space:normal;line-height:14px')}</div>`:`<button class="a" data-act="${o[1]}" style="left:32px;top:${ys[k]}px;width:297px;height:32px">${t('m32',0,0,o[0])}${icon('arrow-right',249,-8,48)}</button>`)).join('')}${st(opts.length+1,`<button class="a m16" data-act="closeov" style="left:32px;top:${cy}px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button>`)}</div></div>`;}
 function groupList(px,openKey){
  let y=121,h='';
  Object.keys(LIB).forEach(c=>{
@@ -483,7 +480,7 @@ function warnLayer(){const kg=S.weight,L=plateLoad(kg),under=kg<L.empty-1e-6;con
  <div class="plate"><div class="inner">
  ${st(0,ibtn('close',301,20,40,'closewarn','Close'))}${st(1,t('m16',32,32,'WARNING'))}
  ${st(2,t('r12',32,96,txt,'width:280px;white-space:normal;line-height:16px'))}
- ${st(3,B(175,'Use '+fmt1(use)+' kg','useplates'))}${st(4,B(231,'Change plate setup','platestack',1))}
+ ${st(3,B(174,'Use '+fmt1(use)+' kg','useplates'))}${st(4,B(230,'Change plate setup','platestack',1))}
  </div></div></div>`;}
 /* After a logger render: plates slide on and off the bar end as the weight changes, the bars stretch. */
 let PS=null;
@@ -573,15 +570,15 @@ function endCard(){const el=Math.max(0,Math.round(now()-S.w.start)),n=S.w.groups
  const pb=(y,a,l,st2)=>`<button class="a m16" data-act="${a}" style="left:32px;top:${y}px;width:297px;height:48px;border-radius:16px;${st2}">${l}</button>`;
  const inner=st(0,t('m16',32,34,title)+ibtn('close',301,20,40,'closeov','Close'))+st(1,t('r16',32,83,msg))
   +st(2,t('r12',32,144,'Duration')+t('m32',32,162,dur)+t('r12',247,144,'Sets')+t('m32',247,162,''+n)+(gym?t('r12',32,214,'Gym')+t('m32',32,232,esc(gym)):''))
-  +st(3,sage?pb(203+ex,'endnow','End now','background:var(--ink);color:var(--bg)')+pb(259+ex,'closeov','Continue','box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)')
-            :pb(203,'endnow','End now','background:var(--bg);color:var(--acc)')+pb(259,'closeov','Cancel','box-shadow:inset 0 0 0 1px var(--bg);color:var(--bg)'));
+  +st(3,sage?pb(204+ex,'endnow','End now','background:var(--ink);color:var(--bg)')+pb(260+ex,'closeov','Continue','box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)')
+            :pb(204,'endnow','End now','background:var(--bg);color:var(--acc)')+pb(260,'closeov','Cancel','box-shadow:inset 0 0 0 1px var(--bg);color:var(--bg)'));
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>`+(sage
   ?`<div class="card rise" style="left:16px;top:${596-H}px;width:361px;height:${H}px;background:var(--sage);color:var(--ink)">${inner}</div>`
   :`<div class="ecard"><div style="position:absolute;left:0;top:0;width:361px;height:340px">${inner}</div></div>`)+`</div>`;}
 function stopCard(){return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
- <div class="card rise" style="left:16px;top:453px;width:361px;height:286px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'STOP USING THIS PLAN'))}
+ <div class="card rise" style="left:16px;top:494px;width:361px;height:342px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'STOP USING THIS PLAN'))}
  ${st(1,`<div class="a r16" style="left:32px;top:72px;width:297px;line-height:20px;white-space:normal">${esc(S.plan.n)} is kept under My splits. The Workout page goes back to a free workout.<br><br>Logged workouts stay.</div>`)}
- ${st(2,`<button class="a m16" data-act="dostop" style="left:32px;top:206px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Stop using</button>`)}</div></div>`;}
+ ${st(2,`<button class="a m16" data-act="dostop" style="left:32px;top:206px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Stop using</button>`)}${st(3,`<button class="a m16" data-act="closeov" style="left:32px;top:262px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button>`)}</div></div>`;}
 function pdeleteW(k){const P=S.plan,w=P.w[k];if(!w)return;clearTimeout(S.undoT);if(S.undo)pfinish();S.undo={w,k,nextW:P.w[P.next%P.w.length]};S.undoT=setTimeout(()=>{pfinish();if(S.scr==='pedit')render();},4000);render();}
 function pfinish(){const u=S.undo;if(!u)return;S.undo=null;clearTimeout(S.undoT);const P=S.plan;if(!P)return;const i=P.w.indexOf(u.w);if(i>=0)P.w.splice(i,1);const n=P.w.indexOf(u.nextW);P.next=n>=0?n:0;}
 /* One workout (sketches "02/03 Plan - Workout edit"): name Mono 32 (tap to rename, the rest dims), "Exercises"
@@ -709,24 +706,22 @@ function editLayer(){const [c,k]=S.ex,name=LIB[c][k][0],vn=LIB[c][k][1]?VARIANT[
  ${st(3,t('r12',32,253,'Weight step')+t('m16',32,281,fmt1(S.exStep||exStepOf(name)).replace('.0','')+'kg')+ibtn('minus',241,265,40,'stp-','Smaller step')+ibtn('plus',289,265,40,'stp+','Bigger step'))}
  ${st(4,t('r12',32,333,'Best')+`<button class="a" data-act="exclear:records" style="left:32px;top:353px;width:297px;height:32px">${t('m16',0,8,'Clear records')}${icon('reset',273,4,24)}</button>`)}
  ${st(5,t('r12',32,413,'History')+`<button class="a" data-act="exclear:history" style="left:32px;top:433px;width:297px;height:32px">${t('m16',0,8,'Clear history')}${icon('reset',273,4,24)}</button>`)}
- ${st(6,`<button class="a m16" data-act="closeedit" style="left:32px;top:531px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button>`)}
+ ${st(6,`<button class="a m16" data-act="closeedit" style="left:32px;top:530px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button>`)}
  </div></div></div>`;}
 /* Replace plan: same bottom card as Clear, the new split starts right away on the Workout page */
 function replaceCard(){const D=S.draft,first=D.w[0]?D.w[0].n:'its first workout';
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
- <div class="card rise" style="left:16px;top:453px;width:361px;height:286px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'REPLACE CURRENT PLAN'))}
+ <div class="card rise" style="left:16px;top:494px;width:361px;height:342px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'REPLACE CURRENT PLAN'))}
  ${st(1,`<div class="a r16" style="left:32px;top:72px;width:297px;line-height:20px;white-space:normal">${S.plan.n} stops being your plan. ${D.n} starts today with ${first}.<br><br>Logged workouts stay.</div>`)}
- ${st(2,`<button class="a m16" data-act="doreplace" style="left:32px;top:206px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Replace and start</button>`)}</div>
- <button class="pill m16 rise p" data-act="closeov" style="background:none;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button></div>`;}
+ ${st(2,`<button class="a m16" data-act="doreplace" style="left:32px;top:206px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Replace and start</button>`)}${st(3,`<button class="a m16" data-act="closeov" style="left:32px;top:262px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button>`)}</div></div>`;}
 function goUse(){if(S.plan&&!S.replOK){openOv('replace');return;}S.replOK=false;if(!S.log.length&&!S.maxesDone){depth(1,0,()=>{S.scr='maxes';});return;}makePlan();depth(-1,0,()=>{S.scr=S.w?'workout':'today';});}
 /* Clear confirm: bottom card + Cancel, rises like the other bottom cards (06 ... clear records) */
 function confirmCard(what){const T=what==='records'?'Clear records':'Clear history',
  body=what==='records'?'This will erase the stored records, it will not affect any logged workouts.':'This will erase every logged set of this exercise from your workouts.';
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
- <div class="card rise" style="left:16px;top:453px;width:361px;height:286px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,T))}
+ <div class="card rise" style="left:16px;top:494px;width:361px;height:342px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,T.toUpperCase()))}
  ${st(1,`<div class="a r16" style="left:32px;top:72px;width:297px;line-height:20px;white-space:normal">${body}<br><br>Once cleared they can’t be restored.</div>`)}
- ${st(2,`<button class="a m16" data-act="doclear:${what}" style="left:32px;top:206px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Clear</button>`)}</div>
- <button class="pill m16 rise p" data-act="closeov" style="background:none;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button></div>`;}
+ ${st(2,`<button class="a m16" data-act="doclear:${what}" style="left:32px;top:206px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Clear</button>`)}${st(3,`<button class="a m16" data-act="closeov" style="left:32px;top:262px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button>`)}</div></div>`;}
 /* Add notes (04 Workout done 3): sage card at y 192, ADD NOTES + X, bordered field, Save pill */
 function notesCard(){const si=S.noteSet,g=si!=null&&S.w&&S.w.groups[S.cur];const v=((si!=null&&g?g.sets[si].note:S.note)||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
@@ -965,7 +960,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver">v85 · 28 Dec 12:48</div>`;
+ h+=status(dark)+`<div id="ver">v86 · 28 Dec 12:55</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();

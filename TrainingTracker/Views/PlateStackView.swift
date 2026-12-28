@@ -312,11 +312,12 @@ struct PlateWarningOverlay: View {
                     .buildIn(2, shown: expanded)
                 VStack(spacing: 8) {
                     Button("Use \(use.oneDecimal) kg") { close { onUse(use) } }
+                        .buttonStyle(CardPillStyle(background: Theme.paper, foreground: Theme.accent))
                     Button("Change plate setup") { close(then: onUpdateStack) }
+                        .buttonStyle(CardPillStyle(foreground: Theme.paper, outlined: true))
                 }
-                .buttonStyle(CardPillStyle(background: Theme.paper, foreground: Theme.ink))
                 .padding(.horizontal, 32)
-                .padding(.top, 175)
+                .padding(.top, 174)
                 .buildIn(3, shown: expanded)
             }
             .frame(width: cardWidth, height: 310, alignment: .topLeading)

@@ -1173,7 +1173,7 @@ struct AimOverlay: View {
                 Button("Add sets") { close(then: onAddSets) }
                     .buttonStyle(CardPillStyle())
                     .padding(.horizontal, 32)
-                    .padding(.top, 294)
+                    .padding(.top, 310)
                     .buildIn(4, shown: expanded)
             }
             .frame(width: cardWidth, height: 390, alignment: .topLeading)

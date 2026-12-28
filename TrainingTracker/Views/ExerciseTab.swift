@@ -474,7 +474,7 @@ struct ExerciseEditCard: View {
                     Button("Save") { try? context.save(); close() }
                         .buttonStyle(CardPillStyle())
                         .padding(.horizontal, 32)
-                        .padding(.top, 515)
+                        .padding(.top, 530)
                         .buildIn(5, shown: expanded)
                 }
                 .frame(width: width, height: height, alignment: .topLeading)
@@ -558,7 +558,7 @@ struct ClearConfirmCard: View {
 
             VStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(kind == .records ? "Clear records" : "Clear history")
+                    Text(kind == .records ? "CLEAR RECORDS" : "CLEAR HISTORY")
                         .type(.mono(16))
                         .buildIn(0, shown: shown)
                     Text(kind == .records
@@ -572,16 +572,17 @@ struct ClearConfirmCard: View {
                     Button("Clear") { close(then: onClear) }
                         .buttonStyle(CardPillStyle())
                         .buildIn(2, shown: shown)
+                    Button("Cancel") { close(then: onCancel) }
+                        .buttonStyle(CardPillStyle(foreground: Theme.ink, outlined: true))
+                        .padding(.top, 8)
+                        .buildIn(3, shown: shown)
                 }
                 .padding(32)
-                .frame(height: 286)
+                .frame(height: 342)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.sage, in: RoundedRectangle(cornerRadius: 40))
                 .cardOutline(cornerRadius: 40)
                 .cardShadow(shown)
-
-                Button("Cancel") { close(then: onCancel) }
-                    .buttonStyle(PillButtonStyle.secondary)
             }
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, Theme.margin)
