@@ -153,8 +153,11 @@ struct SettingsRowLabel: View {
     var value: String?
     var icon: AppIcon?
     var note: String?
+    /// Names (gyms) are Mono like exercise names (Gorm 28 Dec).
+    var monoTitle = false
 
-    init(_ title: String, value: String? = nil, icon: AppIcon? = nil, note: String? = nil) {
+    init(_ title: String, value: String? = nil, icon: AppIcon? = nil, note: String? = nil, monoTitle: Bool = false) {
+        self.monoTitle = monoTitle
         self.title = title
         self.value = value
         self.icon = icon
@@ -165,7 +168,7 @@ struct SettingsRowLabel: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 0) {
                 // 28 Dec export: row titles Rounded 16, values Mono 16.
-                Text(title).type(.rounded(16))
+                Text(title).type(monoTitle ? .mono(16) : .rounded(16))
                 Spacer(minLength: 8)
                 if let value { Text(value).type(.mono(16)) }
                 if let icon { IconView(icon, size: 24).frame(height: 16) }

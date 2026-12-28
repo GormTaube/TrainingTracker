@@ -162,7 +162,7 @@ struct GymSection: View {
                         GymEditView(id: gym.id)
                     } label: {
                         SettingsRowLabel(gym.name, icon: .arrowRight,
-                                         note: gym.location == nil ? nil : "Picked when you're there")
+                                         note: gym.location == nil ? nil : "Picked when you're there", monoTitle: true)
                     }
                     .buttonStyle(.plain)
                 }
@@ -513,34 +513,34 @@ struct PlatesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+            // Sketch "22 Settings - Gym section 1 - Plates": title at y 144, line under it,
+            // then a radio (24 pt) + Mono 32 weight per row, 56 pt apart, no row lines.
             Text("Plates").type(.mono(32)).padding(.top, 23)
-            Text("Tap the plates your gym has. The calculator loads the heaviest first.")
+            Text("Select the plates available.")
                 .type(.rounded(12))
                 .padding(.top, 12)
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 24) {
                     ForEach(GymSettings.allPlates, id: \.self) { plate in
+                        let on = have.contains(plate)
                         Button {
-                            if have.contains(plate) { have.remove(plate) } else { have.insert(plate) }
+                            if on { have.remove(plate) } else { have.insert(plate) }
                             save(Array(have))
                         } label: {
-                            HStack(spacing: 0) {
-                                Text(plate.clean + "kg").type(.mono(16))
-                                Spacer(minLength: 8)
-                                Circle()
-                                    .fill(have.contains(plate) ? Theme.ink : .clear)
-                                    .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 1))
-                                    .frame(width: 20, height: 20)
+                            HStack(spacing: 16) {
+                                RadioDot(on: on)
+                                Text(plate.clean + "kg").type(.mono(32))
+                                Spacer(minLength: 0)
                             }
-                            .frame(height: 48)
+                            .frame(height: 32)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(have.contains(plate) ? .isSelected : [])
-                        Hairline()
+                        .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
-                .padding(.top, 24)
+                .padding(.top, 52)
+                .padding(.bottom, 40)
             }
             .scrollFade()
         }
@@ -704,5 +704,22 @@ struct WarningCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(Theme.paper)
         .background(Theme.accent, in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+/// Radio from the Plates sketch: 24 pt; on = ink disc with an 8 pt hole, off = 1 pt ring.
+struct RadioDot: View {
+    var on: Bool
+    var body: some View {
+        ZStack {
+            if on {
+                Circle().fill(Theme.ink)
+                Circle().fill(Theme.background).frame(width: 8, height: 8)
+            } else {
+                Circle().strokeBorder(Theme.ink, lineWidth: 1)
+            }
+        }
+        .frame(width: 24, height: 24)
+        .animation(.easeOut(duration: 0.15), value: on)
     }
 }
