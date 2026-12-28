@@ -561,6 +561,9 @@ struct ExerciseLogView: View {
             // Gorm (21 Dec): with the plate stack on, the sets got too little room. Everything
             // between the header and Log set scrolls as one, so the stack and steppers move up
             // out of the way; it only scrolls when it doesn't fit.
+            // Gorm (28 Dec): the last logged set is always in view: on open and after each log
+            // the list scrolls so it sits at the bottom of the visible area.
+            ScrollViewReader { proxy in
             ScrollView {
             VStack(alignment: .leading, spacing: 0) {
             ExerciseTitleRow(title: group.title, category: exercise.category?.name) {
@@ -675,6 +678,7 @@ struct ExerciseLogView: View {
             VStack(spacing: 24) {
                 ForEach(Array(group.sets.enumerated()), id: \.element.persistentModelID) { index, set in
                     setRow(set, index: index, group: group, record: record)
+                        .id(set.persistentModelID)
                 }
             }
             .padding(.bottom, 16)
@@ -684,14 +688,18 @@ struct ExerciseLogView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
+            .onAppear { scrollToLastLogged(group, proxy, animated: false) }
+            .onChange(of: group.sets.filter(\.isDone).count) { scrollToLastLogged(group, proxy, animated: true) }
+            }
 
             // Gorm (28 Dec, option B): once every planned set of this exercise is logged, the big
             // pill moves on (Next exercise, or Finish workout on the last one) and an outlined
             // "Log extra set" sits above it.
             if plannedDone(group) {
                 VStack(spacing: 8) {
+                    // Both pills 80 pt (Gorm 28 Dec: don't mix sizes).
                     Button("Log extra set") { logSet(group) }
-                        .buttonStyle(PillButtonStyle.secondary)
+                        .buttonStyle(PillButtonStyle.largeSecondary)
                     if let next = nextTarget {
                         Button("Next exercise") { onNext?(next) }
                             .buttonStyle(PillButtonStyle.large)
@@ -882,6 +890,15 @@ struct ExerciseLogView: View {
             if group.sets.count > 1 {
                 Button("Delete set", systemImage: "trash", role: .destructive) { delete(set) }
             }
+        }
+    }
+
+    private func scrollToLastLogged(_ group: ExerciseGroup, _ proxy: ScrollViewProxy, animated: Bool) {
+        guard let last = group.sets.last(where: { $0.isDone }) else { return }
+        let id = last.persistentModelID
+        DispatchQueue.main.async {
+            if animated { withAnimation(.smooth) { proxy.scrollTo(id, anchor: .bottom) } }
+            else { proxy.scrollTo(id, anchor: .bottom) }
         }
     }
 

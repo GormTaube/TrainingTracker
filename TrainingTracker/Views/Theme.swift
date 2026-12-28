@@ -301,6 +301,8 @@ struct PillButtonStyle: ButtonStyle {
     static var large: PillButtonStyle { PillButtonStyle(height: 80) }
     /// Secondary action on a page: outlined in ink.
     static var secondary: PillButtonStyle { PillButtonStyle(foreground: Theme.ink, outlined: true) }
+    /// Outlined 80 pt pill, next to a large one (Log extra set above Next exercise).
+    static var largeSecondary: PillButtonStyle { PillButtonStyle(foreground: Theme.ink, height: 80, outlined: true) }
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius ?? height / 2)
