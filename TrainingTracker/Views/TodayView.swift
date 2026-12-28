@@ -222,14 +222,14 @@ struct StartView: View {
     /// cadence: "Rest day" and "Workout anyway", which starts the next workout all the same.
     @ViewBuilder private func planned(plan: Plan, next: PlanWorkout) -> some View {
         let dates = workouts.map(\.date)
-        let rest = plan.cadence.isRestDay(workouts: dates)
+        let rest = plan.isRestDay(workouts: dates)
         // With a plan the block is plain text (Gorm, 20 Dec); on a rest day it says when the
         // next workout is due.
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topLeading) {
                 Text("Today").type(.rounded(16))
                 if rest {
-                    Text("Next workout \(Cadence.dayText(plan.cadence.nextTrainingDay(workouts: dates)))")
+                    Text("Next workout \(Cadence.dayText(plan.nextTrainingDay(workouts: dates)))")
                         .type(.rounded(16))
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 } else {

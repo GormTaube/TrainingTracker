@@ -75,6 +75,23 @@ struct PlanDay: Identifiable {
 }
 
 extension Plan {
+    /// True before the day the plan was set to start.
+    func notStarted(on day: Date, calendar: Calendar = .current) -> Bool {
+        guard let startsAt else { return false }
+        return calendar.startOfDay(for: day) < calendar.startOfDay(for: startsAt)
+    }
+
+    /// Rest by the cadence, or the plan hasn't started yet.
+    func isRestDay(workouts: [Date], now: Date = .now, calendar: Calendar = .current) -> Bool {
+        notStarted(on: now, calendar: calendar) || cadence.isRestDay(workouts: workouts, now: now, calendar: calendar)
+    }
+
+    /// The next day with a planned workout: the start day while the plan hasn't started.
+    func nextTrainingDay(workouts: [Date], now: Date = .now, calendar: Calendar = .current) -> Date {
+        if notStarted(on: now, calendar: calendar), let startsAt { return startsAt }
+        return cadence.nextTrainingDay(workouts: workouts, now: now, calendar: calendar)
+    }
+
     /// Monday to Sunday of this week: past days done or rest from the log; today and later
     /// projected with the cadence, the workouts following the plan's turn.
     func week(workouts: [Date], now: Date = .now, calendar base: Calendar = .current) -> [PlanDay] {
@@ -96,7 +113,7 @@ extension Plan {
                 days.append(PlanDay(date: day, state: .rest, isToday: false, workout: nil))
             } else {
                 let noon = day.addingTimeInterval(12 * 3600)
-                if cadence.isRestDay(workouts: projected, now: noon, calendar: calendar) || order.isEmpty {
+                if isRestDay(workouts: projected, now: noon, calendar: calendar) || order.isEmpty {
                     days.append(PlanDay(date: day, state: .rest, isToday: isToday, workout: nil))
                 } else {
                     let name = order[((turn % order.count) + order.count) % order.count].name
@@ -122,7 +139,7 @@ extension Plan {
         while day <= end {
             let trained = workouts.contains { calendar.isDate($0, inSameDayAs: day) }
             let noon = day.addingTimeInterval(12 * 3600)
-            if !trained, !cadence.isRestDay(workouts: projected, now: noon, calendar: calendar) {
+            if !trained, !isRestDay(workouts: projected, now: noon, calendar: calendar) {
                 result[day] = order[((turn % order.count) + order.count) % order.count]
                 projected.append(noon)
                 turn += 1
@@ -147,6 +164,8 @@ final class Plan {
     /// A plan that is neither current nor saved is a draft and is cleared away.
     var isSaved: Bool = false
     var createdAt: Date
+    /// First day the plan runs (chosen when it was put to use); days before it are rest days.
+    var startsAt: Date? = nil
     /// Index (by order) of the workout whose turn is next.
     var nextIndex: Int
     @Relationship(deleteRule: .cascade, inverse: \PlanWorkout.plan)
@@ -213,15 +232,16 @@ final class Plan {
     }
 
     /// Makes this plan the one current plan: the old current plan is removed (saved splits stay).
-    func makeCurrent(in context: ModelContext) {
+    func makeCurrent(in context: ModelContext, startsAt: Date? = nil, firstIndex: Int = 0) {
         let all = (try? context.fetch(FetchDescriptor<Plan>())) ?? []
         for plan in all where plan.isCurrent && plan.persistentModelID != persistentModelID {
             context.delete(plan)
         }
         isCurrent = true
         isSaved = false
-        nextIndex = 0
+        nextIndex = firstIndex
         createdAt = .now
+        self.startsAt = startsAt.map { Calendar.current.startOfDay(for: $0) }
         try? context.save()
     }
 

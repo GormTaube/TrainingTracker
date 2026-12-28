@@ -325,7 +325,10 @@ struct SplitPreviewView: View {
     @Query(filter: #Predicate<Plan> { $0.isCurrent }) private var current: [Plan]
     @State private var draft: Plan?
     @State private var original = ""
-    @State private var confirmReplace = false
+    /// Set while the "Use this split" card is up: true when it grew out of the pill.
+    @State private var using: Bool?
+    @State private var startOffset = 0
+    @State private var firstIndex = 0
     @State private var confirmRemove = false
     @State private var showWizard = false
     @State private var added: PlanWorkout?
@@ -356,9 +359,17 @@ struct SplitPreviewView: View {
                     .padding(.top, 8)
                     .padding(.bottom, Theme.bottomInset)
             } else {
-                Button("Use this split") { tryUse() }
+                Button("Use this split") { tryUse(fromPill: true) }
                     .buttonStyle(PillButtonStyle())
-                    .padding(.bottom, Theme.bottomInset)
+                    .padding(.bottom, saved == nil ? Theme.bottomInset : 0)
+                // Gorm (28 Dec): removing is its own outlined bottom pill, growing into an
+                // Accent confirm card.
+                if saved != nil {
+                    Button("Remove from my splits") { confirmRemove = true }
+                        .buttonStyle(PillButtonStyle.secondary)
+                        .padding(.top, 8)
+                        .padding(.bottom, Theme.bottomInset)
+                }
             }
         }
         .padding(.horizontal, Theme.margin)
@@ -374,23 +385,18 @@ struct SplitPreviewView: View {
                           text: saved?.name ?? "My \(draft?.name ?? "split")",
                           action: "Save", singleLine: true) { name in
                     save(as: name)
-                    if thenUse { tryUse() }
+                    if thenUse { tryUse(fromPill: false) }
                 } onClosed: { naming = nil }
             }
         }
         .overlay {
-            if confirmReplace, let plan = current.first {
-                ConfirmCard(title: "Replace current plan",
-                            message: "\(plan.name) stops being your plan. \(draft?.name ?? "This split") starts today with \(draft?.orderedWorkouts.first?.name ?? "its first workout"). Logged workouts stay.",
-                            action: "Replace and start") {
-                    confirmReplace = false
-                    use()
-                } onCancel: { confirmReplace = false }
+            if let fromPill = using, let draft {
+                useCard(draft, fromPill: fromPill)
             }
             if confirmRemove, let saved {
                 ConfirmCard(title: "Remove from my splits",
                             message: "\(saved.name) is removed. Your current plan and logged workouts stay.",
-                            action: "Remove") {
+                            action: "Remove", fromPill: true, accent: true) {
                     confirmRemove = false
                     context.delete(saved)
                     try? context.save()
@@ -431,14 +437,6 @@ struct SplitPreviewView: View {
                 }
             }
             .padding(.top, 29)
-            if saved != nil {
-                Button { confirmRemove = true } label: {
-                    Text("Remove from my splits").type(.mono(16))
-                        .foregroundStyle(Theme.accent)
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 44)
-            }
         }
         .padding(.bottom, 40)
     }
@@ -494,22 +492,61 @@ struct SplitPreviewView: View {
         original = draft.signature
     }
 
-    private func tryUse() {
-        if !current.isEmpty { confirmReplace = true } else { use() }
+    /// Gorm (28 Dec): using a split asks first, on a card with when it starts and which
+    /// workout comes first; it replaces the current plan when there is one.
+    private func tryUse(fromPill: Bool) {
+        startOffset = 0
+        firstIndex = 0
+        using = fromPill
+    }
+
+    private func useCard(_ draft: Plan, fromPill: Bool) -> some View {
+        let workouts = draft.orderedWorkouts
+        let old = current.first
+        let message = old.map { "\($0.name) stops being your plan. Logged workouts stay." }
+            ?? "\(draft.name) becomes your plan. The Workout page follows it from the day it starts."
+        return ConfirmCard(title: old == nil ? "Use this split" : "Replace current plan",
+                           message: message,
+                           action: old == nil ? "Start plan" : "Replace and start",
+                           fromPill: fromPill,
+                           pillLift: fromPill && saved != nil ? 56 : 0) {
+            FormStepper(title: "Starts", value: Self.startText(startOffset),
+                        onMinus: { startOffset = max(0, startOffset - 1) },
+                        onPlus: { startOffset = min(13, startOffset + 1) })
+            if workouts.count > 1 {
+                FormStepper(title: "First workout",
+                            value: workouts[min(firstIndex, workouts.count - 1)].name,
+                            onMinus: { firstIndex = (firstIndex + workouts.count - 1) % workouts.count },
+                            onPlus: { firstIndex = (firstIndex + 1) % workouts.count })
+            }
+        } onConfirm: {
+            using = nil
+            use()
+        } onCancel: { using = nil }
+    }
+
+    static func startText(_ offset: Int) -> String {
+        switch offset {
+        case 0: return "Today"
+        case 1: return "Tomorrow"
+        default:
+            let day = Calendar.current.date(byAdding: .day, value: offset, to: .now) ?? .now
+            return day.werksDay
+        }
     }
 
     private func use() {
         if StartingWeights.needsWizard(in: context) { showWizard = true } else { make() }
     }
 
-    /// The split becomes the plan and starts right away: back to the Plan page's root and
-    /// over to the Workout page, where its first workout is Today.
+    /// The split becomes the plan from the chosen day, starting with the chosen workout, and
+    /// the user lands back on the Plan page (Gorm, 28 Dec: not pushed over to Workout).
     private func make() {
         guard let draft else { return }
-        draft.makeCurrent(in: context)
+        let start = Calendar.current.date(byAdding: .day, value: startOffset, to: .now)
+        draft.makeCurrent(in: context, startsAt: startOffset == 0 ? nil : start, firstIndex: firstIndex)
         self.draft = nil
         dismiss()
-        showScreen(.today)
     }
 }
 
@@ -696,7 +733,7 @@ struct PlanEditView: View {
             if confirmStop {
                 ConfirmCard(title: "Stop using this plan",
                             message: "\(plan.name) is kept under My splits. The Workout page goes back to a free workout. Logged workouts stay.",
-                            action: "Stop using", fromPill: true) {
+                            action: "Stop using", fromPill: true, accent: true) {
                     confirmStop = false
                     plan.isCurrent = false
                     plan.isSaved = true

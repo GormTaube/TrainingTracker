@@ -397,20 +397,26 @@ struct RunningHare: View {
 }
 
 /// Bottom sage confirm card with a separate Cancel pill, like Clear records.
-struct ConfirmCard: View {
+struct ConfirmCard<Extra: View>: View {
     let title: String
     let message: String
     let action: String
-    /// Gorm (28 Dec): grows out of the bottom pill that opened it (same motion as the End
-    /// workout card) and takes that pill's Accent colouring.
+    /// Gorm (28 Dec): a card opened from a bottom pill grows out of that pill (same motion as
+    /// the End workout card) and shrinks back into it.
     var fromPill = false
+    /// Accent card (destructive confirms): paper text, paper confirm pill with Accent text.
+    var accent = false
+    /// How far above the card's bottom edge the pill sat (a pill with another one under it).
+    var pillLift: CGFloat = 0
+    /// Options between the message and the buttons (start day, first workout ...).
+    @ViewBuilder var extra: () -> Extra
     var onConfirm: () -> Void
     var onCancel: () -> Void
 
     @State private var shown = false
 
-    private var fill: Color { fromPill ? Theme.accent : Theme.sage }
-    private var ink: Color { fromPill ? Theme.paper : Theme.ink }
+    private var fill: Color { accent ? Theme.accent : Theme.sage }
+    private var ink: Color { accent ? Theme.paper : Theme.ink }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -424,11 +430,15 @@ struct ConfirmCard: View {
                     Text(message)
                         .font(Theme.rounded(16)).tracking(0.16)
                         .lineSpacing(4)
+                        .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 24)
                         .buildIn(1, shown: shown)
+                    VStack(alignment: .leading, spacing: 24) { extra() }
+                        .padding(.top, Extra.self == EmptyView.self ? 0 : 32)
+                        .buildIn(2, shown: shown)
                     Button(action) { close(then: onConfirm) }
-                        .buttonStyle(fromPill ? CardPillStyle(background: Theme.paper, foreground: Theme.accent)
-                                              : CardPillStyle())
+                        .buttonStyle(accent ? CardPillStyle(background: Theme.paper, foreground: Theme.accent)
+                                            : CardPillStyle())
                         .padding(.top, 32)
                         .buildIn(2, shown: shown)
                     Button("Cancel") { close(then: onCancel) }
@@ -444,6 +454,7 @@ struct ConfirmCard: View {
                     GeometryReader { g in
                         RoundedRectangle(cornerRadius: shown || !fromPill ? 40 : 24)
                             .frame(height: shown || !fromPill ? g.size.height : 48)
+                            .padding(.bottom, shown || !fromPill ? 0 : pillLift)
                             .frame(maxHeight: .infinity, alignment: .bottom)
                     }
                 }
@@ -458,11 +469,19 @@ struct ConfirmCard: View {
             .opacity(shown || fromPill ? 1 : 0)
         }
         .ignoresSafeArea(edges: .bottom)
-        .onAppear { withAnimation(CardMotion.grow) { shown = true } }
+        .onAppear { withAnimation(fromPill ? CardMotion.grow : CardMotion.open) { shown = true } }
     }
 
     private func close(then next: @escaping () -> Void) {
         withAnimation(fromPill ? CardMotion.shrink : CardMotion.close) { shown = false } completion: { next() }
+    }
+}
+
+extension ConfirmCard where Extra == EmptyView {
+    init(title: String, message: String, action: String, fromPill: Bool = false, accent: Bool = false,
+         pillLift: CGFloat = 0, onConfirm: @escaping () -> Void, onCancel: @escaping () -> Void) {
+        self.init(title: title, message: message, action: action, fromPill: fromPill, accent: accent,
+                  pillLift: pillLift, extra: { EmptyView() }, onConfirm: onConfirm, onCancel: onCancel)
     }
 }
 
