@@ -155,7 +155,9 @@ struct ActiveWorkoutView: View {
                                 logging = nil
                                 onFinish()
                             },
-                            onBack: { withAnimation(CardMotion.push) { logging = nil } })
+                            onBack: { withAnimation(CardMotion.push) { logging = nil } },
+                            onNext: { next in withAnimation(CardMotion.push) { logging = next } })
+                .id(target)
                 .edgeSwipeBack { withAnimation(CardMotion.push) { logging = nil } }
                 .pushedIn()
                 .zIndex(1)
@@ -452,13 +454,16 @@ struct ExerciseLogView: View {
     var onEndWorkout: () -> Void
     /// Set when shown over the workout list (the "deeper" step); otherwise Back pops navigation.
     var onBack: (() -> Void)? = nil
+    /// Opens another exercise's logger (Next exercise, once the planned sets are done).
+    var onNext: ((LogTarget) -> Void)? = nil
     var depth: Namespace.ID? = nil
 
     /// The starting values are known before the first frame, so the plate stack is drawn at its
     /// weight from the start and slides in with the page (filling it in on appear made the
     /// plates jump in mid-slide on Gorm's phone, 21 Dec).
     init(workout: Workout, exercise: Exercise, variant: Variant?, onEndWorkout: @escaping () -> Void,
-         onBack: (() -> Void)? = nil, depth: Namespace.ID? = nil) {
+         onBack: (() -> Void)? = nil, onNext: ((LogTarget) -> Void)? = nil, depth: Namespace.ID? = nil) {
+        self.onNext = onNext
         self.workout = workout
         self.exercise = exercise
         self.variant = variant
@@ -680,10 +685,30 @@ struct ExerciseLogView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
 
-            Button(editing == nil ? "Log set" : "Update set") { logSet(group) }
-                .buttonStyle(PillButtonStyle.large)
+            // Gorm (28 Dec, option B): once every planned set of this exercise is logged, the big
+            // pill moves on (Next exercise, or Finish workout on the last one) and an outlined
+            // "Log extra set" sits above it.
+            if plannedDone(group) {
+                VStack(spacing: 8) {
+                    Button("Log extra set") { logSet(group) }
+                        .buttonStyle(PillButtonStyle.secondary)
+                    if let next = nextTarget {
+                        Button("Next exercise") { onNext?(next) }
+                            .buttonStyle(PillButtonStyle.large)
+                    } else {
+                        Button("Finish workout") { showAllDone = true }
+                            .buttonStyle(PillButtonStyle.large)
+                    }
+                }
                 .padding(.top, 8)
                 .typingDim(typingField != nil)
+                .transition(.opacity)
+            } else {
+                Button(editing == nil ? "Log set" : "Update set") { logSet(group) }
+                    .buttonStyle(PillButtonStyle.large)
+                    .padding(.top, 8)
+                    .typingDim(typingField != nil)
+            }
         }
         .padding(.horizontal, Theme.margin)
         // Tapping anywhere outside the number ends typing (keeps what was typed).
@@ -751,6 +776,23 @@ struct ExerciseLogView: View {
 
     /// Opened from a finished workout's Edit mode (History) to fix its sets.
     private var isPast: Bool { !workout.isActive }
+
+    /// This exercise came with planned sets and all of them are logged (live workouts only).
+    private func plannedDone(_ group: ExerciseGroup) -> Bool {
+        !isPast && editing == nil && onNext != nil && workout.planWorkoutName != nil
+            && !group.sets.isEmpty && group.sets.allSatisfy(\.isDone)
+    }
+
+    /// The next exercise in the list that still has planned sets, else the first such one above.
+    private var nextTarget: LogTarget? {
+        let groups = workout.groups
+        let here = groups.firstIndex { $0.exercise.persistentModelID == exercise.persistentModelID
+            && $0.variant?.persistentModelID == variant?.persistentModelID } ?? -1
+        let open = { (g: ExerciseGroup) in g.sets.contains { !$0.isDone } }
+        let after = groups.indices.filter { $0 > here }.map { groups[$0] }.first(where: open)
+        let before = groups.indices.filter { $0 < here }.map { groups[$0] }.first(where: open)
+        return (after ?? before).map { LogTarget(exercise: $0.exercise, variant: $0.variant) }
+    }
 
     /// Barbell lifts get the plate calculator.
     private var usesPlates: Bool { exercise.equipment == .barbell && exercise.kind.usesWeight }

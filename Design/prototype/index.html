@@ -244,7 +244,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v92 · 28 Dec 16:26).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v93 · 28 Dec 17:00).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -369,7 +369,7 @@ function numEdit(k){const b=ph.querySelector(`[data-act="numedit:${k}"]`);if(!b)
  veil.addEventListener('click',e=>{e.stopPropagation();i.blur();},true);
  i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i.blur();}if(e.key==='Escape'){i.value=v;i.blur();}});i.addEventListener('blur',commit);}
 function logger(){
- const g=S.w.groups[S.cur];g.sets.forEach((s,i)=>s.n=g.sets.slice(0,i).filter(x=>!x.wu).length+1);
+ const g=S.w.groups[S.cur],pdone=!!S.w.plan&&g.sets.length>0&&g.sets.every(x=>x.done);g.sets.forEach((s,i)=>s.n=g.sets.slice(0,i).filter(x=>!x.wu).length+1);
  const bb=BARBELL(g.name),pon=bb&&S.platesOn,DY=pon?128:0;
  const one=g.sets.length<2;const sets=g.sets.map((s,i)=>{const T=8+56*i;return `${one?'':`<button class="a delbtn" data-act="delset:${i}" aria-label="Delete set" style="left:263px;top:${T-4}px;width:114px;height:40px;border-radius:20px;background:var(--acc);color:var(--bg);opacity:0;z-index:3;pointer-events:none">${icon('delete',45,8,24)}</button>`}<div class="${one?'':'sw'}" data-i="${i}" style="position:absolute;left:0;top:${T}px;width:393px;height:32px;background:var(--bg)"><div style="position:absolute;left:0;top:${-T}px;width:393px">${setLine(s,i,T,LCOLS,ibtn(s.note?'comment':'comment-add',353,T,24,'note:'+i,'Note',s.note?'color:var(--acc)':''))}</div></div>`;}).join('');
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back','Back')}${pillHTML()}${line(120,1)}
@@ -380,8 +380,8 @@ function logger(){
  ${t('r16',17,212,'Weight')}${lbMach()?`<button class="a r12" data-act="lbsw" style="left:80px;top:212px;height:16px;opacity:.6">${lbOn()?Math.round(S.weight/0.45359237)+' lb':'kg steps'}</button>`:''}${ibtn('minus',17,240,56,'w-','Less weight')}${numField('w',236,lbOn()?fmt1(Math.round(S.weight)):fmt1(S.weight))}${ibtn('plus',321,240,56,'w+','More weight')}
  ${t('r16',17,324,'Reps')}${ibtn('minus',17,352,56,'r-','Fewer reps')}${numField('r',348,S.reps)}${ibtn('plus',321,352,56,'r+','More reps')}
  ${line(436)}${t('r16',17,460,'Sets')}${ibtn('import',353,456,24,'import','Import sets')}
- <div class="scroll" style="left:0;top:500px;width:393px;height:${248-DY}px"><div class="rel" style="height:${8+56*g.sets.length}px">${sets}</div></div></div>
- <button class="pill big m32" data-act="logset">${g.sets.some(s=>!s.done)?'Log set':'Log set'}</button></div>`;}
+ <div class="scroll" style="left:0;top:500px;width:393px;height:${248-DY-(pdone?56:0)}px"><div class="rel" style="height:${8+56*g.sets.length}px">${sets}</div></div></div>
+ ${pdone?`<button class="pill m16" data-act="logset" style="top:700px;background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Log extra set</button>`+(S.w.groups.some(G=>G.sets.some(x=>!x.done))?'<button class="pill big m32" data-act="nextex">Next exercise</button>':'<button class="pill big m32" data-act="finishw">Finish workout</button>'):'<button class="pill big m32" data-act="logset">Log set</button>'}</div>`;}
 function aimCard(){
  const g=S.w.groups[S.cur],l=LAST[g.name];
  return `<div class="dim" data-act="closeov" style="top:121px"></div><div class="card" style="left:16px;top:128px;width:361px;height:390px;background:var(--sage)">
@@ -1032,7 +1032,7 @@ function render(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver" data-act="fresh">v92 · 28 Dec 16:26${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark)+`<div id="ver" data-act="fresh">v93 · 28 Dec 17:00${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1125,6 +1125,8 @@ function act(a){
  case 'appear':{const a=['System','Day','Night'];S.appear=a[(a.indexOf(S.appear)+1)%3];try{localStorage.setItem('appear',S.appear)}catch(e){}break;}
  case 'impfile':if(S.fresh){S.imp.bad=true;break;}S.imp.file=true;break;
  case 'impbad':S.imp.bad=false;break;
+ case 'nextex':{const G=S.w.groups,n=G.length;let k=-1;for(let d=1;d<n;d++){const j=(S.cur+d)%n;if(G[j].sets.some(x=>!x.done)){k=j;break;}}if(k>=0){S.cur=k;const nx=G[k].sets.find(x=>!x.done);if(nx){S.weight=nx.w;S.reps=nx.r;}render();}return;}
+ case 'finishw':S.endKind='auto';openOv('endcard');return;
  case 'fresh':S.fresh=!S.fresh;if(S.fresh){S.w=null;S.ov=null;S.wGrown=false;S.scr='welcome';}render();return;
  case 'wclose':S.scr='today';render();return;
  case 'wimport':depth(1,0,()=>{S.scr='import';});return;
