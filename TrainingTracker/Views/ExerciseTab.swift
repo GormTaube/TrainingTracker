@@ -218,7 +218,8 @@ struct ExerciseDetailView: View {
     @State private var confirm: ClearKind?
 
     enum ClearKind: String, Identifiable {
-        case records, history
+        /// delete: the exercise itself, with every set logged on it (28 Dec run-through).
+        case records, history, delete
         var id: String { rawValue }
     }
 
@@ -346,6 +347,15 @@ struct ExerciseDetailView: View {
             exercise.recordsResetAt = .now
         case .history:
             for set in exercise.sets where set.workout?.isActive == false { context.delete(set) }
+        case .delete:
+            // Leave the page first: it reads the exercise while it slides away.
+            if let onBack { onBack() } else { dismiss() }
+            let exercise = self.exercise
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                context.delete(exercise)
+                try? context.save()
+            }
+            return
         }
         try? context.save()
     }
@@ -400,7 +410,7 @@ struct ExerciseEditCard: View {
     /// Read so the step redraws when it's saved on the current gym.
     @AppStorage(GymStore.listKey) private var gymsData = Data()
 
-    private let height: CGFloat = 610
+    private let height: CGFloat = 650
     /// Weight steps to pick from (kg); 1.25 for micro plates.
     private let steps: [Double] = [0.5, 1, 1.25, 2, 2.5, 5, 10]
 
@@ -468,6 +478,9 @@ struct ExerciseEditCard: View {
                         row("Clear records", icon: .reset) { close { onClear(.records) } }
                         Text("History").type(.rounded(12)).padding(.top, 24)
                         row("Clear history", icon: .reset) { close { onClear(.history) } }
+                        row("Delete exercise", icon: .delete) { close { onClear(.delete) } }
+                            .foregroundStyle(Theme.accent)
+                            .padding(.top, 24)
                     }
                     .at(32, 333)
                     .padding(.trailing, 32)
@@ -476,7 +489,7 @@ struct ExerciseEditCard: View {
                     Button("Save") { try? context.save(); close() }
                         .buttonStyle(CardPillStyle())
                         .padding(.horizontal, 32)
-                        .padding(.top, 530)
+                        .padding(.top, 570)
                         .buildIn(5, shown: expanded)
                 }
                 .frame(width: width, height: height, alignment: .topLeading)
@@ -575,18 +588,20 @@ struct ClearConfirmCard: View {
 
             VStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(kind == .records ? "CLEAR RECORDS" : "CLEAR HISTORY")
+                    Text(kind == .records ? "CLEAR RECORDS" : kind == .history ? "CLEAR HISTORY" : "DELETE EXERCISE")
                         .type(.mono(16))
                         .buildIn(0, shown: shown)
                     Text(kind == .records
                          ? "This will erase the stored records, it will not affect any logged workouts.\n\nOnce cleared they can’t be restored."
-                         : "This will erase every logged set of this exercise from your workouts.\n\nOnce cleared they can’t be restored.")
+                         : kind == .history
+                         ? "This will erase every logged set of this exercise from your workouts.\n\nOnce cleared they can’t be restored."
+                         : "This will remove the exercise, its variants and every set logged on it, also from plans.\n\nOnce deleted it can’t be restored.")
                         .font(Theme.rounded(16)).tracking(0.16)
                         .lineSpacing(4)
                         .padding(.top, 24)
                         .buildIn(1, shown: shown)
                     Spacer(minLength: 0)
-                    Button("Clear") { close(then: onClear) }
+                    Button(kind == .delete ? "Delete" : "Clear") { close(then: onClear) }
                         .buttonStyle(CardPillStyle())
                         .buildIn(2, shown: shown)
                     Button("Cancel") { close(then: onCancel) }
