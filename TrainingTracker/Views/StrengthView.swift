@@ -205,7 +205,7 @@ private struct LiftComparison: View {
                     }
                 }
                 .type(.rounded(12))
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 13)
             } else {
                 NeutralScaleBar().padding(.top, 13)

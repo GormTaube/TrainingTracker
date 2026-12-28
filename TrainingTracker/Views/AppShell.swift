@@ -292,7 +292,7 @@ struct WelcomeView: View {
                     Text("Log your sets, follow a plan and see what you lift grow.")
                         .type(.rounded(16))
                         .frame(width: 361, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                         .offset(x: 16, y: 400)
                         .rise(1, rows)
                     NavigationLink {

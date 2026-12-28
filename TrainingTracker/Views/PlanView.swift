@@ -1140,7 +1140,7 @@ struct PlanWorkoutView: View {
                     .padding(.top, 24)
                     Text("Weight increases once every set reaches \(item.hasRange ? item.repsMax : item.reps) reps.")
                         .font(Theme.rounded(12)).tracking(0.24)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                         .frame(width: 170, alignment: .leading)
                         .padding(.top, 23)
                         .padding(.bottom, 20)

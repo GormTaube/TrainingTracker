@@ -306,7 +306,7 @@ struct PlateWarningOverlay: View {
                 Text(message)
                     .font(Theme.rounded(12)).tracking(0.24)
                     .lineSpacing(4)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                     .frame(width: 280, alignment: .leading)
                     .at(32, 95)
                     .buildIn(2, shown: expanded)

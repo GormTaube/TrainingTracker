@@ -75,7 +75,7 @@ struct ActiveWorkoutView: View {
                             HStack(alignment: .top, spacing: 8) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("Not at \(workout.gymName ?? "this gym"), swapped:").type(.rounded(12))
-                                    Text(note).type(.rounded(12)).fixedSize(horizontal: false, vertical: true)
+                                    Text(note).type(.rounded(12)).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: 8)
                                 IconButton(.close, size: 24, label: "Dismiss") {

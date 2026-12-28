@@ -292,7 +292,7 @@ struct RestTimerCard: View {
                 Text("DEFAULT REST TIMER").type(.mono(16)).buildIn(0, shown: shown)
                 Text("New exercises start with this rest. Each exercise can have its own.")
                     .type(.rounded(16))
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 24)
                     .buildIn(1, shown: shown)
                 // Gorm (28 Dec): the same row as Your maxes.

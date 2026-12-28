@@ -241,7 +241,7 @@ struct StartView: View {
             }
             Text(rest ? "Rest day" : next.name)
                 .type(.rounded(64))
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

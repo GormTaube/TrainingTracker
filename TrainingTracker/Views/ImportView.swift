@@ -471,7 +471,7 @@ struct FileNotReadView: View {
             Text("FILE NOT READ").type(.mono(32)).padding(.top, 24)
             Text("“\(name)” isn’t a CSV file WERKS knows. Select another CSV and try again.")
                 .type(.rounded(16))
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 260, alignment: .leading)
                 .padding(.top, 16)
             Spacer(minLength: 24)

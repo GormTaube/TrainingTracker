@@ -183,7 +183,7 @@ struct HistoryView: View {
                 Text("Your training shows up here after your first workout.")
                     .type(.rounded(16))
                     .lineSpacing(0)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                     .frame(width: 200, alignment: .leading)
             }
             .frame(maxWidth: .infinity)

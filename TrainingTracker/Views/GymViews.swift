@@ -49,7 +49,7 @@ struct PlateCard: View {
                         }
                     }
                     .type(.rounded(16))
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 24)
                     .buildIn(2, shown: shown)
 
@@ -58,7 +58,7 @@ struct PlateCard: View {
                             Text("Your plates can't make \(target.oneDecimal)kg. Closest under it is \(load.total.oneDecimal)kg.")
                                 .type(.rounded(12))
                                 .foregroundStyle(Theme.accent)
-                                .fixedSize(horizontal: false, vertical: true)
+                                .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                             Button("Use \(load.total.oneDecimal)kg") { close(load.total) }
                                 .buttonStyle(CardPillStyle())
                         }
@@ -380,7 +380,7 @@ struct GymExercisesView: View {
             Text("Exercises").type(.mono(32)).padding(.top, 23)
             Text("Worked out from the gym's equipment. Tap one to change it by hand. Plan workouts here swap what can't be done for the closest one that can.")
                 .type(.rounded(12))
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
             TextField("Search", text: $query)
                 .font(Theme.mono(16))
@@ -452,7 +452,7 @@ struct GymEquipmentView: View {
             Text("Equipment").type(.mono(32)).padding(.top, 23)
             Text("Tap what this gym has. Exercises that need something it doesn't have are swapped in plan workouts.")
                 .type(.rounded(12))
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -588,7 +588,7 @@ struct NearbyGymsView: View {
             Text("Add a gym").type(.mono(32)).padding(.top, 23)
             Text(subtitle)
                 .type(.rounded(12))
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -692,7 +692,7 @@ struct WarningCard: View {
         HStack(alignment: .top, spacing: 12) {
             IconView(.warning, size: 40)
             VStack(alignment: .leading, spacing: 8) {
-                Text(text).type(.rounded(12)).fixedSize(horizontal: false, vertical: true)
+                Text(text).type(.rounded(12)).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 if let action {
                     Button(action) { onAction() }.type(.rounded(12)).buttonStyle(.plain)
                 }

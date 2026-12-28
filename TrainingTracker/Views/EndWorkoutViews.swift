@@ -106,8 +106,12 @@ struct EndWorkoutCard: View {
             }
             .buildIn(0, shown: expanded)
 
+            // Wraps inside the card's 32 pt padding (two lines fit above Duration).
             Text(message)
                 .type(.rounded(16))
+                .lineLimit(2)
+                .frame(width: 297, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
                 .at(32, 83)
                 .buildIn(1, shown: expanded)
 
