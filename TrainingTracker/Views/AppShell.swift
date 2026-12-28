@@ -86,7 +86,12 @@ struct RootView: View {
         .preference(key: MenuOpenKey.self, value: menuOpen)
         // First run (Gorm, 28 Dec): one welcome page with the three ways in.
         // Decided once at launch, so an import running inside it doesn't pull it away.
-        .onAppear { if !welcomeSeen && anyWorkout.isEmpty { showWelcome = true } else { welcomeSeen = true } }
+        .onAppear {
+            guard !welcomeSeen else { return }
+            if !anyWorkout.isEmpty { welcomeSeen = true; return }
+            // After the splash (1.2 s + 0.4 s fade): a cover would sit on top of it.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { showWelcome = true }
+        }
         .fullScreenCover(isPresented: $showWelcome, onDismiss: { welcomeSeen = true }) {
             WelcomeView { choice in
                 welcomeSeen = true
