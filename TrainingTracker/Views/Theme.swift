@@ -199,6 +199,11 @@ enum AppIcon: String {
     case calendar, chevronLeft = "chevron-left", chevronRight = "chevron-right"
     case close, comment, commentAdd = "comment-add", delete, download, edit, `import`, menu
     case minus, pause, plates, platesOff = "plates-off", plus, reset, search, star, starShine = "star-shine", stop, swap, target, upload, warning
+    // 28 Dec export: pictures and attachments, timer countdown, profile, warm-up, chevrons up/down.
+    case addAttachment = "add-attachment", addDocument = "add-document", addImage = "add-image", addPhoto = "add-photo"
+    case attachment, document, image, photo, profile, warmUp = "warm-up"
+    case chevronUp = "chevron-up", chevronDown = "chevron-down"
+    case timer0 = "timer-0", timer3 = "timer-3", timer5 = "timer-5", timer10 = "timer-10"
 }
 
 /// An icon at a Figma size: 40, 56, 24 or 16.
