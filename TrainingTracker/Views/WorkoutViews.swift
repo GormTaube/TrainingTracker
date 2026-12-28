@@ -168,7 +168,7 @@ struct ActiveWorkoutView: View {
         .ignoresSafeArea(.keyboard)
         .overlay {
             if showPicker {
-                AddExerciseSheet(isPresented: $showPicker) { exercise, variant in
+                AddExerciseSheet(isPresented: $showPicker, fromButton: true) { exercise, variant in
                     // Stays in the workout even if no set gets logged (left out of the summary).
                     workout.add(exercise, variant: variant, in: context)
                     try? context.save()
@@ -1200,7 +1200,7 @@ struct AimOverlay: View {
         }
         .figmaOverlay("aim")
         .onAppear {
-            withAnimation(CardMotion.open) { expanded = true }
+            withAnimation(CardMotion.grow) { expanded = true }
         }
     }
 
@@ -1363,7 +1363,7 @@ struct PickerReveal: View {
             .offset(y: -top)
         }
         .onAppear {
-            withAnimation(CardMotion.open) { expanded = true } completion: { settled = true }
+            withAnimation(CardMotion.grow) { expanded = true } completion: { settled = true }
         }
     }
 
@@ -1476,6 +1476,11 @@ extension View {
 enum CardMotion {
     /// Plate, clock and page fade: critically-ish damped, a hint of overshoot.
     static let open = Animation.spring(response: 0.5, dampingFraction: 0.8)
+    /// Gorm (28 Dec): every card that grows out of something (End workout circle, timer pill,
+    /// + button, aim) uses this one spring: the End workout card's, with a touch more give.
+    static let grow = Animation.spring(response: 0.5, dampingFraction: 0.74)
+    /// And shrinks back into it on this one: no overshoot.
+    static let shrink = Animation.spring(response: 0.42, dampingFraction: 1)
     /// Going deeper and back (horizontal slide): no overshoot, so the pages never bounce apart.
     static let push = Animation.spring(response: 0.42, dampingFraction: 1)
     /// Closing: ease-in-out, 0.36 s, after the content has faded (0.05 s).
@@ -1765,8 +1770,11 @@ struct TimerOverlay: View {
         }
         .figmaOverlay("timer")
         .onAppear {
-            withAnimation(CardMotion.drip) { expanded = true }
-            withAnimation(CardMotion.widen) { wide = true }
+            // Gorm (28 Dec): toned down to the shared grow (was the liquid drip + widen).
+            withAnimation(CardMotion.grow) {
+                expanded = true
+                wide = true
+            }
         }
     }
 
@@ -1776,8 +1784,8 @@ struct TimerOverlay: View {
 
     /// Runs the motion backwards, then removes the overlay so the real pill shows again.
     private func close(then next: @escaping () -> Void) {
-        withAnimation(CardMotion.pinch) { wide = false }
-        withAnimation(CardMotion.retract) {
+        withAnimation(CardMotion.shrink) {
+            wide = false
             expanded = false
         } completion: {
             isPresented = false

@@ -285,7 +285,7 @@ struct PlateWarningOverlay: View {
         GeometryReader { proxy in
             card(width: proxy.size.width - 2 * Theme.margin)
         }
-        .onAppear { withAnimation(CardMotion.open) { expanded = true } }
+        .onAppear { withAnimation(CardMotion.grow) { expanded = true } }
     }
 
     private func card(width cardWidth: CGFloat) -> some View {

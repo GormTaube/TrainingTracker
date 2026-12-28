@@ -528,7 +528,7 @@ struct ExerciseEditCard: View {
                 .padding(.trailing, Theme.margin)
             }
         }
-        .onAppear { withAnimation(CardMotion.open) { expanded = true } }
+        .onAppear { withAnimation(CardMotion.grow) { expanded = true } }
         .overlay {
             // 28 Dec run-through: the trash icon used to delete at once.
             if let variant = deletingVariant {

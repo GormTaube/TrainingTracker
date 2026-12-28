@@ -91,7 +91,7 @@ struct EndWorkoutCard: View {
             }
         }
         .ignoresSafeArea()
-        .onAppear { withAnimation(CardMotion.open) { expanded = true } }
+        .onAppear { withAnimation(CardMotion.grow) { expanded = true } }
     }
 
     /// In card coordinates (export: title 34, text 83, Duration 144, Gym 214, pills 204 / 260 + gym row).
@@ -163,7 +163,7 @@ struct EndWorkoutCard: View {
     }
 
     private func close(then next: @escaping () -> Void = {}) {
-        withAnimation(CardMotion.push) {
+        withAnimation(CardMotion.shrink) {
             expanded = false
         } completion: {
             isPresented = false

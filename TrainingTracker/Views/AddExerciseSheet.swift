@@ -8,6 +8,9 @@ import SwiftData
 /// Single leg …) while the others dim.
 struct AddExerciseSheet: View {
     @Binding var isPresented: Bool
+    /// Grows out of the workout page's 80 pt + button (Gorm 28 Dec: same motion as the End
+    /// workout card); otherwise it slides up.
+    var fromButton = false
     var onPick: (Exercise, Variant?) -> Void
     var onClosed: () -> Void
     /// "Add exercise", or "Swap exercise" when picking a stand-in for today.
@@ -26,63 +29,80 @@ struct AddExerciseSheet: View {
     private static let top: CGFloat = 132
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Theme.background.opacity(shown ? 0.7 : 0)
-                .ignoresSafeArea()
-                .onTapGesture { close() }
+        GeometryReader { proxy in
+            let w = proxy.size.width, h = proxy.size.height
+            // Screen coordinates (safe area ignored): the + is 80 pt, 16 pt in from the right.
+            let button = CGRect(x: w - Theme.margin - 80, y: h - Theme.bottomInset - 80, width: 80, height: 80)
+            let full = CGRect(x: 0, y: Self.top, width: w, height: h - Self.top + 60)
+            let r = fromButton && !shown ? button : full
+            ZStack(alignment: .top) {
+                Theme.background.opacity(shown ? 0.7 : 0)
+                    .onTapGesture { close() }
 
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 0) {
-                    Text(title).type(.mono(16))
-                    Spacer(minLength: 8)
-                    IconButton(.close, label: "Close") { close() }
-                        .padding(.trailing, -12)
-                }
-                .frame(height: 16)
-                .padding(.top, 32)
-
-                chips
-                    .padding(.top, 45)
-
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(exercises) { exercise in
-                            row(exercise)
-                        }
-                        Button { showNew = true } label: {
-                            HStack(spacing: 8) {
-                                IconView(.plus, size: 16)
-                                Text("New exercise").type(.rounded(12))
-                            }
-                            .frame(height: 40)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .opacity(open == nil ? 1 : 0.4)
-                        .padding(.top, 8)
+                sheet
+                    .frame(width: w, height: h - Self.top, alignment: .topLeading)
+                    .background(Theme.charcoal)
+                    .mask {
+                        RoundedRectangle(cornerRadius: 40)
+                            .frame(width: r.width, height: r.height)
+                            .position(x: r.midX, y: r.midY - Self.top)
                     }
-                    .padding(.top, 36)
-                    .padding(.bottom, 48)
-                }
-                .scrollFade()
-                .scrollIndicators(.hidden)
+                    .offset(y: Self.top)
+                    .offset(y: fromButton || shown ? 0 : 900)
+                    .cardShadow(shown)
             }
-            .padding(.horizontal, 32)
-            .foregroundStyle(Theme.paper)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(
-                UnevenRoundedRectangle(topLeadingRadius: 40, topTrailingRadius: 40)
-                    .fill(Theme.charcoal)
-                    .ignoresSafeArea(edges: .bottom)
-            )
-            .padding(.top, Self.top - Theme.safeTop)
-            .offset(y: shown ? 0 : 900)
         }
+        .ignoresSafeArea()
         .onAppear {
             if let group = replacing?.category?.name { filter = group }
-            withAnimation(CardMotion.open) { shown = true }
+            withAnimation(fromButton ? CardMotion.grow : CardMotion.open) { shown = true }
         }
         .fullScreenCover(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
+    }
+
+    /// The charcoal sheet's content: title + X, chips, the list.
+    private var sheet: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Text(title).type(.mono(16))
+                Spacer(minLength: 8)
+                IconButton(.close, label: "Close") { close() }
+                    .padding(.trailing, -12)
+            }
+            .frame(height: 16)
+            .padding(.top, 32)
+            .buildIn(0, shown: shown)
+
+            chips
+                .padding(.top, 45)
+                .buildIn(1, shown: shown)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(exercises) { exercise in
+                        row(exercise)
+                    }
+                    Button { showNew = true } label: {
+                        HStack(spacing: 8) {
+                            IconView(.plus, size: 16)
+                            Text("New exercise").type(.rounded(12))
+                        }
+                        .frame(height: 40)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .opacity(open == nil ? 1 : 0.4)
+                    .padding(.top, 8)
+                }
+                .padding(.top, 36)
+                .padding(.bottom, 48 + Theme.bottomInset)
+            }
+            .scrollFade()
+            .scrollIndicators(.hidden)
+            .buildIn(2, shown: shown)
+        }
+        .padding(.horizontal, 32)
+        .foregroundStyle(Theme.paper)
     }
 
     // MARK: Chips
@@ -191,7 +211,7 @@ struct AddExerciseSheet: View {
     }
 
     private func close() {
-        withAnimation(CardMotion.close) { shown = false } completion: {
+        withAnimation(fromButton ? CardMotion.shrink : CardMotion.close) { shown = false } completion: {
             isPresented = false
             onClosed()
         }
