@@ -53,9 +53,26 @@ struct StrengthView: View {
                         }
                         Spacer(minLength: 8)
                         // 24 pt glyph in a 40 pt target, like the other header-row icons.
-                        IconButton(editing ? .close : .edit, glyph: 24, label: editing ? "Done" : "Edit your data") {
+                        // Gorm (28 Dec): the pen turns into the X: the pen spins a quarter turn
+                        // and shrinks away while the X spins in from the opposite side.
+                        Button {
                             withAnimation(CardMotion.open) { editing.toggle() }
+                        } label: {
+                            ZStack {
+                                IconView(.edit, size: 24)
+                                    .rotationEffect(.degrees(editing ? 90 : 0))
+                                    .scaleEffect(editing ? 0.4 : 1)
+                                    .opacity(editing ? 0 : 1)
+                                IconView(.close, size: 24)
+                                    .rotationEffect(.degrees(editing ? 0 : -90))
+                                    .scaleEffect(editing ? 1 : 0.4)
+                                    .opacity(editing ? 1 : 0)
+                            }
+                            .frame(width: 40, height: 40)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(editing ? "Done" : "Edit your data")
                         .offset(x: 8, y: -12)
                     }
                     .padding(.top, 40)
@@ -63,17 +80,24 @@ struct StrengthView: View {
                     // Gorm (28 Dec): the open panel uses the shared rows: settings rows (Rounded 16
                     // label, Mono 16 value) and the step row for the year.
                     if editing {
-                    VStack(alignment: .leading, spacing: 28) {
-                        SettingsRow("Sex", value: sex.map { $0 == .male ? "Male" : "Female" } ?? "Set") {
+                    VStack(alignment: .leading, spacing: 16) {
+                        // Gorm (28 Dec): every value on the left under its label, so the eye
+                        // runs down one column (the step row's layout, − / + only on Born).
+                        Button {
                             sexRaw = sex == .male ? "F" : "M"
+                        } label: {
+                            dataField("Sex", sex.map { $0 == .male ? "Male" : "Female" } ?? "Set")
                         }
+                        .buttonStyle(.plain)
                         FormStepper(title: "Born", value: birthYear > 1900 ? "\(birthYear)" : "Set",
                                     onMinus: { birthYear = max(1930, (birthYear > 1900 ? birthYear : 1986) - 1) },
                                     onPlus: { birthYear = min(Calendar.current.component(.year, from: .now) - 14,
                                                               (birthYear > 1900 ? birthYear : 1984) + 1) })
-                        SettingsRowLabel("Height", value: height.map { $0.clean + "cm" } ?? "–")
-                        SettingsRowLabel("Weight", value: bodyweight.map { $0.oneDecimal + "kg" } ?? "–",
-                                         note: "Height and weight come from Tracking.")
+                        dataField("Height", height.map { $0.clean + "cm" } ?? "–")
+                        VStack(alignment: .leading, spacing: 0) {
+                            dataField("Weight", bodyweight.map { $0.oneDecimal + "kg" } ?? "–")
+                            Text("Height and weight come from Tracking.").type(.rounded(12))
+                        }
                     }
                     .padding(.top, 32)
                     .transition(.opacity.combined(with: .offset(y: -8)))
@@ -110,6 +134,16 @@ struct StrengthView: View {
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    /// Label (Rounded 12) over a Mono 16 value in a 40 pt row, matching FormStepper.
+    private func dataField(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(label).type(.rounded(12))
+            Text(value).type(.mono(16)).frame(height: 40, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     /// Best estimated 1RM in the last year among exercises that count as the lift.

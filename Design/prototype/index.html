@@ -247,7 +247,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v100 · 28 Dec 21:26).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v101 · 28 Dec 21:28).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -322,14 +322,14 @@ function scaleBar(y,best,p){const lo=Math.floor(p[0]*0.6/10)*10,hi=Math.ceil(Mat
   else h+=`<div class="a" style="left:${i?Math.min(x0,377-200):16}px;top:${y+41}px;width:100px;height:32px">${t('r12',0,0,LVL[i][0])}${i?t('r12',0,16,kg0(s0),'opacity:.3'):''}</div>`;});
  if(best)h+=`<div class="a bar-tick" style="left:${X(best)-1}px;top:${y}px;width:2px;height:33px;background:var(--ink)"></div>`;
  return {h,lvl:best>=p[16]?2:best>=p[4]?1:0};}
-function strengthScr(){const B={squat:S.noSquat?0:145,bench:110,deadlift:190},D={bench:'22 Oct'},T={squat:'Squat',bench:'Bench press',deadlift:'Deadlift'};let y=S.sdOpen?547:316,h='';
- const SY=S.sdYear||1985,panel=S.sdOpen?`<button class="a" data-act="sdsex" style="left:0;top:292px;width:393px;height:32px">${t('r16',16,8,'Sex')}${tr('m16',377,8,S.sdF?'Female':'Male')}</button>${t('r12',16,344,'Born')}${t('m16',16,375,SY)}${ib24('minus',265,363,'sdy-','Earlier')}${ib24('plus',337,363,'sdy+','Later')}${t('r16',16,431,'Height')}${tr('m16',377,431,'166cm')}${t('r16',16,475,'Weight')}${tr('m16',377,475,'78.2kg')}${t('r12',16,499,'Height and weight come from Tracking.')}`:'';
+function strengthScr(){const B={squat:S.noSquat?0:145,bench:110,deadlift:190},D={bench:'22 Oct'},T={squat:'Squat',bench:'Bench press',deadlift:'Deadlift'};let y=S.sdOpen?619:316,h='';
+ const SY=S.sdYear||1985,panel=S.sdOpen?`<button class="a" data-act="sdsex" style="left:0;top:292px;width:393px;height:48px">${t('r12',16,0,'Sex')}${t('m16',16,31,S.sdF?'Female':'Male')}</button>${t('r12',16,364,'Born')}${t('m16',16,395,SY)}${ib24('minus',265,383,'sdy-','Earlier')}${ib24('plus',337,383,'sdy+','Later')}${t('r12',16,436,'Height')}${t('m16',16,467,'166cm')}${t('r12',16,508,'Weight')}${t('m16',16,539,'78.2kg')}${t('r12',16,571,'Height and weight come from Tracking.')}`:'';
  Object.keys(T).forEach(k=>{const tb=OPL[k];h+=t('m16',16,y,T[k].toUpperCase());
   if(S.fresh){h+=t('m32',16,y+34,fmt1(B[k]||145)+'kg')+tr('r12',377,D[k]?y+40:y+50,D[k]||'Calculated','text-align:right;line-height:14px;opacity:.6');[0,1,2].forEach(i=>{h+=`<div class="a" style="left:${16+i*120.67}px;top:${y+79}px;width:${119.67}px;height:24px;background:${LVL[i][1]};opacity:.45"></div>`;});h+=t('r12',16,y+111,'Beginner')+t('r12',0,y+111,'Intermediate','width:393px;text-align:center')+tr('r12',377,y+111,'Advanced');y+=172;return;}
   if(!B[k]){const sb=scaleBar(y+70,0,tb.p);h+=t('m32',16,y+34,'– kg')+tr('r12',377,y+50,'No data','opacity:.6')+sb.h+t('r12',16,y+156,'Log a '+T[k].toLowerCase()+' set to start comparing.');y+=229;return;}
   const pc=pctOf(B[k],tb.p),sb=scaleBar(y+70,B[k],tb.p);h+=t('m32',16,y+34,fmt1(B[k])+'kg')+tr('r12',377,D[k]?y+40:y+50,D[k]||'Calculated','text-align:right;line-height:14px')+sb.h+t('r12',16,y+156,'Stronger than '+pc+'% of tested lifters your age and weight class.'+(sb.lvl<2?' '+fmt1(Math.max(2.5,Math.ceil(([0,tb.p[4],tb.p[16]][sb.lvl+1]-B[k])/2.5)*2.5))+'kg more reaches '+LVL[sb.lvl+1][0]+'.':''),'width:361px;white-space:normal;line-height:14px');y+=229;});
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:profile','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+90}px">${t('m32',16,144,'Strength')}${t('r12',16,188,'Your best lifts compared to other lifters.')}
- ${t('m16',16,232,'Your data')+t('r12',16,256,S.fresh?'Tap to add your data to start comparing.':(S.sdF?'Female':'Male')+', born '+(S.sdYear||1985)+', 166cm at 78.2kg')+ib24(S.sdOpen?'close':'edit',345,220,'sdtog',S.sdOpen?'Done':'Edit your data')+panel}${h}${t('r12',16,y+16,'Data: OpenPowerlifting, OpenIPF raw results to 2026-12-19, public domain. Best estimated 1RM from your sets in the last 12 months.','width:361px;white-space:normal;line-height:14px;opacity:.6')}</div></div></div>`;}
+ ${t('m16',16,232,'Your data')+t('r12',16,256,S.fresh?'Tap to add your data to start comparing.':(S.sdF?'Female':'Male')+', born '+(S.sdYear||1985)+', 166cm at 78.2kg')+`<button class="a" data-act="sdtog" aria-label="${S.sdOpen?'Done':'Edit your data'}" style="left:345px;top:220px;width:40px;height:40px"><span class="pmx" style="position:absolute;left:0;top:0;width:40px;height:40px;transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s;transform:rotate(${S.sdOpen?90:0}deg) scale(${S.sdOpen?.4:1});opacity:${S.sdOpen?0:1}">${icon('edit',8,8,24)}</span><span class="pmx" style="position:absolute;left:0;top:0;width:40px;height:40px;transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s;transform:rotate(${S.sdOpen?0:-90}deg) scale(${S.sdOpen?1:.4});opacity:${S.sdOpen?1:0}">${icon('close',8,8,24)}</span></button>`+panel}${h}${t('r12',16,y+16,'Data: OpenPowerlifting, OpenIPF raw results to 2026-12-19, public domain. Best estimated 1RM from your sets in the last 12 months.','width:361px;white-space:normal;line-height:14px;opacity:.6')}</div></div></div>`;}
 function setLine(s,i,T,cols,trail=''){
  const [nr,sx,st,wr,rr]=cols;
  return `<div class="${s.done?'':'pl'}">${tr('r12',nr,T,s.wu?'W':(s.n||i+1),'')}${s.rec?icon('star',sx,T+st,24):''}${tr('m32',wr,T,fmt1(s.w))}${t('r12',wr+4,T+2,'kg')}${tr('m32',rr,T,s.r)}${t('r12',rr+4,T+2,'reps')}${trail}</div>`;}
@@ -1044,7 +1044,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark)+`<div id="ver" data-act="fresh">v100 · 28 Dec 21:26${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark)+`<div id="ver" data-act="fresh">v101 · 28 Dec 21:28${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1123,7 +1123,7 @@ function act(a){
  case 'closemenu':closeMenu();return;
  case 'go':S.scr=v==='Workout'?(S.w?'workout':'today'):v==='Plan'?'plan':v==='Tracking'?'profile':v==='History'?'history':v==='Settings'?'settings':v==='Import'?'import':(S.w?'workout':'today');render();if(S.menu)closeMenu();if(v==='Workout')maybeCheckin();return;
  case 'wd':{const from=S.scr==='htotal'?'htotal':'history';depth(1,0,()=>{S.detail=v!=null?S.log[+v]:DETAIL;S.detFrom=from;S.scr='wdetail';});return;}
- case 'sdtog':S.sdOpen=!S.sdOpen;render();return;
+ case 'sdtog':{const was=S.sdOpen;S.sdOpen=!was;render();const sp=ph.querySelectorAll('[data-act="sdtog"] .pmx');if(sp.length==2){const f=(o)=>{sp[0].style.transform=`rotate(${o?90:0}deg) scale(${o?.4:1})`;sp[0].style.opacity=o?0:1;sp[1].style.transform=`rotate(${o?0:-90}deg) scale(${o?1:.4})`;sp[1].style.opacity=o?1:0;};sp.forEach(e=>e.style.transition='none');f(was);sp[0].offsetWidth;sp.forEach(e=>e.style.transition='transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s');f(!was);}return;}
  case 'sdsex':S.sdF=!S.sdF;render();return;
  case 'sdy-':S.sdYear=(S.sdYear||1985)-1;render();return;
  case 'sdy+':S.sdYear=(S.sdYear||1985)+1;render();return;
