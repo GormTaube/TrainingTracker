@@ -391,6 +391,10 @@ struct WorkoutSummaryView: View {
     @State private var editingNote = false
     /// The Health save had its chance (it runs right after ending); after that "Saving…" would lie.
     @State private var healthWaited = false
+    /// Detail page in edit mode: exercise rows open the logger, Delete workout shows.
+    @State private var fixing = false
+    @State private var confirmDelete = false
+    @Environment(\.modelContext) private var context
 
     /// Saved, Not allowed (switched off in Health), Not connected (never asked), Saving…, Not saved.
     private var healthText: String {
@@ -410,7 +414,12 @@ struct WorkoutSummaryView: View {
                         IconButton(.close, label: "Close") { dismiss() }
                     }
                 } else {
-                    ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+                    // 28 Dec run-through: a finished workout can be fixed (pencil) or deleted.
+                    ScreenHeader(leading: { BackButton() }, trailing: {
+                        IconButton(fixing ? .close : .edit, label: fixing ? "Done" : "Edit workout") {
+                            withAnimation(CardMotion.open) { fixing.toggle() }
+                        }
+                    })
                 }
             }
             .padding(.horizontal, Theme.margin)
@@ -483,7 +492,12 @@ struct WorkoutSummaryView: View {
                             ForEach(workout.groups) { group in
                                 // Each exercise opens its info page (Gorm, 19/20 Dec), in the summary too.
                                 NavigationLink {
-                                    ExerciseDetailView(exercise: group.exercise, startVariant: group.variant?.name)
+                                    if fixing {
+                                        ExerciseLogView(workout: workout, exercise: group.exercise,
+                                                        variant: group.variant, onEndWorkout: {})
+                                    } else {
+                                        ExerciseDetailView(exercise: group.exercise, startVariant: group.variant?.name)
+                                    }
                                 } label: {
                                     groupRow(group)
                                 }
@@ -512,6 +526,18 @@ struct WorkoutSummaryView: View {
                         .padding(.bottom, 32)
                     }
 
+                    if fixing {
+                        Hairline()
+                        Button { confirmDelete = true } label: {
+                            Text("Delete workout").type(.mono(16))
+                                .foregroundStyle(Theme.accent)
+                                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.vertical, 8)
+                    }
+
                     Hairline()
                     Text("Labor omnia vincit")
                         .type(.rounded(12))
@@ -534,6 +560,20 @@ struct WorkoutSummaryView: View {
         .overlay {
             if editingNote {
                 NotesCard(text: workout.notes) { workout.notes = $0 } onClosed: { editingNote = false }
+            }
+            if confirmDelete {
+                let count = workout.sets.filter(\.isDone).count
+                ConfirmCard(title: "Delete workout",
+                            message: "This workout and its \(count) \(count == 1 ? "set" : "sets") are deleted from History and your records. It stays in Apple Health if it was saved there.",
+                            action: "Delete") {
+                    confirmDelete = false
+                    // Leave the page first: it reads the workout while it slides away.
+                    dismiss()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        context.delete(workout)
+                        try? context.save()
+                    }
+                } onCancel: { confirmDelete = false }
             }
         }
     }

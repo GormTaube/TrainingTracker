@@ -545,9 +545,11 @@ struct ExerciseLogView: View {
             ScreenHeader(leading: {
                 IconButton(.arrowLeft, label: "Back") { if let onBack { onBack() } else { dismiss() } }
             }, trailing: {
-                TimerPill { showTimer = true }
-                    .opacity(showTimer ? 0 : 1)
-                    .matched("pill", in: depth, isSource: true)
+                if !isPast {
+                    TimerPill { showTimer = true }
+                        .opacity(showTimer ? 0 : 1)
+                        .matched("pill", in: depth, isSource: true)
+                }
             })
             .typingDim(typingField != nil)
 
@@ -747,6 +749,9 @@ struct ExerciseLogView: View {
 
     private var perSide: Bool { variant?.isPerSide ?? false }
 
+    /// Opened from a finished workout's Edit mode (History) to fix its sets.
+    private var isPast: Bool { !workout.isActive }
+
     /// Barbell lifts get the plate calculator.
     private var usesPlates: Bool { exercise.equipment == .barbell && exercise.kind.usesWeight }
 
@@ -828,7 +833,7 @@ struct ExerciseLogView: View {
             }
         }
         // The last set stays (Gorm, 20 Dec: no dead end with an empty exercise).
-        .swipeToDelete(id: set.persistentModelID, open: $swipedSet, enabled: group.sets.count > 1) {
+        .swipeToDelete(id: set.persistentModelID, open: $swipedSet, enabled: group.sets.count > 1 || isPast) {
             withAnimation(.snappy(duration: 0.3)) { delete(set) }
         }
         .contextMenu {
@@ -847,15 +852,20 @@ struct ExerciseLogView: View {
         if let planned = group.sets.first(where: { !$0.isDone }) {
             store(into: planned)
             planned.isDone = true
-            planned.completedAt = .now
+            planned.completedAt = isPast ? (workout.finishedAt ?? workout.date) : .now
         } else {
             let set = SetEntry(workout: workout, exercise: exercise, variant: variant, order: workout.nextOrder,
                                weightKg: weight, reps: reps, seconds: seconds, distanceMeters: distance,
                                isDone: true)
-            set.completedAt = .now
+            set.completedAt = isPast ? (workout.finishedAt ?? workout.date) : .now
             context.insert(set)
         }
         try? context.save()
+        // Fixing a finished workout from History: no rest timer, no end card.
+        if isPast {
+            if let next = workout.group(exercise, variant).sets.first(where: { !$0.isDone }) { load(next) }
+            return
+        }
         RestActivity.exercise = exercise.name.uppercased()
         restTimer.start(seconds: exercise.defaultRestSeconds)
 
