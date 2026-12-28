@@ -575,24 +575,28 @@ struct FormChip: View {
     }
 }
 
-/// Rounded 16 title, Mono 16 value and 32 pt − / + on the right; optional Rounded 12 note.
+/// Gorm (28 Dec): the edit card's step row for every adjustable value. Rounded 12 label, then
+/// the value in Mono 16 on the left with 40 pt − / + on the right (8 pt apart); optional note.
+/// `large`: the Your maxes row instead (Mono 32 value, 32 pt − / + 48 pt apart).
 struct FormStepper: View {
     let title: String
     let value: String
     var note: String? = nil
+    var large = false
     var onMinus: () -> Void
     var onPlus: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: large ? 21 : 12) {
+            Text(title).type(.rounded(12))
             HStack(spacing: 0) {
-                Text(title).type(.rounded(16))
+                Text(value).type(.mono(large ? 32 : 16)).contentTransition(.numericText())
                 Spacer(minLength: 8)
-                Text(value).type(.mono(16)).contentTransition(.numericText()).padding(.trailing, 16)
-                IconButton(.minus, size: 32, label: "Less") { withAnimation(.snappy) { onMinus() } }
-                IconButton(.plus, size: 32, label: "More") { withAnimation(.snappy) { onPlus() } }
-                    .padding(.leading, 8)
+                IconButton(.minus, size: large ? 32 : 40, label: "Less") { withAnimation(.snappy) { onMinus() } }
+                IconButton(.plus, size: large ? 32 : 40, label: "More") { withAnimation(.snappy) { onPlus() } }
+                    .padding(.leading, large ? 48 : 8)
             }
+            .frame(height: large ? 32 : 40)
             if let note { Text(note).type(.rounded(12)).fixedSize(horizontal: false, vertical: true) }
         }
     }

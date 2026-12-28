@@ -415,9 +415,17 @@ struct WorkoutSummaryView: View {
                     }
                 } else {
                     // 28 Dec run-through: a finished workout can be fixed (pencil) or deleted.
-                    ScreenHeader(leading: { BackButton() }, trailing: {
-                        IconButton(fixing ? .close : .edit, label: fixing ? "Done" : "Edit workout") {
-                            withAnimation(CardMotion.open) { fixing.toggle() }
+                    // Gorm (28 Dec): no back + X together. In edit mode the arrow leaves edit mode,
+                    // and Save / Delete workout sit at the bottom.
+                    ScreenHeader(leading: {
+                        if fixing {
+                            IconButton(.arrowLeft, label: "Done") { withAnimation(CardMotion.open) { fixing = false } }
+                        } else {
+                            BackButton()
+                        }
+                    }, trailing: {
+                        if !fixing {
+                            IconButton(.edit, label: "Edit workout") { withAnimation(CardMotion.open) { fixing = true } }
                         }
                     })
                 }
@@ -526,18 +534,6 @@ struct WorkoutSummaryView: View {
                         .padding(.bottom, 32)
                     }
 
-                    if fixing {
-                        Hairline()
-                        Button { confirmDelete = true } label: {
-                            Text("Delete workout").type(.mono(16))
-                                .foregroundStyle(Theme.accent)
-                                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.vertical, 8)
-                    }
-
                     Hairline()
                     Text("Labor omnia vincit")
                         .type(.rounded(12))
@@ -545,9 +541,23 @@ struct WorkoutSummaryView: View {
                         .padding(.top, 15.5)
                 }
                 .padding(.horizontal, 48)
-                .padding(.bottom, 32)
+                .padding(.bottom, fixing ? 140 : 32)
             }
         }
+        .overlay(alignment: .bottom) {
+            if fixing {
+                VStack(spacing: 8) {
+                    Button("Save") { withAnimation(CardMotion.open) { fixing = false } }
+                        .buttonStyle(PillButtonStyle())
+                    Button("Delete workout") { confirmDelete = true }
+                        .buttonStyle(PillButtonStyle.secondary)
+                }
+                .padding(.horizontal, Theme.margin)
+                .padding(.bottom, Theme.bottomInset)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .ignoresSafeArea(.container, edges: .bottom)
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)

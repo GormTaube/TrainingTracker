@@ -410,7 +410,8 @@ struct ExerciseEditCard: View {
     /// Read so the step redraws when it's saved on the current gym.
     @AppStorage(GymStore.listKey) private var gymsData = Data()
 
-    private let height: CGFloat = 650
+    /// Save, then Delete exercise as its own outlined pill (Gorm, 28 Dec), 32 pt from the bottom.
+    private let height: CGFloat = 666
     /// Weight steps to pick from (kg); 1.25 for micro plates.
     private let steps: [Double] = [0.5, 1, 1.25, 2, 2.5, 5, 10]
 
@@ -478,19 +479,20 @@ struct ExerciseEditCard: View {
                         row("Clear records", icon: .reset) { close { onClear(.records) } }
                         Text("History").type(.rounded(12)).padding(.top, 24)
                         row("Clear history", icon: .reset) { close { onClear(.history) } }
-                        row("Delete exercise", icon: .delete) { close { onClear(.delete) } }
-                            .foregroundStyle(Theme.accent)
-                            .padding(.top, 24)
                     }
                     .at(32, 333)
                     .padding(.trailing, 32)
                     .buildIn(4, shown: expanded)
 
-                    Button("Save") { try? context.save(); close() }
-                        .buttonStyle(CardPillStyle())
-                        .padding(.horizontal, 32)
-                        .padding(.top, 570)
-                        .buildIn(5, shown: expanded)
+                    VStack(spacing: 8) {
+                        Button("Save") { try? context.save(); close() }
+                            .buttonStyle(CardPillStyle())
+                        Button("Delete exercise") { close { onClear(.delete) } }
+                            .buttonStyle(CardPillStyle(foreground: Theme.ink, outlined: true))
+                    }
+                    .padding(.horizontal, 32)
+                    .padding(.top, 530)
+                    .buildIn(5, shown: expanded)
                 }
                 .frame(width: width, height: height, alignment: .topLeading)
                 // The plate: the pencil's 40 pt circle → the card, anchored at its top-right corner.

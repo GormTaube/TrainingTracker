@@ -270,8 +270,7 @@ struct WerksToggleStyle: ToggleStyle {
     }
 }
 
-/// Bottom sage card for the default rest: Mono 32 time between 56 pt − / + (15 s steps, as in
-/// the timer card), Save above an outlined Cancel, 32 pt from the card's bottom.
+/// Bottom sage card for the default rest: the Your maxes row (Mono 32 time, 32 pt − / +, 15 s), Save above an outlined Cancel, 32 pt from the card's bottom.
 struct RestTimerCard: View {
     @State var seconds: Int
     var onSave: (Int) -> Void
@@ -292,14 +291,11 @@ struct RestTimerCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 24)
                     .buildIn(1, shown: shown)
-                HStack(spacing: 0) {
-                    IconButton(.minus, size: 56, label: "Less") { withAnimation(.snappy) { seconds = max(0, seconds - 15) } }
-                    Spacer(minLength: 0)
-                    Text(seconds.minutesSeconds).type(.mono(32)).monospacedDigit().contentTransition(.numericText())
-                    Spacer(minLength: 0)
-                    IconButton(.plus, size: 56, label: "More") { withAnimation(.snappy) { seconds = min(3600, seconds + 15) } }
-                }
-                .padding(.top, 24)
+                // Gorm (28 Dec): the same row as Your maxes.
+                FormStepper(title: "Rest", value: seconds.minutesSeconds, large: true,
+                            onMinus: { seconds = max(0, seconds - 15) },
+                            onPlus: { seconds = min(3600, seconds + 15) })
+                .padding(.top, 32)
                 .buildIn(2, shown: shown)
                 Button("Save") { onSave(seconds); close() }
                     .buttonStyle(CardPillStyle())

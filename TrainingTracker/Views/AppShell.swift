@@ -84,26 +84,31 @@ struct RootView: View {
         // was added or removed). Pages keep their own 16 pt gap to the edge, as in Figma.
         .ignoresSafeArea(.container, edges: .bottom)
         .preference(key: MenuOpenKey.self, value: menuOpen)
-        // First run (Gorm, 28 Dec): one welcome page with the three ways in.
+        // First run (Gorm, 28 Dec): the splash grows into the welcome page. The page sits under
+        // the splash in the splash's own layout, so the splash fading out shows the same picture;
+        // then the hares and WERKS move up and the three ways in rise.
         // Decided once at launch, so an import running inside it doesn't pull it away.
+        .overlay {
+            if showWelcome {
+                WelcomeView { choice in
+                    welcomeSeen = true
+                    switch choice {
+                    case .plan: screen = .plan
+                    case .start:
+                        screen = .today
+                        StartRequest.pending = true
+                    case .imported, .look: screen = .today
+                    }
+                    withAnimation(.easeOut(duration: 0.35)) { showWelcome = false }
+                }
+                .transition(.opacity)
+                .zIndex(3)
+            }
+        }
         .onAppear {
             guard !welcomeSeen else { return }
             if !anyWorkout.isEmpty { welcomeSeen = true; return }
-            // After the splash (1.2 s + 0.4 s fade): a cover would sit on top of it.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { showWelcome = true }
-        }
-        .fullScreenCover(isPresented: $showWelcome, onDismiss: { welcomeSeen = true }) {
-            WelcomeView { choice in
-                welcomeSeen = true
-                showWelcome = false
-                switch choice {
-                case .plan: screen = .plan
-                case .start:
-                    screen = .today
-                    StartRequest.pending = true
-                case .imported, .look: screen = .today
-                }
-            }
+            showWelcome = true
         }
     }
 
@@ -247,56 +252,98 @@ struct MenuMorphIcon: View {
     }
 }
 
-/// First-run page: what WERKS is and three ways in (import, a plan, or just start).
-/// Same parts as the Workout page: InfoRows under the line, a 48 pt pill 16 pt from the bottom.
+/// First-run page (Gorm, 28 Dec: "Splash grows into welcome"). Starts as the splash: hares
+/// 324 × 404 at (35, 202), WERKS Mono 16 at (64, 616). Then the hares shrink to half at the top
+/// left, WERKS doubles to Mono 32 under them with the tagline, and the line, the two InfoRows and
+/// Start a workout rise in one after another. All other parts are the Workout page's.
 struct WelcomeView: View {
     enum Choice { case imported, plan, start, look }
     var onDone: (Choice) -> Void
 
     @Query private var workouts: [Workout]
+    @State private var grown = false
+    @State private var rows = false
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 0) {
-                ScreenHeader(title: "WERKS", trailing: {
+            ZStack(alignment: .topLeading) {
+                Theme.background
+                Image("hares")
+                    .resizable()
+                    .renderingMode(.template)
+                    .frame(width: grown ? 162 : 324, height: grown ? 202 : 404)
+                    .offset(x: grown ? 8 : 35, y: grown ? 76 : 202)
+                VStack(alignment: .leading, spacing: grown ? 12 : 4) {
+                    Text("WERKS").type(.mono(16))
+                        .scaleEffect(grown ? 2 : 1, anchor: .topLeading)
+                        .frame(height: grown ? 32 : 16, alignment: .topLeading)
+                    Text("Labor omnia vincit").type(.rounded(12))
+                }
+                .offset(x: grown ? 16 : 64, y: grown ? 304 : 616)
+
+                Group {
                     IconButton(.close, label: "Close") { onDone(.look) }
-                })
-                Text("Log your sets, follow a plan and see what you lift grow.")
-                    .type(.rounded(16))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 23)
-
-                NavigationLink {
-                    // Back from Import: with workouts in, the welcome has done its job.
-                    ImportView()
-                        .onDisappear { if !workouts.isEmpty { onDone(.imported) } }
-                } label: {
-                    InfoRow(label: "Have a history?", value: "Import training data",
-                            detail: "FitNotes 2 workouts and body tracker, CSV-format")
+                        .offset(x: 337, y: 64)
+                        .rise(0, rows)
+                    Hairline()
+                        .frame(width: 361)
+                        .offset(x: 16, y: 376)
+                        .rise(0, rows)
+                    Text("Log your sets, follow a plan and see what you lift grow.")
+                        .type(.rounded(16))
+                        .frame(width: 361, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .offset(x: 16, y: 400)
+                        .rise(1, rows)
+                    NavigationLink {
+                        // Back from Import: with workouts in, the welcome has done its job.
+                        ImportView()
+                            .onDisappear { if !workouts.isEmpty { onDone(.imported) } }
+                    } label: {
+                        InfoRow(label: "Have a history?", value: "Import training data",
+                                detail: "FitNotes 2 workouts and body tracker, CSV-format")
+                    }
+                    .buttonStyle(.plain)
+                    .frame(width: 361)
+                    .offset(x: 16, y: 472)
+                    .rise(2, rows)
+                    Button { onDone(.plan) } label: {
+                        InfoRow(label: "Want a program?", value: "Set up a plan",
+                                detail: "Pick a split and WERKS sets your starting weights")
+                    }
+                    .buttonStyle(.plain)
+                    .frame(width: 361)
+                    .offset(x: 16, y: 576)
+                    .rise(3, rows)
+                    Button("Start a workout") { onDone(.start) }
+                        .buttonStyle(PillButtonStyle())
+                        .frame(width: 361)
+                        .offset(x: 16, y: 788)
+                        .rise(4, rows)
                 }
-                .buttonStyle(.plain)
-                .padding(.top, 40)
-
-                Button { onDone(.plan) } label: {
-                    InfoRow(label: "Want a program?", value: "Set up a plan",
-                            detail: "Pick a split and WERKS sets your starting weights")
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 32)
-
-                Spacer(minLength: 24)
-                Text("Labor omnia vincit").type(.rounded(12))
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.bottom, 24)
-                Button("Start a workout") { onDone(.start) }
-                    .buttonStyle(PillButtonStyle())
-                    .padding(.bottom, Theme.bottomInset)
             }
-            .padding(.horizontal, Theme.margin)
             .foregroundStyle(Theme.ink)
-            .background(Theme.background.ignoresSafeArea())
-            .ignoresSafeArea(.container, edges: .bottom)
+            .frame(width: 393, height: 852, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.background)
+            .ignoresSafeArea()
             .toolbar(.hidden, for: .navigationBar)
+            .task {
+                // The splash stays 1.2 s and fades for 0.4 s; then grow.
+                try? await Task.sleep(for: .seconds(1.7))
+                withAnimation(.spring(response: 0.9, dampingFraction: 0.88)) { grown = true }
+                try? await Task.sleep(for: .seconds(0.45))
+                rows = true
+            }
         }
+    }
+}
+
+private extension View {
+    /// Rises 24 pt and fades in, staggered 0.08 s per step.
+    func rise(_ step: Int, _ shown: Bool) -> some View {
+        opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 24)
+            .animation(.spring(response: 0.6, dampingFraction: 0.86).delay(Double(step) * 0.08), value: shown)
     }
 }

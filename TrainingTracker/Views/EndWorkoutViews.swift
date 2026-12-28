@@ -31,9 +31,11 @@ struct EndWorkoutCard: View {
     /// Gym row adds 70 pt (Location label + name).
     private var extra: CGFloat { showsGym ? 70 : 0 }
     private var showsDiscard: Bool { onDiscard != nil && setCount > 0 && style != .allSetsDone }
-    /// "Discard workout" (32 pt row) 16 pt under the pills, still 32 pt above the card's bottom.
-    private var discardExtra: CGFloat { showsDiscard ? 48 : 0 }
-    private var cardHeight: CGFloat { 340 + extra + discardExtra }
+    /// Discard workout: a third (outlined) pill, 8 pt under Cancel.
+    private var discardExtra: CGFloat { showsDiscard ? 56 : 0 }
+    /// Gorm (28 Dec): 32 pt from the numbers to the first pill and from the last pill to the
+    /// bottom: numbers end at 194, pills from 226, two pills end at 330, + 32.
+    private var cardHeight: CGFloat { 362 + extra + discardExtra }
     /// Card bottom 596 on the 852 pt frame, kept as a distance from the bottom.
     private var bottomGap: CGFloat { 852 - 596 }
     private var fill: Color { style == .fromCircle ? Theme.accent : Theme.sage }
@@ -143,18 +145,14 @@ struct EndWorkoutCard: View {
                     Button("Continue") { close() }
                         .buttonStyle(CardPillStyle(foreground: Theme.ink, outlined: true))
                 }
+                // Gorm (28 Dec): both secondary actions outlined.
                 if showsDiscard, let onDiscard {
-                    Button { close(then: onDiscard) } label: {
-                        Text("Discard workout").type(.mono(16))
-                            .frame(maxWidth: .infinity, minHeight: 32)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 16)
+                    Button("Discard workout") { close(then: onDiscard) }
+                        .buttonStyle(CardPillStyle(foreground: ink, outlined: true))
                 }
             }
             .padding(.horizontal, 32)
-            .padding(.top, 204 + extra)
+            .padding(.top, 226 + extra)
             .buildIn(3, shown: expanded)
         }
         .foregroundStyle(ink)
