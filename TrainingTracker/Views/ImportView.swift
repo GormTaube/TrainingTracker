@@ -401,10 +401,16 @@ struct ConfirmCard: View {
     let title: String
     let message: String
     let action: String
+    /// Gorm (28 Dec): grows out of the bottom pill that opened it (same motion as the End
+    /// workout card) and takes that pill's Accent colouring.
+    var fromPill = false
     var onConfirm: () -> Void
     var onCancel: () -> Void
 
     @State private var shown = false
+
+    private var fill: Color { fromPill ? Theme.accent : Theme.sage }
+    private var ink: Color { fromPill ? Theme.paper : Theme.ink }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -421,33 +427,42 @@ struct ConfirmCard: View {
                         .padding(.top, 24)
                         .buildIn(1, shown: shown)
                     Button(action) { close(then: onConfirm) }
-                        .buttonStyle(CardPillStyle())
+                        .buttonStyle(fromPill ? CardPillStyle(background: Theme.paper, foreground: Theme.accent)
+                                              : CardPillStyle())
                         .padding(.top, 32)
                         .buildIn(2, shown: shown)
                     Button("Cancel") { close(then: onCancel) }
-                        .buttonStyle(CardPillStyle(foreground: Theme.ink, outlined: true))
+                        .buttonStyle(CardPillStyle(foreground: ink, outlined: true))
                         .padding(.top, 8)
                         .buildIn(3, shown: shown)
                 }
                 .padding(32)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.sage, in: RoundedRectangle(cornerRadius: 40))
-                .cardOutline(cornerRadius: 40)
+                .background(fill)
+                // From a pill: the plate opens upwards out of the 48 pt pill.
+                .mask {
+                    GeometryReader { g in
+                        RoundedRectangle(cornerRadius: shown || !fromPill ? 40 : 24)
+                            .frame(height: shown || !fromPill ? g.size.height : 48)
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                    }
+                }
+                .cardOutline(cornerRadius: 40, shown: shown || !fromPill)
                 .cardShadow(shown)
             }
-            .foregroundStyle(Theme.ink)
+            .foregroundStyle(ink)
             .padding(.horizontal, Theme.margin)
             .padding(.bottom, Theme.bottomInset)
-            .offset(y: shown ? 0 : 72)
-            .scaleEffect(shown ? 1 : 0.96, anchor: .bottom)
-            .opacity(shown ? 1 : 0)
+            .offset(y: shown || fromPill ? 0 : 72)
+            .scaleEffect(shown || fromPill ? 1 : 0.96, anchor: .bottom)
+            .opacity(shown || fromPill ? 1 : 0)
         }
         .ignoresSafeArea(edges: .bottom)
-        .onAppear { withAnimation(CardMotion.open) { shown = true } }
+        .onAppear { withAnimation(CardMotion.grow) { shown = true } }
     }
 
     private func close(then next: @escaping () -> Void) {
-        withAnimation(CardMotion.close) { shown = false } completion: { next() }
+        withAnimation(fromPill ? CardMotion.shrink : CardMotion.close) { shown = false } completion: { next() }
     }
 }
 

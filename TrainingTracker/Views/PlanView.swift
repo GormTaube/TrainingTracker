@@ -696,7 +696,7 @@ struct PlanEditView: View {
             if confirmStop {
                 ConfirmCard(title: "Stop using this plan",
                             message: "\(plan.name) is kept under My splits. The Workout page goes back to a free workout. Logged workouts stay.",
-                            action: "Stop using") {
+                            action: "Stop using", fromPill: true) {
                     confirmStop = false
                     plan.isCurrent = false
                     plan.isSaved = true
