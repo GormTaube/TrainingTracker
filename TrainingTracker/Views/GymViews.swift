@@ -228,6 +228,7 @@ struct GymEditView: View {
     var isNew = false
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var gym: Gym?
     @State private var locating = false
     @State private var locationNote: String?
@@ -303,6 +304,13 @@ struct GymEditView: View {
                                         : "Picked for you on Start when you're here. Tap to set again.")) {
                             setLocation()
                         }
+                        // Sketch "3-location 1": Location is off for the app.
+                        if GymLocator.shared.isDenied {
+                            WarningCard(text: "Location is off for WERKS, so the app can't see when you arrive at \(gym.wrappedValue.name). You can still pick the gym when you start a workout.",
+                                        action: "Turn on Location in Settings") {
+                                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                            }
+                        }
                         if gym.wrappedValue.location != nil {
                             SettingsRow("Forget location") {
                                 gym.wrappedValue.latitude = nil
@@ -350,9 +358,7 @@ struct GymEditView: View {
                 gym?.longitude = here.coordinate.longitude
                 locationNote = nil
             } else {
-                locationNote = GymLocator.shared.isDenied
-                    ? "Location is off for WERKS. Turn it on in the Settings app to use this."
-                    : "Couldn't find where you are. Try again in a moment."
+                locationNote = GymLocator.shared.isDenied ? nil : "Couldn't find where you are. Try again in a moment."
             }
         }
     }
@@ -664,5 +670,32 @@ struct NearbyGymsView: View {
 
     static func distance(_ meters: Double) -> String {
         meters < 1000 ? "\(Int((meters / 10).rounded()) * 10) m" : String(format: "%.1f km", locale: Locale.werks, meters / 1000)
+    }
+}
+
+
+/// Sketch "3-location 1": Accent card, radius 20, warning icon and Rounded 12 text in Base A,
+/// with a tappable last line that fixes it (e.g. opens Settings).
+struct WarningCard: View {
+    let text: String
+    var action: String? = nil
+    var onAction: () -> Void = {}
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            IconView(.warning, size: 40)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(text).type(.rounded(12)).fixedSize(horizontal: false, vertical: true)
+                if let action {
+                    Button(action) { onAction() }.type(.rounded(12)).buttonStyle(.plain)
+                }
+            }
+            .padding(.top, 4)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(Theme.paper)
+        .background(Theme.accent, in: RoundedRectangle(cornerRadius: 20))
     }
 }

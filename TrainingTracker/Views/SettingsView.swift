@@ -25,7 +25,7 @@ struct SettingsView: View {
     private var healthNote: String {
         if healthConnected { return "Finished workouts are saved to Health." }
         if HealthService.shared.status == .sharingDenied {
-            return "Turned off. Allow WERKS in Health: Profile > Apps."
+            return "Workouts aren't saved to Health. Allow it in the Health app: Sharing > Apps > WERKS."
         }
         return "Save finished workouts to Health."
     }
@@ -46,7 +46,8 @@ struct SettingsView: View {
                         GymSection()
                         SettingsSection("Connections", top: 32) {
                             SettingsRow("Apple Health",
-                                        value: healthConnected ? "Connected" : "Connect",
+                                        value: healthConnected ? "Connected"
+                                            : HealthService.shared.status == .sharingDenied ? "Not allowed" : "Connect",
                                         note: healthNote) {
                                 if HealthService.shared.status == .sharingDenied {
                                     // iOS asks only once; after "Don't Allow" it's switched on in Health.
@@ -66,7 +67,7 @@ struct SettingsView: View {
                                 NavigationLink {
                                     ImportView()
                                 } label: {
-                                    SettingsRowLabel("Import training data", icon: .download, note: "FitNotes 2 CSV: workouts and body tracker")
+                                    SettingsRowLabel("Import training data", icon: .download, note: "CSV-format")
                                 }
                                 .buttonStyle(.plain)
                                 SettingsRow("Export training data", icon: .upload, note: "CSV, readable by FitNotes 2 and spreadsheets") {
@@ -158,7 +159,8 @@ struct SettingsRowLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 0) {
-                Text(title).type(.mono(16))
+                // 28 Dec export: row titles Rounded 16, values Mono 16.
+                Text(title).type(.rounded(16))
                 Spacer(minLength: 8)
                 if let value { Text(value).type(.mono(16)) }
                 if let icon { IconView(icon, size: 24).frame(height: 16) }

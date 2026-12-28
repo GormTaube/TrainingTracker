@@ -29,7 +29,7 @@ struct StrengthView: View {
         if let height { body = height.clean + "cm" }
         if let bodyweight { body += (body.isEmpty ? "" : " at ") + bodyweight.oneDecimal + "kg" }
         if !body.isEmpty { parts.append(body) }
-        return parts.isEmpty ? "Tap the pencil to add your details" : parts.joined(separator: ", ")
+        return sex == nil || parts.isEmpty ? "Tap to add your data to start comparing." : parts.joined(separator: ", ")
     }
 
     private var sex: StrengthStandards.Sex? { StrengthStandards.Sex(rawValue: sexRaw) }
@@ -59,7 +59,7 @@ struct StrengthView: View {
                     }
                     .padding(.top, 40)
 
-                    if editing || sex == nil {
+                    if editing {
                     HStack(alignment: .top, spacing: 0) {
                         field("Sex", sex.map { $0 == .male ? "Male" : "Female" } ?? "Set") {
                             sexRaw = sex == .male ? "F" : "M"
@@ -85,20 +85,17 @@ struct StrengthView: View {
                     if StrengthStandards.shared == nil {
                         Text("The comparison data is missing from this build.")
                             .type(.rounded(16)).padding(.top, 32)
-                    } else if let sex {
+                    } else {
                         VStack(alignment: .leading, spacing: 40) {
                             ForEach(StrengthStandards.Lift.allCases) { lift in
                                 LiftComparison(lift: lift, best: best(lift)?.kg, liftedOn: best(lift)?.liftedOn, sex: sex, age: age, bodyweight: bodyweight)
                             }
                         }
                         .padding(.top, 32)
-                        if bodyweight == nil {
+                        if sex != nil && bodyweight == nil {
                             Text("Add your weight in Tracking to compare within your weight class.")
                                 .type(.rounded(12)).foregroundStyle(Theme.accent).padding(.top, 32)
                         }
-                    } else {
-                        Text("Set your sex and birth year above to compare.")
-                            .type(.rounded(16)).padding(.top, 32)
                     }
 
                     if let s = StrengthStandards.shared {
@@ -155,38 +152,45 @@ private struct LiftComparison: View {
     let lift: StrengthStandards.Lift
     let best: Double?
     let liftedOn: Date?
-    let sex: StrengthStandards.Sex
+    /// nil until your data is set: the neutral bar (sketch "6-strength 1").
+    let sex: StrengthStandards.Sex?
     let age: Int?
     let bodyweight: Double?
 
     @State private var shown = false
 
     var body: some View {
-        let found = StrengthStandards.shared?.table(lift: lift, sex: sex, age: age, bodyweight: bodyweight)
+        let found = sex.flatMap { StrengthStandards.shared?.table(lift: lift, sex: $0, age: age, bodyweight: bodyweight) }
         VStack(alignment: .leading, spacing: 8) {
             Text(lift.title.uppercased()).type(.mono(16))
-            if let best, let found {
-                let pct = StrengthStandards.percentile(of: best, in: found.table)
-                let scale = StrengthScale(table: found.table, best: best)
-                // Gorm's sketch (27 Dec): value, then "Calculated" or the day of a real single.
-                HStack(alignment: .bottom, spacing: 8) {
-                    Text(best.oneDecimal + "kg").type(.mono(32))
-                    Spacer(minLength: 8)
-                    Text(liftedOn.map { $0.werksShort } ?? "Calculated")
-                        .type(.rounded(12))
-                        .multilineTextAlignment(.trailing)
-                        .padding(.bottom, 4)
-                }
-                .padding(.top, 16)
+            // Value, then "Calculated", the day of a real single, or "No data".
+            HStack(alignment: .bottom, spacing: 8) {
+                Text(best.map { $0.oneDecimal + "kg" } ?? "– kg").type(.mono(32))
+                Spacer(minLength: 8)
+                Text(best == nil ? "No data" : liftedOn.map { $0.werksShort } ?? "Calculated")
+                    .type(.rounded(12))
+                    .foregroundStyle(Theme.secondaryInk)
+                    .multilineTextAlignment(.trailing)
+                    .padding(.bottom, 4)
+            }
+            .padding(.top, 16)
+            if let found {
+                let scale = StrengthScale(table: found.table, best: best ?? 0)
                 StrengthScaleBar(scale: scale, best: best, shown: shown)
                     .padding(.top, 13)
-                Text(StrengthScale.sentence(pct: pct, scope: found.scope, best: best, scale: scale))
-                    .type(.rounded(12))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 13)
-            } else if best == nil {
-                Text("–").type(.mono(32)).opacity(0.3).padding(.top, 8)
-                Text("Log a \(lift.title.lowercased()) to see where you stand.").type(.rounded(12))
+                Group {
+                    if let best {
+                        Text(StrengthScale.sentence(pct: StrengthStandards.percentile(of: best, in: found.table),
+                                                    scope: found.scope, best: best, scale: scale))
+                    } else {
+                        Text("Log a \(lift.title.lowercased()) set to start comparing.")
+                    }
+                }
+                .type(.rounded(12))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 13)
+            } else {
+                NeutralScaleBar().padding(.top, 13)
             }
         }
         .onAppear { withAnimation(CardMotion.open.delay(0.15)) { shown = true } }
@@ -250,7 +254,8 @@ struct StrengthScale {
 
 struct StrengthScaleBar: View {
     let scale: StrengthScale
-    let best: Double
+    /// nil: no lift logged yet, so no line (sketch "6-strength 2").
+    let best: Double?
     let shown: Bool
 
     var body: some View {
@@ -274,12 +279,38 @@ struct StrengthScaleBar: View {
                     .frame(width: 100, alignment: level == .pro ? .trailing : .leading)
                     .offset(x: level == .pro ? w - 100 : level == .novice ? 0 : min(x0, w - 200), y: 41)
                 }
-                Rectangle().fill(Theme.ink)
-                    .frame(width: 2, height: 33)
-                    .offset(x: (shown ? w * scale.position(best) : 0) - 1)
-                    .accessibilityLabel("Your best, \(best.oneDecimal) kilograms, \(scale.level(of: best).title)")
+                if let best {
+                    Rectangle().fill(Theme.ink)
+                        .frame(width: 2, height: 33)
+                        .offset(x: (shown ? w * scale.position(best) : 0) - 1)
+                        .accessibilityLabel("Your best, \(best.oneDecimal) kilograms, \(scale.level(of: best).title)")
+                }
             }
         }
         .frame(height: 73)
+    }
+}
+
+/// Sketch "6-strength 1": before your data is set, each lift shows the three levels in equal
+/// thirds at 30 %, names only (no kg, no line, no sentence).
+struct NeutralScaleBar: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 1) {
+                ForEach(StrengthScale.Level.allCases, id: \.self) { level in
+                    Rectangle().fill(level.color.opacity(Theme.dimmedOpacity * 1.5))
+                }
+            }
+            .frame(height: 24)
+            HStack(spacing: 0) {
+                Text("Beginner").frame(maxWidth: .infinity, alignment: .leading)
+                Text("Intermediate").frame(maxWidth: .infinity, alignment: .center)
+                Text("Advanced").frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .type(.rounded(12))
+            .padding(.top, 8)
+        }
+        .padding(.top, 9)
+        .accessibilityHidden(true)
     }
 }

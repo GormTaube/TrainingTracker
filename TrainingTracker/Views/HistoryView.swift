@@ -4,6 +4,7 @@ import SwiftData
 /// Figma "07 History 1": totals with a stacked muscle-group bar, a bubble chart of the last
 /// 12 months by muscle group, then every workout by month.
 struct HistoryView: View {
+    @Environment(\.showScreen) private var showScreen
     /// The exercise library lives here for now (Gorm, 19 Dec), pushed in like the exercise detail.
     @State private var showExercises = false
     @State private var showCalendar = false
@@ -115,14 +116,7 @@ struct HistoryView: View {
                 ScreenHeader(title: "History")
                     .padding(.horizontal, Theme.margin)
                 if workouts.isEmpty {
-                    Text("No workouts yet. Press Start on Today, or import your FitNotes 2 history in Settings.")
-                        .font(Theme.rounded(16)).tracking(0.16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Theme.margin)
-                        .padding(.top, 24)
-                    exercisesRow
-                        .padding(.horizontal, Theme.margin)
-                    Spacer()
+                    emptyHistory
                 } else {
                     ScrollView {
                         // Lazy: only the month rows on screen are built.
@@ -145,6 +139,55 @@ struct HistoryView: View {
             .navigationDestination(for: Workout.self) { WorkoutSummaryView(workout: $0, style: .detail) }
             .figmaOverlay("history")
         }
+    }
+
+    // MARK: Empty (sketch "07 History 8")
+
+    /// First launch: zero totals over a dimmed bar of every muscle-group colour, the Exercises
+    /// row, "Last 12 months" over a dashed circle with a hint, and Start a workout (opens Workout).
+    private var emptyHistory: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Total").type(.rounded(12)).padding(.top, 23)
+            Text("0 workouts").type(.mono(16)).frame(height: 16).padding(.top, 16)
+            HStack(spacing: 0) {
+                ForEach(["legs", "back", "chest", "shoulders", "biceps", "triceps", "underarms", "abs", "cardio"], id: \.self) {
+                    Theme.color(forGroup: $0).opacity(Theme.dimmedOpacity)
+                }
+            }
+            .frame(height: 24)
+            .padding(.top, 16)
+            ZStack(alignment: .topLeading) {
+                Text("0 kg").type(.rounded(12))
+                Text("0 sets").type(.rounded(12)).frame(maxWidth: .infinity, alignment: .center)
+                Text("0 reps").type(.rounded(12)).frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .padding(.top, 16)
+            exercisesRow
+            HStack(spacing: 0) {
+                Text(Period.year.rawValue).type(.rounded(12))
+                Spacer(minLength: 0)
+                IconView(.adjust, size: 24).opacity(Theme.dimmedOpacity)
+            }
+            .frame(height: 12)
+            .padding(.top, 35)
+            ZStack {
+                Circle().strokeBorder(Theme.ink.opacity(0.35), style: StrokeStyle(lineWidth: 0.5, dash: [2, 2]))
+                Text("Your training shows up here after your first workout.")
+                    .type(.rounded(16))
+                    .lineSpacing(0)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 200, alignment: .leading)
+            }
+            .frame(maxWidth: .infinity)
+            .aspectRatio(1, contentMode: .fit)
+            .padding(.top, 12)
+            Spacer(minLength: 16)
+            Button("Start a workout") { showScreen(.today) }
+                .buttonStyle(PillButtonStyle())
+                .padding(.bottom, Theme.bottomInset)
+        }
+        .padding(.horizontal, Theme.margin)
+        .ignoresSafeArea(edges: .bottom)
     }
 
     // MARK: Totals

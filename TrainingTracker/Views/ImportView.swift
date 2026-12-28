@@ -19,6 +19,8 @@ struct ImportView: View {
     @State private var showPicker = false
     @State private var isImporting = false
     @State private var errorText: String?
+    /// The picked file that couldn't be read (sketch "5-import 1").
+    @State private var unreadable: String?
     @State private var resultText: String?
     @State private var workoutFile = ""
     @State private var bodyFile = ""
@@ -135,6 +137,15 @@ struct ImportView: View {
                 .transition(.opacity)
             }
         }
+        .overlay {
+            if let name = unreadable {
+                FileNotReadView(name: name) {
+                    unreadable = nil
+                    showPicker = true
+                } onCancel: { unreadable = nil }
+                .transition(.opacity)
+            }
+        }
         .fileImporter(isPresented: $showPicker, allowedContentTypes: [.commaSeparatedText, .plainText, .data]) { result in
             load(result)
         }
@@ -198,7 +209,7 @@ struct ImportView: View {
             errorText = nil
             resultText = nil
         } catch {
-            errorText = error.localizedDescription
+            if case .success(let url) = result { unreadable = url.lastPathComponent } else { errorText = error.localizedDescription }
         }
     }
 
@@ -436,5 +447,44 @@ struct ConfirmCard: View {
 
     private func close(then next: @escaping () -> Void) {
         withAnimation(CardMotion.close) { shown = false } completion: { next() }
+    }
+}
+
+
+/// Sketch "5-import 1": the picked file isn't a CSV the app can read. Full page over Import:
+/// title, warning, FILE NOT READ, what to do; Choose another file + outlined Cancel.
+struct FileNotReadView: View {
+    let name: String
+    var onChoose: () -> Void
+    var onCancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScreenHeader(leading: { IconButton(.arrowLeft, label: "Back") { onCancel() } }, trailing: { EmptyView() })
+            Text("Import").type(.mono(32)).padding(.top, 23)
+            Text("CSV-format").type(.rounded(12)).padding(.top, 12)
+            Spacer(minLength: 24)
+            IconView(.warning, size: 48)
+                .foregroundStyle(Theme.accent)
+                .padding(.leading, 16)
+            Text("FILE NOT READ").type(.mono(32)).padding(.top, 24)
+            Text("“\(name)” isn’t a CSV file WERKS knows. Select another CSV and try again.")
+                .type(.rounded(16))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 260, alignment: .leading)
+                .padding(.top, 16)
+            Spacer(minLength: 24)
+            Spacer(minLength: 24)
+            Button("Choose another file") { onChoose() }
+                .buttonStyle(PillButtonStyle())
+            Button("Cancel") { onCancel() }
+                .buttonStyle(PillButtonStyle.secondary)
+                .padding(.top, 8)
+                .padding(.bottom, Theme.bottomInset)
+        }
+        .padding(.horizontal, Theme.margin)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .ignoresSafeArea(edges: .bottom)
     }
 }
