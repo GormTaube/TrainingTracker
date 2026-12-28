@@ -131,7 +131,7 @@ struct StartView: View {
                 Button { showScreen(.history) } label: {
                     InfoRow(label: "Training streak",
                             value: streak.weeks == 1 ? "1 week" : "\(streak.weeks) weeks",
-                            detail: "\(streak.workouts) workouts, \(streak.time)")
+                            detail: "\(streak.workouts) \(streak.workouts == 1 ? "workout" : "workouts"), \(streak.time)")
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 32)
@@ -269,7 +269,11 @@ struct StartView: View {
         let sets = w.sets.filter(\.isDone).count
         var parts = ["\(w.groups.count) \(w.groups.count == 1 ? "exercise" : "exercises")",
                      "\(sets) \(sets == 1 ? "set" : "sets")"]
-        if let d = w.duration { parts.append("\(Int(d / 60))min") }
+        if let d = w.duration {
+            // Same format as the streak row: "4h 15min", or "53min" under an hour.
+            let m = Int(d / 60)
+            parts.append(m >= 60 ? "\(m / 60)h \(m % 60)min" : "\(m)min")
+        }
         return parts.joined(separator: ", ")
     }
 }
