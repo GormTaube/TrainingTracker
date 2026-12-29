@@ -174,6 +174,15 @@ extension View {
             .frame(height: type.size)
     }
 
+    /// The same style for text that may run over several lines. `type` pins the text to one line
+    /// (a later lineLimit(nil) doesn't undo that), so wrapped text needs this one.
+    func paragraph(_ type: FigmaType) -> some View {
+        font(type.font)
+            .tracking(type.tracking)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     /// Top-left corner at Figma (x, y), inside a top-leading ZStack.
     func at(_ x: CGFloat, _ y: CGFloat = 0) -> some View {
         padding(.leading, x).padding(.top, y)

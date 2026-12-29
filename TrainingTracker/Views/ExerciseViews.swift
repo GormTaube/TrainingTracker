@@ -234,7 +234,7 @@ struct ChoiceCard: View {
                                     .frame(height: 32)
                                     .opacity(option.note == nil ? 1 : 0.4)
                                     if let note = option.note {
-                                        Text(note).type(.rounded(12))
+                                        Text(note).paragraph(.rounded(12))
                                             .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                                     }
                                 }
@@ -281,7 +281,7 @@ struct ChoiceCard: View {
                 .padding(.top, 23)
             if let note {
                 Text(note)
-                    .type(.rounded(12))
+                    .paragraph(.rounded(12))
                     .opacity(0.6)
                     .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8)
@@ -602,7 +602,7 @@ struct FormStepper: View {
                     .padding(.leading, large ? 48 : 32)
             }
             .frame(height: large ? 32 : 40)
-            if let note { Text(note).type(.rounded(12)).lineLimit(nil).fixedSize(horizontal: false, vertical: true) }
+            if let note { Text(note).paragraph(.rounded(12)).lineLimit(nil).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }

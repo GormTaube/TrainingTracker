@@ -301,7 +301,7 @@ struct RestTimerCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("DEFAULT REST TIMER").type(.mono(16)).buildIn(0, shown: shown)
                 Text("New exercises start with this rest. Each exercise can have its own.")
-                    .type(.rounded(16))
+                    .paragraph(.rounded(16))
                     .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 24)
                     .buildIn(1, shown: shown)

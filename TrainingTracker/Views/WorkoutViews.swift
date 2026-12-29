@@ -75,7 +75,7 @@ struct ActiveWorkoutView: View {
                             HStack(alignment: .top, spacing: 8) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("Not at \(workout.gymName ?? "this gym"), swapped:").type(.rounded(12))
-                                    Text(note).type(.rounded(12)).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                                    Text(note).paragraph(.rounded(12)).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: 8)
                                 IconButton(.close, size: 24, label: "Dismiss") {
@@ -534,6 +534,7 @@ struct ExerciseLogView: View {
     @State private var typingField: String?
     /// Read so the stack redraws when the gym's plates change (Update weight stack).
     @AppStorage(GymSettings.platesKey) private var gymPlates = ""
+    @AppStorage(GymSettings.plateCountsKey) private var gymPlateCounts = ""
     @AppStorage(GymSettings.collarKey) private var gymCollar = 0.0
     /// Gyms (plates changed from the warning card land on the current gym).
     @AppStorage(GymStore.listKey) private var gymsData = Data()
@@ -603,7 +604,7 @@ struct ExerciseLogView: View {
             // Sketch "16 Logger - Plates Calculator ON": the bar and one side's plates, 128 pt
             // that push everything under them down.
             if usesPlates && stackOn {
-                let _ = (gymPlates, gymCollar, gymsData)
+                let _ = (gymPlates, gymPlateCounts, gymCollar, gymsData)
                 let load = plateLoad
                 PlateStack(load: load, onBarTap: swapBar)
                     .overlay(alignment: .topTrailing) {

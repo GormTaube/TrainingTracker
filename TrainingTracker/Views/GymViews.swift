@@ -48,7 +48,7 @@ struct PlateCard: View {
                             Text("\(load.bar.clean)kg bar + " + load.perSide.map(\.clean).joined(separator: " + ") + " each side")
                         }
                     }
-                    .type(.rounded(16))
+                    .paragraph(.rounded(16))
                     .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 24)
                     .buildIn(2, shown: shown)
@@ -56,7 +56,7 @@ struct PlateCard: View {
                     if !exact && !underBar {
                         VStack(alignment: .leading, spacing: 16) {
                             Text("Your plates can't make \(target.oneDecimal)kg. Closest under it is \(load.total.oneDecimal)kg.")
-                                .type(.rounded(12))
+                                .paragraph(.rounded(12))
                                 .foregroundStyle(Theme.accent)
                                 .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                             Button("Use \(load.total.oneDecimal)kg") { close(load.total) }
@@ -379,7 +379,7 @@ struct GymExercisesView: View {
             ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
             Text("Exercises").type(.mono(32)).padding(.top, 23)
             Text("Worked out from the gym's equipment. Tap one to change it by hand. Plan workouts here swap what can't be done for the closest one that can.")
-                .type(.rounded(12))
+                .paragraph(.rounded(12))
                 .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
             TextField("Search", text: $query)
@@ -449,31 +449,35 @@ struct GymEquipmentView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
-            Text("Equipment").type(.mono(32)).padding(.top, 23)
-            Text("Tap what this gym has. Exercises that need something it doesn't have are swapped in plan workouts.")
-                .type(.rounded(12))
-                .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 12)
+            // Gorm's "22 Settings - Gym section 1 - Equipment" (29 Dec): text 225 pt wide, group names
+            // and radios at x 32, names (Mono 16) at x 80, 48 pt rows; what isn't there is dimmed.
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    Text("Equipment").type(.mono(32)).padding(.top, 23)
+                    Text("Tap what this gym has. Exercises that need something it doesn't have are swapped in planned workouts.")
+                        .paragraph(.rounded(12))
+                        .frame(maxWidth: 240, alignment: .leading)
+                        .padding(.top, 7)
                     ForEach(GymEquipment.Group.allCases) { group in
-                        Text(group.rawValue).type(.rounded(12)).padding(.top, 24).padding(.bottom, 4)
+                        Text(group.rawValue).type(.rounded(12))
+                            .padding(.leading, 16)
+                            .padding(.top, group == GymEquipment.Group.allCases.first ? 42 : 19)
+                            .padding(.bottom, 13)
                         ForEach(group.items) { item in
+                            let on = have.contains(item)
                             Button { toggle(item) } label: {
-                                HStack(spacing: 0) {
+                                HStack(spacing: 24) {
+                                    RadioDot(on: on)
                                     Text(item.title).type(.mono(16))
-                                    Spacer(minLength: 8)
-                                    Circle()
-                                        .fill(have.contains(item) ? Theme.ink : .clear)
-                                        .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 1))
-                                        .frame(width: 20, height: 20)
+                                        .foregroundStyle(on ? Theme.ink : Theme.secondaryInk)
+                                    Spacer(minLength: 0)
                                 }
+                                .padding(.leading, 16)
                                 .frame(height: 48)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityAddTraits(have.contains(item) ? .isSelected : [])
-                            Hairline()
+                            .accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
                 }
@@ -505,41 +509,33 @@ enum PlatesTarget: Hashable {
     case gym(UUID)
 }
 
-/// Settings > Gym > Plates: every plate size, tap to say whether the gym has it.
+/// Settings > Gym > Plates (Gorm, 29 Dec): every plate size, tap to say whether the gym has it,
+/// and how many with − / +. An empty amount puts no limit on the plate calculator.
 struct PlatesView: View {
     var target: PlatesTarget = .current
     @State private var have: Set<Double> = []
+    @State private var counts: [Double: Int] = [:]
+
+    /// The sizes on offer, plus any the gym already has that aren't offered any more.
+    private var sizes: [Double] {
+        Set(GymSettings.allPlates).union(have).sorted(by: >)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
-            // Sketch "22 Settings - Gym section 1 - Plates": title at y 144, line under it,
-            // then a radio (24 pt) + Mono 32 weight per row, 56 pt apart, no row lines.
-            Text("Plates").type(.mono(32)).padding(.top, 23)
-            Text("Select the plates available.")
-                .type(.rounded(12))
-                .padding(.top, 12)
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    ForEach(GymSettings.allPlates, id: \.self) { plate in
-                        let on = have.contains(plate)
-                        Button {
-                            if on { have.remove(plate) } else { have.insert(plate) }
-                            save(Array(have))
-                        } label: {
-                            HStack(spacing: 16) {
-                                RadioDot(on: on)
-                                Text(plate.clean + "kg").type(.mono(32))
-                                Spacer(minLength: 0)
-                            }
-                            .frame(height: 32)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(on ? .isSelected : [])
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Plates").type(.mono(32)).padding(.top, 23)
+                    Text("Select the plates available. Leave an amount empty and the plate calculator won't limit it.")
+                        .paragraph(.rounded(12))
+                        .frame(maxWidth: 240, alignment: .leading)
+                        .padding(.top, 7)
+                        .padding(.bottom, 26)
+                    ForEach(sizes, id: \.self) { plate in
+                        row(plate)
                     }
                 }
-                .padding(.top, 52)
                 .padding(.bottom, 40)
             }
             .scrollFade()
@@ -548,24 +544,82 @@ struct PlatesView: View {
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear { have = Set(load()) }
+        .onAppear(perform: load)
     }
 
-    private func load() -> [Double] {
+    /// 56 pt rows: radio at x 32, Mono 24 weight at x 80; on ticked plates − at x 237, the amount
+    /// right-aligned at x 313 and + at x 337 (24 pt icons in 40 pt targets).
+    private func row(_ plate: Double) -> some View {
+        let on = have.contains(plate)
+        let count = counts[plate]
+        return HStack(spacing: 0) {
+            Button {
+                if on { have.remove(plate) } else { have.insert(plate) }
+                save()
+            } label: {
+                HStack(spacing: 24) {
+                    RadioDot(on: on)
+                    Text(plate.clean + "kg").type(.mono(24))
+                        .foregroundStyle(on ? Theme.ink : Theme.secondaryInk)
+                    Spacer(minLength: 0)
+                }
+                .frame(height: 56)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(on ? .isSelected : [])
+            if on {
+                IconButton(.minus, glyph: 24, label: "Fewer \(plate.clean) kg plates") { change(plate, by: -1) }
+                    .opacity(count == nil ? 0.3 : 1)
+                    .disabled(count == nil)
+                Text(count.map { "\($0)" } ?? "").type(.mono(24))
+                    .contentTransition(.numericText())
+                    .frame(width: 44, alignment: .trailing)
+                    .accessibilityLabel(count.map { "\($0) plates" } ?? "No limit")
+                IconButton(.plus, glyph: 24, label: "More \(plate.clean) kg plates") { change(plate, by: 1) }
+                    .padding(.leading, 16)
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+    }
+
+    /// From empty the first + gives a pair; − below 1 empties it again.
+    private func change(_ plate: Double, by step: Int) {
+        let now = counts[plate] ?? 0
+        let next = step > 0 ? (now == 0 ? 2 : min(20, now + 1)) : now - 1
+        withAnimation(.snappy) { counts[plate] = next > 0 ? next : nil }
+        save()
+    }
+
+    private func load() {
         switch target {
-        case .current: GymSettings.plates
-        case .standard: GymSettings.defaultPlatesSetting
-        case .gym(let id): GymStore.gym(id)?.plates ?? GymSettings.defaultPlates
+        case .current:
+            have = Set(GymSettings.plates)
+            counts = GymSettings.plateCounts
+        case .standard:
+            have = Set(GymSettings.defaultPlatesSetting)
+            counts = GymSettings.defaultPlateCounts
+        case .gym(let id):
+            let gym = GymStore.gym(id)
+            have = Set(gym?.plates ?? GymSettings.defaultPlates)
+            counts = GymSettings.counts(from: gym?.plateCounts ?? "")
         }
     }
 
-    private func save(_ plates: [Double]) {
+    private func save() {
+        let plates = have.sorted(by: >)
         switch target {
-        case .current: GymSettings.plates = plates
-        case .standard: GymSettings.setDefaultPlates(plates)
+        case .current:
+            GymSettings.plates = plates
+            GymSettings.plateCounts = counts
+        case .standard:
+            GymSettings.setDefaultPlates(plates)
+            GymSettings.defaultPlateCounts = counts
         case .gym(let id):
             guard var gym = GymStore.gym(id) else { return }
-            gym.plates = plates.sorted(by: >)
+            gym.plates = plates
+            gym.plateCounts = GymSettings.text(from: counts)
             GymStore.save(gym)
         }
     }
@@ -587,7 +641,7 @@ struct NearbyGymsView: View {
             ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
             Text("Add a gym").type(.mono(32)).padding(.top, 23)
             Text(subtitle)
-                .type(.rounded(12))
+                .paragraph(.rounded(12))
                 .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
             ScrollView {
@@ -692,7 +746,7 @@ struct WarningCard: View {
         HStack(alignment: .top, spacing: 12) {
             IconView(.warning, size: 40)
             VStack(alignment: .leading, spacing: 8) {
-                Text(text).type(.rounded(12)).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                Text(text).paragraph(.rounded(12)).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 if let action {
                     Button(action) { onAction() }.type(.rounded(12)).buttonStyle(.plain)
                 }

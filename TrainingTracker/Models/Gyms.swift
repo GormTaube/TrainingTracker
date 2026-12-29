@@ -10,6 +10,8 @@ struct Gym: Codable, Identifiable, Hashable {
     var name: String
     var barKg: Double = 20
     var plates: [Double] = GymSettings.defaultPlates
+    /// How many of each plate, as GymSettings.plateCounts writes it (nil = no limits).
+    var plateCounts: String?
     /// -1 = none, 0 = clips (drawn, no weight), 2.5 = competition collars.
     var collar: Double = 0
     var barbellStep: Double = 2.5
@@ -52,6 +54,7 @@ struct Gym: Codable, Identifiable, Hashable {
     /// A new gym starts from the current default setup.
     static func new(named name: String) -> Gym {
         Gym(name: name, barKg: GymSettings.defaultBarKg, plates: GymSettings.defaultPlatesSetting,
+            plateCounts: GymSettings.text(from: GymSettings.defaultPlateCounts),
             collar: GymSettings.defaultCollar, barbellStep: GymSettings.defaultBarbellStep,
             dumbbellStep: GymSettings.defaultDumbbellStep, machineStep: GymSettings.defaultMachineStep)
     }

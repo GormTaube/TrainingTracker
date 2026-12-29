@@ -672,7 +672,7 @@ struct ProgressCompareView: View {
                 .padding(.top, 24)
                 Text(days.isEmpty ? "Add pictures when you log your weight."
                                   : "Drag the line to compare. Tap a date to pick another day.")
-                    .type(.rounded(12))
+                    .paragraph(.rounded(12))
                     .foregroundStyle(Theme.secondaryInk)
                     .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 14)

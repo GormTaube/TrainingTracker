@@ -20,8 +20,7 @@ struct TrainingTrackerApp: App {
             ZStack {
                 RootView()
                 if showSplash {
-                    SplashView()
-                        .transition(.opacity)
+                    SplashView { showSplash = false }
                         .zIndex(1)
                 }
             }
@@ -31,10 +30,6 @@ struct TrainingTrackerApp: App {
             // the menu is open; the app itself keeps drawing in the scheme it was in.
             .modifier(PinColorScheme(scheme: menuOpen ? drawnScheme : nil))
             .preferredColorScheme(menuOpen ? .dark : appearance.effective.colorScheme)
-            .task {
-                try? await Task.sleep(for: .seconds(1.2))
-                withAnimation(.easeOut(duration: 0.4)) { showSplash = false }
-            }
         }
         .modelContainer(for: [
             ExerciseCategory.self,

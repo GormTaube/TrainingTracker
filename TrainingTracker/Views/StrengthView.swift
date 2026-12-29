@@ -11,6 +11,10 @@ struct StrengthView: View {
     @AppStorage(LifterProfile.sexKey) private var sexRaw = ""
     @AppStorage(LifterProfile.birthYearKey) private var birthYear = 0
     @State private var editing = false
+    /// The year being typed; Born is edited in place (Gorm, 29 Dec).
+    @State private var bornText = ""
+    @State private var typingBorn = false
+    @FocusState private var bornFocused: Bool
 
     private var bodyweight: Double? {
         measurements.first { $0.kind.caseInsensitiveCompare("Weight") == .orderedSame }?.value
@@ -49,13 +53,16 @@ struct StrengthView: View {
                     HStack(alignment: .top, spacing: 0) {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Your data").type(.mono(16))
-                            Text(dataLine).type(.rounded(12))
+                            if !editing {
+                                Text(dataLine).type(.rounded(12)).transition(.opacity)
+                            }
                         }
                         Spacer(minLength: 8)
                         // 24 pt glyph in a 40 pt target, like the other header-row icons.
                         // Gorm (28 Dec): the pen turns into the X: the pen spins a quarter turn
                         // and shrinks away while the X spins in from the opposite side.
                         Button {
+                            endBorn()
                             withAnimation(CardMotion.open) { editing.toggle() }
                         } label: {
                             ZStack {
@@ -77,30 +84,10 @@ struct StrengthView: View {
                     }
                     .padding(.top, 40)
 
-                    // Gorm (28 Dec): the open panel uses the shared rows: settings rows (Rounded 16
-                    // label, Mono 16 value) and the step row for the year.
                     if editing {
-                    VStack(alignment: .leading, spacing: 16) {
-                        // Gorm (28 Dec): every value on the left under its label, so the eye
-                        // runs down one column (the step row's layout, − / + only on Born).
-                        Button {
-                            sexRaw = sex == .male ? "F" : "M"
-                        } label: {
-                            dataField("Sex", sex.map { $0 == .male ? "Male" : "Female" } ?? "Set")
-                        }
-                        .buttonStyle(.plain)
-                        FormStepper(title: "Born", value: birthYear > 1900 ? "\(birthYear)" : "Set",
-                                    onMinus: { birthYear = max(1930, (birthYear > 1900 ? birthYear : 1986) - 1) },
-                                    onPlus: { birthYear = min(Calendar.current.component(.year, from: .now) - 14,
-                                                              (birthYear > 1900 ? birthYear : 1984) + 1) })
-                        dataField("Height", height.map { $0.clean + "cm" } ?? "–")
-                        VStack(alignment: .leading, spacing: 0) {
-                            dataField("Weight", bodyweight.map { $0.oneDecimal + "kg" } ?? "–")
-                            Text("Height and weight come from Tracking.").type(.rounded(12))
-                        }
-                    }
-                    .padding(.top, 32)
-                    .transition(.opacity.combined(with: .offset(y: -8)))
+                        dataPanel
+                            .padding(.top, 28)
+                            .transition(.opacity.combined(with: .offset(y: -8)))
                     }
 
                     if StrengthStandards.shared == nil {
@@ -112,7 +99,10 @@ struct StrengthView: View {
                                 LiftComparison(lift: lift, best: best(lift)?.kg, liftedOn: best(lift)?.liftedOn, sex: sex, age: age, bodyweight: bodyweight)
                             }
                         }
-                        .padding(.top, 32)
+                        .padding(.top, editing ? 49 : 32)
+                        // Your data has the page while it's open.
+                        .opacity(editing ? 0.3 : 1)
+                        .allowsHitTesting(!editing)
                         if sex != nil && bodyweight == nil {
                             Text("Add your weight in Tracking to compare within your weight class.")
                                 .type(.rounded(12)).foregroundStyle(Theme.accent).padding(.top, 32)
@@ -136,11 +126,84 @@ struct StrengthView: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    /// Label (Rounded 12) over a Mono 16 value in a 40 pt row, matching FormStepper.
+    /// "Edit Your Data" (29 Dec): two columns at x 32 and x 223, Rounded 16 labels, Mono 32 values.
+    /// Tap Sex to switch it. Tap Born to type the year; the rest dims while you do.
+    private var dataPanel: some View {
+        let dim = typingBorn ? 0.3 : 1.0
+        return VStack(alignment: .leading, spacing: 23) {
+            HStack(alignment: .top, spacing: 0) {
+                Button {
+                    if typingBorn { endBorn() } else { sexRaw = sex == .male ? "F" : "M" }
+                } label: {
+                    dataField("Sex", sex.map { $0 == .male ? "Male" : "Female" } ?? "Add")
+                }
+                .buttonStyle(.plain)
+                .opacity(dim)
+                if typingBorn {
+                    VStack(alignment: .leading, spacing: 13) {
+                        Text("Born").type(.rounded(16))
+                        TextField("", text: $bornText)
+                            .font(Theme.mono(32)).tracking(-0.64)
+                            .keyboardType(.numberPad)
+                            .tint(Theme.accent)
+                            .focused($bornFocused)
+                            .frame(height: 32)
+                            .accessibilityLabel("Year you were born")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Button(action: startBorn) {
+                        dataField("Born", birthYear > 1900 ? "\(birthYear)" : "Add")
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack(alignment: .top, spacing: 0) {
+                dataField("Height", height.map { $0.clean + "cm" } ?? "No data")
+                dataField("Weight", bodyweight.map { $0.oneDecimal + "kg" } ?? "No data")
+            }
+            .opacity(dim)
+            Text("Height and weight come from Tracking.")
+                .paragraph(.rounded(12))
+                .frame(width: 176, alignment: .leading)
+                .opacity(dim)
+        }
+        .padding(.leading, 16)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: endBorn)
+        .onChange(of: bornText) { old, new in
+            // Four digits that make a year are done; there is no return key on the number pad.
+            if typingBorn, new.count == 4, old.count < 4, validYear(new) != nil { endBorn() }
+        }
+        .onChange(of: bornFocused) { _, focused in
+            if !focused { endBorn() }
+        }
+    }
+
+    private func startBorn() {
+        bornText = birthYear > 1900 ? "\(birthYear)" : ""
+        withAnimation(.easeOut(duration: 0.2)) { typingBorn = true }
+        DispatchQueue.main.async { bornFocused = true }
+    }
+
+    /// Keeps the typed year if it makes sense, else the one from before.
+    private func endBorn() {
+        guard typingBorn else { return }
+        if let year = validYear(bornText) { birthYear = year }
+        withAnimation(.easeOut(duration: 0.2)) { typingBorn = false }
+        bornFocused = false
+    }
+
+    private func validYear(_ text: String) -> Int? {
+        guard let year = Int(text) else { return nil }
+        return (1920...(Calendar.current.component(.year, from: .now) - 10)).contains(year) ? year : nil
+    }
+
+    /// Rounded 16 label over a Mono 32 value, half the page wide.
     private func dataField(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(label).type(.rounded(12))
-            Text(value).type(.mono(16)).frame(height: 40, alignment: .leading)
+        VStack(alignment: .leading, spacing: 13) {
+            Text(label).type(.rounded(16))
+            Text(value).type(.mono(32)).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
@@ -204,7 +267,7 @@ private struct LiftComparison: View {
                         Text("Log a \(lift.title.lowercased()) set to start comparing.")
                     }
                 }
-                .type(.rounded(12))
+                .paragraph(.rounded(12))
                 .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 13)
             } else {

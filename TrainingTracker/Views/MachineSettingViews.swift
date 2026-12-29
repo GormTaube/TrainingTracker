@@ -133,7 +133,7 @@ struct NotePictureCard: View {
                         RadioDot(on: setting)
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Machine setting").type(.mono(16))
-                            Text(settingNote).type(.rounded(12))
+                            Text(settingNote).paragraph(.rounded(12))
                                 .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)
@@ -338,7 +338,7 @@ struct MachineSettingCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(setting.title).type(.rounded(12))
-                    Text(setting.shownText).type(.mono(16))
+                    Text(setting.shownText).paragraph(.mono(16))
                         .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.trailing, 32)
@@ -505,7 +505,7 @@ struct MachineSettingView: View {
             })
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(setting.shownText).type(.mono(32))
+                    Text(setting.shownText).paragraph(.mono(32))
                         .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 23)
                     Text(setting.detail).type(.rounded(12)).padding(.top, 16)

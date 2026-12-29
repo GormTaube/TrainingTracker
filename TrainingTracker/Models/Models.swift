@@ -294,6 +294,33 @@ struct ExerciseGroup: Identifiable {
 }
 
 extension Workout {
+    /// What Home calls the workout: the plan workout's name, else what's trained.
+    var shownName: String {
+        if let planWorkoutName, !planWorkoutName.isEmpty { return planWorkoutName }
+        return autoName
+    }
+
+    /// Names for workouts without a plan (Gorm, 29 Dec): Push, Pull, Arms, Upper body, Full body,
+    /// or the one or two muscle groups trained. Abs and cardio only count when little else is there.
+    var autoName: String {
+        var all: [String] = []
+        for group in groups {
+            let name = group.exercise.category?.name ?? "Other"
+            if !all.contains(name) { all.append(name) }
+        }
+        let core = all.filter { $0 != "Abs" && $0 != "Cardio" }
+        guard !all.isEmpty else { return "Workout" }
+        guard !core.isEmpty else { return all.joined(separator: " & ") }
+        if core.count == 1 { return all.contains("Abs") ? core[0] + " & Abs" : core[0] }
+        let trained = Set(core)
+        let lowerArms: Set<String> = ["Forearms", "Underarms"]
+        if trained.isSubset(of: lowerArms.union(["Biceps", "Triceps"])) { return "Arms" }
+        if trained.contains("Chest"), trained.isSubset(of: ["Chest", "Shoulders", "Triceps"]) { return "Push" }
+        if trained.contains("Back"), trained.isSubset(of: lowerArms.union(["Back", "Biceps"])) { return "Pull" }
+        if core.count == 2 { return core.joined(separator: " & ") }
+        return trained.contains("Legs") ? "Full body" : "Upper body"
+    }
+
     /// Sets grouped by exercise and variant, in the order they were first added.
     var groups: [ExerciseGroup] {
         var order: [ExerciseGroup.Key] = []

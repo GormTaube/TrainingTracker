@@ -151,7 +151,7 @@ struct PlateShape: View {
         case 15: 16
         case 10: 12
         case 5: 8
-        case 0.5: 2
+        case 0.5, 0.25: 2
         default: 6
         }
     }
@@ -166,7 +166,7 @@ struct PlateShape: View {
         case 10: Color(hex: 0x00BD5C)
         case 5: .white
         case 1.25, 1: Color(hex: 0x808088)
-        case 0.5: Color(hex: 0x999999)
+        case 0.5, 0.25: Color(hex: 0x999999)
         default: Color(hex: 0x808080)
         }
     }

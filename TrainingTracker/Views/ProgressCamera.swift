@@ -226,7 +226,7 @@ struct ProgressCameraView: View {
                 IconButton(.close, label: "Close") { close() }
                     .position(x: proxy.size.width - Theme.margin - 20, y: Theme.safeTop + 25)
                 Text(camera.denied ? "Camera access is off for WERKS. Turn it on in Settings." : camera.hint)
-                    .type(.rounded(16))
+                    .paragraph(.rounded(16))
                     .lineLimit(nil)
                     .multilineTextAlignment(.center)
                     .frame(width: proxy.size.width - 64)

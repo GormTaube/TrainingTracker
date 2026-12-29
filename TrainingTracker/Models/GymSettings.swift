@@ -7,6 +7,8 @@ enum GymSettings {
 
     static let barKey = "gym.bar"
     static let platesKey = "gym.plates"
+    /// How many single plates there are of a size, "20:4,5:2"; sizes left out have no limit.
+    static let plateCountsKey = "gym.plateCounts"
     static let barbellStepKey = "gym.step.barbell"
     static let dumbbellStepKey = "gym.step.dumbbell"
     static let machineStepKey = "gym.step.machine"
@@ -14,7 +16,7 @@ enum GymSettings {
     static let collarKey = "gym.collar"
 
     /// Every plate size the plate list offers (kg).
-    static let allPlates: [Double] = [25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5]
+    static let allPlates: [Double] = [25, 20, 15, 10, 5, 2.5, 2, 1.5, 1.25, 1, 0.5, 0.25]
     static let defaultPlates: [Double] = [25, 20, 15, 10, 5, 2.5, 1.25]
 
     private static var d: UserDefaults { .standard }
@@ -73,6 +75,40 @@ enum GymSettings {
 
     static func setDefaultPlates(_ plates: [Double]) {
         d.set(plates.sorted(by: >).map { String($0) }.joined(separator: ","), forKey: platesKey)
+    }
+
+    /// Amounts per plate size (Gorm, 29 Dec): single plates, so 4 means two on each side. No entry
+    /// means the calculator doesn't limit that size.
+    static var plateCounts: [Double: Int] {
+        get {
+            guard let gym = GymStore.current else { return defaultPlateCounts }
+            return counts(from: gym.plateCounts ?? "")
+        }
+        set {
+            if GymStore.current != nil {
+                GymStore.updateCurrent { $0.plateCounts = text(from: newValue) }
+            } else {
+                defaultPlateCounts = newValue
+            }
+        }
+    }
+
+    static var defaultPlateCounts: [Double: Int] {
+        get { counts(from: d.string(forKey: plateCountsKey) ?? "") }
+        set { d.set(text(from: newValue), forKey: plateCountsKey) }
+    }
+
+    static func counts(from text: String) -> [Double: Int] {
+        var result: [Double: Int] = [:]
+        for part in text.split(separator: ",") {
+            let pair = part.split(separator: ":")
+            if pair.count == 2, let kg = Double(pair[0]), let n = Int(pair[1]), n > 0 { result[kg] = n }
+        }
+        return result
+    }
+
+    static func text(from counts: [Double: Int]) -> String {
+        counts.sorted { $0.key > $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: ",")
     }
 
     /// What kit an exercise uses, from its name.
@@ -137,22 +173,70 @@ struct PlateLoad: Equatable {
     /// What the bar and plates add up to (may be under the target if the plates can't make it).
     let total: Double
 
-    /// Greedy from the heaviest plate; with a set of standard plates it finds the exact load
-    /// whenever one exists.
+    /// Greedy from the heaviest plate. With amounts set (half of them per side), or when greedy
+    /// leaves something over, the plates may still make more another way, so then every weight they
+    /// can make is tried and the closest one under the target wins, with the fewest plates.
     static func make(target: Double, bar: Double = GymSettings.barKg,
                      collar: Double? = GymSettings.collarKg,
-                     plates: [Double] = GymSettings.plates) -> PlateLoad {
+                     plates: [Double] = GymSettings.plates,
+                     counts: [Double: Int] = GymSettings.plateCounts) -> PlateLoad {
         let fixed = bar + 2 * (collar ?? 0)
-        var left = max(0, (target - fixed) / 2)
+        let room = max(0, (target - fixed) / 2)
+        let sizes = plates.filter { $0 > 0 }.sorted(by: >)
+        var left = room
         var side: [Double] = []
-        for plate in plates.sorted(by: >) where plate > 0 {
-            while left + 0.0001 >= plate {
+        for plate in sizes {
+            var some = counts[plate].map { $0 / 2 } ?? Int.max
+            while some > 0, left + 0.0001 >= plate {
                 side.append(plate)
                 left -= plate
+                some -= 1
             }
+        }
+        if left > 0.001, let better = closest(room: room, sizes: sizes, counts: counts),
+           better.reduce(0, +) > room - left + 0.001 {
+            side = better
         }
         let total = fixed + 2 * side.reduce(0, +)
         return PlateLoad(bar: bar, collar: collar, perSide: side, total: total)
+    }
+
+    /// The plates that come closest to `room` without going over, in steps of 0.25 kg.
+    private static func closest(room: Double, sizes: [Double], counts: [Double: Int]) -> [Double]? {
+        let units = Int((room * 4 + 0.001).rounded(.down))
+        guard units > 0, units <= 2000, !sizes.isEmpty else { return nil }
+        // fewest[x]: plates needed to make x units (nil = can't); used[s][x]: how many of size s.
+        var fewest = [Int?](repeating: nil, count: units + 1)
+        fewest[0] = 0
+        var used: [[Int]] = []
+        for size in sizes {
+            let unit = Int((size * 4).rounded())
+            let most = min(counts[size].map { $0 / 2 } ?? 10, 20)
+            var next = fewest
+            var picks = [Int](repeating: 0, count: units + 1)
+            if unit > 0, most > 0 {
+                for x in 0...units {
+                    var n = 1
+                    while n <= most, n * unit <= x {
+                        if let before = fewest[x - n * unit], before + n < (next[x] ?? Int.max) {
+                            next[x] = before + n
+                            picks[x] = n
+                        }
+                        n += 1
+                    }
+                }
+            }
+            fewest = next
+            used.append(picks)
+        }
+        guard var x = fewest.lastIndex(where: { $0 != nil }) else { return nil }
+        var side: [Double] = []
+        for index in sizes.indices.reversed() {
+            let n = used[index][x]
+            side.append(contentsOf: Array(repeating: sizes[index], count: n))
+            x -= n * Int((sizes[index] * 4).rounded())
+        }
+        return side.sorted(by: >)
     }
 
     /// The bar with its collars: the lightest this load can be.

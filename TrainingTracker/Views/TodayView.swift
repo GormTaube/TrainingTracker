@@ -1,7 +1,10 @@
 import SwiftUI
 import SwiftData
 
+/// Home (Gorm, 29 Dec: the workout got its own page). While a workout runs, Home sums it up and
+/// opens it; the workout page itself slides in on top.
 struct TodayView: View {
+    @Binding var workoutOpen: Bool
     @Environment(\.modelContext) private var context
     @Environment(RestTimer.self) private var restTimer
     @Query(filter: #Predicate<Workout> { $0.isActive }, sort: \Workout.date, order: .reverse)
@@ -11,12 +14,29 @@ struct TodayView: View {
 
     var body: some View {
         NavigationStack {
-            if let workout = active.first {
-                ActiveWorkoutView(workout: workout) { finish(workout) }
-            } else {
-                StartView(onStart: start)
-                    .toolbar(.hidden, for: .navigationBar)
+            ZStack {
+                Group {
+                    if let workout = active.first {
+                        WorkoutHomeView(workout: workout) {
+                            withAnimation(CardMotion.push) { workoutOpen = true }
+                        }
+                    } else {
+                        StartView(onStart: start)
+                    }
+                }
+                .pushedBack(workoutOpen && !active.isEmpty)
+
+                if workoutOpen, let workout = active.first {
+                    ActiveWorkoutView(workout: workout) { finish(workout) }
+                        .pushedIn()
+                        .zIndex(1)
+                }
             }
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        // Ended or discarded: the next workout starts from Home again.
+        .onChange(of: active.isEmpty) { _, none in
+            if none { workoutOpen = false }
         }
         .fullScreenCover(item: $summary) { workout in
             // In a stack so an exercise row can open its info page.
@@ -46,6 +66,7 @@ struct TodayView: View {
         }
         if let planned { workout.fill(from: planned, in: context) }
         try? context.save()
+        withAnimation(CardMotion.push) { workoutOpen = true }
     }
 
     private func finish(_ workout: Workout) {
@@ -87,7 +108,7 @@ struct TodayView: View {
 
 // MARK: - Before START
 
-/// Set by a "Start a workout" button outside the Workout page: the page starts one as it opens
+/// Set by a "Start a workout" button outside Home: Home starts one as it opens
 /// (the plan's next workout, if a plan is set).
 enum StartRequest {
     @MainActor static var pending = false
@@ -111,75 +132,56 @@ struct StartView: View {
     /// The workout Start was tapped for, started once the gym is picked.
     @State private var startAfterPick: PlanWorkout?
 
-    /// Sketch "01 Today - Start 2/4/6" (19 Dec): Last workout and Training streak rows under the
-    /// header, then at the bottom what today is (Today · exercises · sets, the day's name in
-    /// Rounded 64) above Start now. Until a plan is set it says No plan set, which opens Plan.
+    /// Gorm's "00 Home" drawings (29 Dec): the WERKS header, the hares, then the rows, and at the
+    /// bottom what today is above Start a workout. The rows hang from the bottom, so a long workout
+    /// name lifts them and the hares shrink to the room left.
     var body: some View {
-        let streak = Streak(workouts: workouts)
+        let plan = plans.first
+        let next = plan?.next
         VStack(alignment: .leading, spacing: 0) {
-            ScreenHeader(title: "Workout")
+            HomeHeader()
+            HomeHares()
 
-            if let last = workouts.first {
-                NavigationLink {
-                    WorkoutSummaryView(workout: last, style: .detail)
-                } label: {
-                    InfoRow(label: "Last workout",
-                            value: last.date.daysAgoText.lowercased() == "today" ? "Today" : last.date.daysAgoText,
-                            detail: Self.lastDetail(last))
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 23)
-
-                Button { showScreen(.history) } label: {
-                    InfoRow(label: "Training streak",
-                            value: streak.weeks == 1 ? "1 week" : "\(streak.weeks) weeks",
-                            detail: "\(streak.workouts) \(streak.workouts == 1 ? "workout" : "workouts"), \(streak.time)")
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 32)
-            } else {
-                NavigationLink {
-                    ImportView()
-                } label: {
-                    InfoRow(label: "No workouts yet", value: "Import training data",
-                            detail: "Bring in your FitNotes 2 history")
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 23)
-            }
-
-            Spacer(minLength: 24)
-
-            if let plan = plans.first, let next = plan.next {
-                planned(plan: plan, next: next)
-            } else {
-                // Sketch "01 Today - Start 5": with no plan, today invites setting one up.
-                Button { showScreen(.plan) } label: {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Today").type(.rounded(16))
-                        Text("No plan set")
-                            .type(.rounded(32))
-                            .padding(.top, 16)
-                        Text("Tap to set up a plan")
-                            .type(.rounded(12))
-                            .padding(.top, 8)
+            Group {
+                if workouts.isEmpty {
+                    if next == nil {
+                        Text("Log your sets, follow a plan and see what you lift grow.")
+                            .paragraph(.rounded(16))
+                            .padding(.bottom, 24)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                    importRow
+                    if next == nil {
+                        planRow
+                            .padding(.top, 32)
+                            .padding(.bottom, 175)
+                    }
+                } else {
+                    historyRows
                 }
-                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 32)
 
-                Button("Start a workout") { start(nil) }
-                    .buttonStyle(PillButtonStyle.large)
-                    .padding(.top, 68)
+            if let plan, let next {
+                planned(plan: plan, next: next)
+            } else if !workouts.isEmpty {
+                noPlan
             }
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, Theme.margin)
         .padding(.bottom, Theme.bottomInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .ignoresSafeArea(edges: .bottom)
         .background(Theme.background.ignoresSafeArea())
-        .figmaOverlay("today")
+        .overlay(alignment: .bottom) {
+            if workouts.isEmpty && next == nil {
+                Button("Start a workout") { start(nil) }
+                    .buttonStyle(PillButtonStyle(height: 56))
+                    .padding(.horizontal, Theme.margin)
+                    .padding(.bottom, Theme.bottomInset)
+                    .ignoresSafeArea(edges: .bottom)
+            }
+        }
         .overlay {
             if let report = checkIn {
                 CheckInCard(report: report) { checkIn = nil }
@@ -217,38 +219,97 @@ struct StartView: View {
         }
     }
 
-    /// Sketches "01 Today - Start 2/4/6": Today with the workout's exercises (x 139) and sets
-    /// (right), its name in Rounded 64 (long names wrap), Start now. On a rest day by the plan's
-    /// cadence: "Rest day" and "Workout anyway", which starts the next workout all the same.
+    @ViewBuilder private var historyRows: some View {
+        let streak = Streak(workouts: workouts)
+        if let last = workouts.first {
+            NavigationLink {
+                WorkoutSummaryView(workout: last, style: .detail)
+            } label: {
+                InfoRow(label: "Last workout", value: last.date.daysAgoText, detail: Self.lastDetail(last))
+            }
+            .buttonStyle(.plain)
+        }
+        Button { showScreen(.history) } label: {
+            InfoRow(label: "Training streak",
+                    value: streak.weeks == 1 ? "1 week" : "\(streak.weeks) weeks",
+                    detail: "\(streak.workouts) \(streak.workouts == 1 ? "workout" : "workouts"), \(streak.time)")
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 32)
+    }
+
+    private var importRow: some View {
+        NavigationLink {
+            ImportView()
+        } label: {
+            InfoRow(label: "Have a history?", value: "Import training data", detail: "CSV-format import")
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var planRow: some View {
+        Button { showScreen(.plan) } label: {
+            InfoRow(label: "Want a program?", value: "Set up a plan",
+                    detail: "Pick a split and WERKS sets your starting weights and gives you workouts to follow.",
+                    wraps: true)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// "00 Home - No Plan": the line at y 610, then an invitation that opens Plan.
+    @ViewBuilder private var noPlan: some View {
+        Hairline().padding(.top, 25)
+        Button { showScreen(.plan) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Today").type(.rounded(16))
+                Text("No plan set").type(.rounded(32)).padding(.top, 16)
+                Text("Set a plan to get going").type(.rounded(12)).padding(.top, 8)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 23.5)
+        Button("Start a workout") { start(nil) }
+            .buttonStyle(PillButtonStyle(height: 56))
+            .padding(.top, 62)
+    }
+
+    /// "00 Home - Plan": Today with the workout's exercises (x 139) and sets (right), then its name
+    /// in Rounded 64, 64 pt a line, three lines at most. On a rest day by the plan's cadence:
+    /// "Rest day" and "Workout anyway", which starts the next workout all the same.
     @ViewBuilder private func planned(plan: Plan, next: PlanWorkout) -> some View {
         let dates = workouts.map(\.date)
         let rest = plan.isRestDay(workouts: dates)
-        // With a plan the block is plain text (Gorm, 20 Dec); on a rest day it says when the
-        // next workout is due.
-        VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                Text("Today").type(.rounded(16))
-                if rest {
-                    Text("Next workout \(Cadence.dayText(plan.nextTrainingDay(workouts: dates)))")
-                        .type(.rounded(16))
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                } else {
-                    Text("\(next.items.count) exercises").type(.rounded(16))
-                        .padding(.leading, 123)
-                    Text("\(next.setCount) sets").type(.rounded(16))
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
+        let lines = BigName.lines(rest ? "Rest day" : next.name)
+        Hairline().padding(.top, 25)
+        ZStack(alignment: .topLeading) {
+            Text("Today").type(.rounded(16))
+            if rest {
+                Text("Next workout \(Cadence.dayText(plan.nextTrainingDay(workouts: dates)))")
+                    .type(.rounded(16))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            } else {
+                Text(next.items.count == 1 ? "1 exercise" : "\(next.items.count) exercises")
+                    .type(.rounded(16))
+                    .padding(.leading, 123)
+                Text(next.setCount == 1 ? "1 set" : "\(next.setCount) sets")
+                    .type(.rounded(16))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            Text(rest ? "Rest day" : next.name)
-                .type(.rounded(64))
-                .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 12)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 23.5)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(line).type(.rounded(64)).minimumScaleFactor(0.5)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .padding(.top, 14)
 
-        Button(rest ? "Workout anyway" : "Start now") { start(next) }
-            .buttonStyle(PillButtonStyle.large)
-            .padding(.top, 60)
+        Button(rest ? "Workout anyway" : "Start a workout") { start(next) }
+            .buttonStyle(PillButtonStyle(height: 56))
+            .padding(.top, 52)
     }
 
     /// Gorm (28 Dec): no Gym row on this page. With gyms saved, Start asks "Where are you?"
@@ -285,12 +346,161 @@ struct StartView: View {
     }
 }
 
+// MARK: - Home parts
+
+/// Home's header: WERKS and the tagline where other pages have their title. Hidden until the
+/// splash has landed on it.
+struct HomeHeader: View {
+    var body: some View {
+        let stage = SplashStage.shared
+        ScreenHeader(leading: {
+            WerksTitle()
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { stage.title = $0 }
+                .opacity(stage.landed ? 1 : 0)
+        }, trailing: { MenuButton() })
+    }
+}
+
+/// Gorm's sage hares, centred in the room between the header and the rows: 172 pt wide with a
+/// one-line workout name, 134 pt with three lines. Without room for them they step aside.
+struct HomeHares: View {
+    var body: some View {
+        GeometryReader { proxy in
+            let stage = SplashStage.shared
+            let room = proxy.size.height
+            let scale = min(0.531, max(0.25, 0.413 + (room - 179) * 0.118 / 128))
+            Image("hares")
+                .resizable()
+                .frame(width: 324 * scale, height: 404 * scale)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { stage.hares = $0 }
+                .opacity(stage.landed && room > 90 ? 1 : 0)
+                .position(x: proxy.size.width / 2, y: room / 2 - 2)
+        }
+        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Breaks a workout name into Rounded 64 lines that fill the page, three at most, so the lines sit
+/// 64 pt apart as in Figma (the system's own spacing is wider).
+enum BigName {
+    @MainActor static func lines(_ name: String) -> [String] {
+        let width = UIScreen.main.bounds.width - 2 * Theme.margin
+        let base = UIFont.systemFont(ofSize: 64, weight: .light)
+        let font = base.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: 64) } ?? base
+        func fits(_ text: String) -> Bool {
+            (text as NSString).size(withAttributes: [.font: font]).width <= width
+        }
+        var lines: [String] = []
+        for word in name.split(separator: " ").map(String.init) {
+            if let last = lines.last, lines.count == 3 || fits(last + " " + word) {
+                lines[lines.count - 1] = last + " " + word
+            } else {
+                lines.append(word)
+            }
+        }
+        return lines.isEmpty ? [name] : lines
+    }
+}
+
+/// "00 Home - Exercise Ongoing": the running workout's name, what's logged (ink) and what's left
+/// (30 %), and its timer. The block and the pill both open the workout.
+struct WorkoutHomeView: View {
+    let workout: Workout
+    var onOpen: () -> Void
+
+    private static let maxRows = 12
+
+    var body: some View {
+        let groups = workout.groups
+        VStack(spacing: 0) {
+            HomeHeader()
+            HomeHares()
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Workout in progress").type(.rounded(16))
+                Text(workout.shownName).type(.mono(32))
+                    .minimumScaleFactor(0.55)
+                    .padding(.top, 16)
+                Text(countText(groups)).type(.rounded(12))
+                    .padding(.top, 7)
+                rows(groups)
+                    .padding(.top, 32)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 32)
+            .frame(maxWidth: .infinity, minHeight: 369, maxHeight: 369, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onOpen)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Opens the workout")
+            Button(action: onOpen) {
+                WorkoutPill(start: workout.startedAt ?? workout.date)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open the workout")
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, Theme.margin)
+        .padding(.bottom, Theme.bottomInset)
+        .ignoresSafeArea(edges: .bottom)
+        .background(Theme.background.ignoresSafeArea())
+        .onAppear {
+            // "Start a workout" elsewhere while one is running: go to that one.
+            if StartRequest.pending {
+                StartRequest.pending = false
+                onOpen()
+            }
+        }
+    }
+
+    /// "6 exercises, 24 sets": the whole planned workout, or what's logged so far without a plan.
+    private func countText(_ groups: [ExerciseGroup]) -> String {
+        if groups.isEmpty { return "No exercises yet" }
+        let sets = workout.planWorkoutName == nil ? workout.sets.filter(\.isDone).count : workout.sets.count
+        let first = groups.count == 1 ? "1 exercise" : "\(groups.count) exercises"
+        return first + ", " + (sets == 1 ? "1 set" : "\(sets) sets")
+    }
+
+    @ViewBuilder private func rows(_ groups: [ExerciseGroup]) -> some View {
+        let shown = groups.count > Self.maxRows ? Array(groups.prefix(Self.maxRows - 1)) : groups
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(shown) { group in
+                row(group)
+            }
+            if groups.count > shown.count {
+                Text("and \(groups.count - shown.count) more").type(.rounded(12))
+                    .opacity(0.6)
+                    .padding(.leading, 20)
+            }
+        }
+    }
+
+    private func row(_ group: ExerciseGroup) -> some View {
+        let working = group.sets.filter { !$0.isWarmup }
+        let done = working.filter(\.isDone)
+        let counted = done.isEmpty ? working : done
+        return HStack(spacing: 8) {
+            GroupDot(group: group.exercise.category?.name)
+            Text(group.title).type(.rounded(12))
+            Spacer(minLength: 8)
+            if let last = counted.last {
+                Text("\(counted.count) × \(last.reps)").type(.rounded(12))
+            }
+        }
+        .frame(height: 12)
+        .opacity(done.isEmpty ? 0.3 : 1)
+    }
+}
+
 /// Rounded 12 label, Mono 16 value 16 pt below, Rounded 12 detail 8 pt below that, and a 24 pt
 /// arrow on the right level with the value (sketch "01 Today - Start 2").
 struct InfoRow: View {
     let label: String
     let value: String
     let detail: String
+    /// The detail may run over two lines (Home's "Set up a plan").
+    var wraps = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -302,7 +512,16 @@ struct InfoRow: View {
             }
             .frame(height: 16)
             .padding(.top, 16)
-            Text(detail).type(.rounded(12)).padding(.top, 8)
+            Group {
+                if wraps {
+                    Text(detail).paragraph(.rounded(12))
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: 264, alignment: .leading)
+                } else {
+                    Text(detail).type(.rounded(12))
+                }
+            }
+            .padding(.top, 8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

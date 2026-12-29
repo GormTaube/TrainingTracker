@@ -174,7 +174,7 @@ struct HistoryView: View {
             ZStack {
                 Circle().strokeBorder(Theme.ink.opacity(0.35), style: StrokeStyle(lineWidth: 0.5, dash: [2, 2]))
                 Text("Your training shows up here after your first workout.")
-                    .type(.rounded(16))
+                    .paragraph(.rounded(16))
                     .lineSpacing(0)
                     .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                     .frame(width: 200, alignment: .leading)

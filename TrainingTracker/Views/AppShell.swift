@@ -3,7 +3,7 @@ import SwiftData
 
 /// The screens reachable from the menu.
 enum AppScreen: String, CaseIterable, Identifiable {
-    case today = "Workout"
+    case today = "Home"
     case tracking = "Tracking"
     case plan = "Plan"
     case history = "History"
@@ -24,11 +24,10 @@ extension EnvironmentValues {
 /// morphs into the close icon (and back on close).
 struct RootView: View {
     @State private var screen: AppScreen = .today
-    @AppStorage("welcomeSeen") private var welcomeSeen = false
-    @State private var showWelcome = false
+    /// Home shows the running workout's page instead of its summary block.
+    @State private var workoutOpen = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) private var context
-    @Query(sort: \Workout.date, order: .reverse) private var anyWorkout: [Workout]
     /// The menu is on screen (also while it slides out).
     @State private var menuShown = false
     /// Drives the slide and the icon morph.
@@ -51,13 +50,23 @@ struct RootView: View {
                 current
                     .ignoresSafeArea(.container, edges: .bottom)
                     .environment(\.openMenu, openMenu)
-                    .environment(\.showScreen, { screen = $0 })
+                    .environment(\.showScreen, { picked in
+                        workoutOpen = false
+                        screen = picked
+                    })
                     .scaleEffect(menuOpen ? 0.92 : 1)
                     .opacity(menuOpen ? 0.6 : 1)
 
                 if menuShown {
-                    AppMenu(current: screen) { picked in
-                        if let picked { screen = picked }
+                    AppMenu(current: screen, onWorkout: {
+                        screen = .today
+                        workoutOpen = true
+                        closeMenu()
+                    }) { picked in
+                        if let picked {
+                            workoutOpen = false
+                            screen = picked
+                        }
                         closeMenu()
                     }
                     // The cards' large soft shadow, cast to the left from the menu's edge.
@@ -86,35 +95,9 @@ struct RootView: View {
         // was added or removed). Pages keep their own 16 pt gap to the edge, as in Figma.
         .ignoresSafeArea(.container, edges: .bottom)
         .preference(key: MenuOpenKey.self, value: menuOpen)
-        // First run (Gorm, 28 Dec): the splash grows into the welcome page. The page sits under
-        // the splash in the splash's own layout, so the splash fading out shows the same picture;
-        // then the hares and WERKS move up and the three ways in rise.
-        // Decided once at launch, so an import running inside it doesn't pull it away.
-        .overlay {
-            if showWelcome {
-                WelcomeView { choice in
-                    welcomeSeen = true
-                    switch choice {
-                    case .plan: screen = .plan
-                    case .start:
-                        screen = .today
-                        StartRequest.pending = true
-                    case .imported, .look: screen = .today
-                    }
-                    withAnimation(.easeOut(duration: 0.35)) { showWelcome = false }
-                }
-                .transition(.opacity)
-                .zIndex(3)
-            }
-        }
         // New weights from a scale or another app: at launch and each time the app comes back.
         .task(id: scenePhase) {
             if scenePhase == .active { await BodySync.shared.sync(in: context) }
-        }
-        .onAppear {
-            guard !welcomeSeen else { return }
-            if !anyWorkout.isEmpty { welcomeSeen = true; return }
-            showWelcome = true
         }
     }
 
@@ -135,7 +118,7 @@ struct RootView: View {
 
     @ViewBuilder private var current: some View {
         switch screen {
-        case .today: TodayView()
+        case .today: TodayView(workoutOpen: $workoutOpen)
         case .tracking: ProfileView()
         case .plan: PlanView()
         case .history: HistoryView()
@@ -144,9 +127,11 @@ struct RootView: View {
     }
 }
 
-/// Full-screen charcoal menu (Figma "01 Today - Start 1 - Menu").
+/// Full-screen charcoal menu (Gorm, 29 Dec: "01 Today - Start 1 - Menu" and "- Exercises Ongoing").
+/// Workout isn't an entry any more: while one runs, its timer sits on top and opens it.
 struct AppMenu: View {
     let current: AppScreen
+    var onWorkout: () -> Void
     @Query(filter: #Predicate<Workout> { $0.isActive }) private var active: [Workout]
     /// Called with the picked screen, or nil when closed.
     var onClose: (AppScreen?) -> Void
@@ -158,55 +143,82 @@ struct AppMenu: View {
                 Color.clear.frame(width: 40, height: 40)
             }
 
-            // Figma: 0.5 pt lines every 124 pt from y 244; Mono 32 names centred
-            // between them, 1 pt in from the margin.
-            ForEach(Array(AppScreen.allCases.enumerated()), id: \.element) { index, screen in
+            // "Workout in progress" at y 136, the pill at y 168, a line at y 244.
+            if let workout = active.first {
+                Button(action: onWorkout) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Workout in progress").type(.mono(16))
+                        WorkoutPill(start: workout.startedAt ?? workout.date, onCharcoal: true)
+                    }
+                    .padding(.top, 15)
+                    .padding(.bottom, 20)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Workout in progress, open it")
+                Hairline(color: Theme.paper)
+            }
+
+            // 0.5 pt lines every 124 pt; Mono 32 names centred between them, 1 pt in from the
+            // margin. With a workout on top the last entry has no line under it, and on shorter
+            // phones the rows share the room there is.
+            let screens = AppScreen.allCases
+            ForEach(screens) { screen in
                 Button { onClose(screen) } label: {
-                    label(for: screen)
+                    Text(screen.rawValue).type(.mono(32))
                         .padding(.leading, 1)
-                        .frame(maxWidth: .infinity,
-                               minHeight: index == 0 ? 123 : 123.5,
-                               maxHeight: index == 0 ? 123 : 123.5,
-                               alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 123.5, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                Hairline(color: Theme.paper)
+                if active.isEmpty || screen != screens.last {
+                    Hairline(color: Theme.paper)
+                }
             }
-            Spacer(minLength: 0)
+            if active.isEmpty { Spacer(minLength: 0) }
         }
         .foregroundStyle(Theme.paper)
         .padding(.horizontal, Theme.margin)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Theme.charcoal.padding(.trailing, -60).ignoresSafeArea())  // spare width past the right edge
-        .figmaOverlay("menu")
     }
+}
 
-    /// While a workout runs (Gorm 28 Dec, option A): "Workout" like every other entry, with the
-    /// elapsed time in a small sage pill on the right, the rest timer's shape and colour.
-    @ViewBuilder private func label(for screen: AppScreen) -> some View {
-        if screen == .today, let workout = active.first {
-            let start = workout.startedAt ?? workout.date
-            HStack(spacing: 0) {
-                Text(screen.rawValue).type(.mono(32))
-                Spacer(minLength: 8)
-                TimelineView(.periodic(from: start, by: 1)) { context in
-                    Text(Self.elapsed(from: start, to: context.date))
-                        .type(.mono(16))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.ink)
-                        .frame(width: 128, height: 48)
-                        .background(Theme.sage, in: Capsule())
-                }
+/// The running workout's timer across the page (Gorm, 29 Dec): 56 pt, Mono 32. The rest timer
+/// while one is set, else the time since the workout started, in sage. Not a button itself.
+struct WorkoutPill: View {
+    let start: Date
+    /// In the charcoal menu the pill is Base A with ink while the rest runs.
+    var onCharcoal = false
+    @Environment(RestTimer.self) private var timer
+
+    var body: some View {
+        let idle = !timer.isActive && !timer.timedOut
+        let running: Color = onCharcoal ? Theme.paper : Theme.charcoal
+        TimelineView(.animation(paused: !timer.isEnding)) { context in
+            let accent = timer.timedOut
+                || (timer.isEnding && TimerPill.flashOn(timer: timer, now: context.date))
+            let fill: Color = accent ? Theme.accent : idle ? Theme.sage : running
+            let text: Color = accent ? Theme.paper : (idle || onCharcoal) ? Theme.charcoal : Theme.paper
+            Group {
+                if idle { elapsed } else { TimerText(timer: timer) }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Workout, in progress")
-        } else {
-            Text(screen.rawValue).type(.mono(32))
+            .type(.mono(32))
+            .monospacedDigit()
+            .foregroundStyle(text)
+            .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
+            .background(fill, in: Capsule())
+            .animation(.easeOut(duration: timer.isEnding ? 0.06 : 0.18), value: fill)
         }
     }
 
-    private static func elapsed(from start: Date, to now: Date) -> String {
+    private var elapsed: some View {
+        TimelineView(.periodic(from: start, by: 1)) { context in
+            Text(Self.text(from: start, to: context.date))
+        }
+    }
+
+    private static func text(from start: Date, to now: Date) -> String {
         let s = max(0, Int(now.timeIntervalSince(start)))
         return String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
     }
@@ -251,101 +263,5 @@ struct MenuMorphIcon: View {
                                bottomTrailingRadius: trailing ? 1 : 0, topTrailingRadius: trailing ? 1 : 0)
             .frame(width: width, height: 2)
             .offset(x: x)
-    }
-}
-
-/// First-run page (Gorm, 28 Dec: "Splash grows into welcome"). Starts as the splash: hares
-/// 324 × 404 at (35, 202), WERKS Mono 16 at (64, 616). Then the hares shrink to half at the top
-/// left, WERKS doubles to Mono 32 under them with the tagline, and the line, the two InfoRows and
-/// Start a workout rise in one after another. All other parts are the Workout page's.
-struct WelcomeView: View {
-    enum Choice { case imported, plan, start, look }
-    var onDone: (Choice) -> Void
-
-    @Query private var workouts: [Workout]
-    @State private var grown = false
-    @State private var rows = false
-
-    var body: some View {
-        NavigationStack {
-            ZStack(alignment: .topLeading) {
-                Theme.background
-                Image("hares")
-                    .resizable()
-                    .renderingMode(.template)
-                    .frame(width: grown ? 162 : 324, height: grown ? 202 : 404)
-                    .offset(x: grown ? 8 : 35, y: grown ? 76 : 202)
-                VStack(alignment: .leading, spacing: grown ? 12 : 4) {
-                    Text("WERKS").type(.mono(16))
-                        .scaleEffect(grown ? 2 : 1, anchor: .topLeading)
-                        .frame(height: grown ? 32 : 16, alignment: .topLeading)
-                    Text("Labor omnia vincit").type(.rounded(12))
-                }
-                .offset(x: grown ? 16 : 64, y: grown ? 304 : 616)
-
-                Group {
-                    IconButton(.close, label: "Close") { onDone(.look) }
-                        .offset(x: 337, y: 64)
-                        .rise(0, rows)
-                    Hairline()
-                        .frame(width: 361)
-                        .offset(x: 16, y: 376)
-                        .rise(0, rows)
-                    Text("Log your sets, follow a plan and see what you lift grow.")
-                        .type(.rounded(16))
-                        .frame(width: 361, alignment: .leading)
-                        .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
-                        .offset(x: 16, y: 400)
-                        .rise(1, rows)
-                    NavigationLink {
-                        // Back from Import: with workouts in, the welcome has done its job.
-                        ImportView()
-                            .onDisappear { if !workouts.isEmpty { onDone(.imported) } }
-                    } label: {
-                        InfoRow(label: "Have a history?", value: "Import training data",
-                                detail: "FitNotes 2 workouts and body tracker, CSV-format")
-                    }
-                    .buttonStyle(.plain)
-                    .frame(width: 361)
-                    .offset(x: 16, y: 472)
-                    .rise(2, rows)
-                    Button { onDone(.plan) } label: {
-                        InfoRow(label: "Want a program?", value: "Set up a plan",
-                                detail: "Pick a split and WERKS sets your starting weights")
-                    }
-                    .buttonStyle(.plain)
-                    .frame(width: 361)
-                    .offset(x: 16, y: 576)
-                    .rise(3, rows)
-                    Button("Start a workout") { onDone(.start) }
-                        .buttonStyle(PillButtonStyle())
-                        .frame(width: 361)
-                        .offset(x: 16, y: 788)
-                        .rise(4, rows)
-                }
-            }
-            .foregroundStyle(Theme.ink)
-            .frame(width: 393, height: 852, alignment: .topLeading)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.background)
-            .ignoresSafeArea()
-            .toolbar(.hidden, for: .navigationBar)
-            .task {
-                // The splash stays 1.2 s and fades for 0.4 s; then grow.
-                try? await Task.sleep(for: .seconds(1.7))
-                withAnimation(.spring(response: 0.9, dampingFraction: 0.88)) { grown = true }
-                try? await Task.sleep(for: .seconds(0.45))
-                rows = true
-            }
-        }
-    }
-}
-
-private extension View {
-    /// Rises 24 pt and fades in, staggered 0.08 s per step.
-    func rise(_ step: Int, _ shown: Bool) -> some View {
-        opacity(shown ? 1 : 0)
-            .offset(y: shown ? 0 : 24)
-            .animation(.spring(response: 0.6, dampingFraction: 0.86).delay(Double(step) * 0.08), value: shown)
     }
 }

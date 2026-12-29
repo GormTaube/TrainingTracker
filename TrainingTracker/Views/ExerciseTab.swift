@@ -43,7 +43,7 @@ struct ExercisesView: View {
                         ScreenHeader(title: "", leading: {
                             HStack(spacing: 8) {
                                 IconView(.search, size: 40)
-                                TextField("Search exercises", text: $query)
+                                TextField("Search for an exercise", text: $query)
                                     .font(Theme.mono(16))
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
@@ -53,10 +53,14 @@ struct ExercisesView: View {
                             }
                             .transition(.opacity)
                         }, trailing: {
-                            IconButton(.close, label: "Close search") {
-                                searchFocused = false
-                                withAnimation(CardMotion.open) { searching = false }
-                                query = ""
+                            // 0.5 pt line at x 329 between the field and the X (Gorm, 29 Dec).
+                            HStack(spacing: 8) {
+                                Rectangle().fill(Theme.ink).frame(width: 0.5, height: 40)
+                                IconButton(.close, label: "Close search") {
+                                    searchFocused = false
+                                    withAnimation(CardMotion.open) { searching = false }
+                                    query = ""
+                                }
                             }
                         })
                     } else {
@@ -87,7 +91,7 @@ struct ExercisesView: View {
                 } else {
                     ScreenHeader(title: "Exercises")
                 }
-                if searching && !query.isEmpty {
+                if searching {
                     searchResults
                 } else {
                     ScrollView {
@@ -133,35 +137,54 @@ struct ExercisesView: View {
         .fullScreenCover(isPresented: $showNew) { ExerciseEditView(exercise: nil) }
     }
 
-    /// Every exercise whose name holds the search text, A to Z, in the open-group row style.
+    private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
+
+    /// Gorm (29 Dec, "Search"): nothing until you type, then every exercise whose name holds the
+    /// text, names starting with it first, 40 pt apart. The match is ink, the rest of the name 60 %.
     private var searchResults: some View {
-        let hits = all.filter { $0.name.localizedCaseInsensitiveContains(query) }
+        let text = trimmed
+        let found = text.isEmpty ? [] : all.filter { $0.name.localizedCaseInsensitiveContains(text) }
+        let first = found.filter { $0.name.lowercased().hasPrefix(text.lowercased()) }
+        let hits = first + found.filter { hit in !first.contains { $0 === hit } }
         return ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(hits) { exercise in
                     Button {
+                        searchFocused = false
                         withAnimation(CardMotion.push) { showing = exercise }
                     } label: {
-                        HStack(spacing: 0) {
-                            GroupDot(group: exercise.category?.name)
-                            Text(exercise.name.uppercased()).type(.mono(16)).padding(.leading, 12)
+                        HStack(spacing: 8) {
+                            GroupDot(group: exercise.category?.name, size: 16)
+                            Self.marked(exercise.name.uppercased(), match: text).type(.mono(16))
                             Spacer(minLength: 8)
                             IconView(.arrowRight, size: 24)
                         }
-                        .frame(height: 16)
+                        .frame(height: 40)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
-                if hits.isEmpty {
-                    Text("No exercise called \u{201C}\(query)\u{201D}").type(.rounded(16)).opacity(0.6)
+                if hits.isEmpty && !text.isEmpty {
+                    Text("No exercise matches \u{201C}\(text)\u{201D}.")
+                        .paragraph(.rounded(16))
+                        .opacity(0.6)
+                        .padding(.top, 12)
                 }
             }
-            .padding(.top, 32)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 11)
             .padding(.bottom, 40)
         }
         .scrollFade()
         .scrollDismissesKeyboard(.immediately)
+    }
+
+    private static func marked(_ name: String, match: String) -> Text {
+        guard let range = name.range(of: match, options: .caseInsensitive) else { return Text(name) }
+        let before = Text(String(name[..<range.lowerBound])).foregroundStyle(Theme.secondaryInk)
+        let hit = Text(String(name[range])).foregroundStyle(Theme.ink)
+        let after = Text(String(name[range.upperBound...])).foregroundStyle(Theme.secondaryInk)
+        return before + hit + after
     }
 
     /// Same measures as the add-exercise list: Mono 32 name 22 pt under the line, Rounded 12

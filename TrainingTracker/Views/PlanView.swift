@@ -504,7 +504,7 @@ struct SplitPreviewView: View {
         let workouts = draft.orderedWorkouts
         let old = current.first
         let message = old.map { "\($0.name) stops being your plan. Logged workouts stay." }
-            ?? "\(draft.name) becomes your plan. The Workout page follows it from the day it starts."
+            ?? "\(draft.name) becomes your plan. Home follows it from the day it starts."
         return ConfirmCard(title: old == nil ? "Use this split" : "Replace current plan",
                            message: message,
                            action: old == nil ? "Start plan" : "Replace and start",
@@ -732,7 +732,7 @@ struct PlanEditView: View {
         .overlay {
             if confirmStop {
                 ConfirmCard(title: "Stop using this plan",
-                            message: "\(plan.name) is kept under My splits. The Workout page goes back to a free workout. Logged workouts stay.",
+                            message: "\(plan.name) is kept under My splits. Home goes back to a free workout. Logged workouts stay.",
                             action: "Stop using", fromPill: true, accent: true) {
                     confirmStop = false
                     plan.isCurrent = false
