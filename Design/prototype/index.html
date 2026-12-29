@@ -266,7 +266,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v107 · 29 Dec 08:05).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v108 · 29 Dec 08:14).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -962,7 +962,8 @@ function phCompare(){return `<div class="scr">${ibtn('arrow-left',16,64,40,'noop
    S.body[k] newest first: v value, d day, l long day, n note, p pictures by pose. */
 const MK=[['Weight','kg',.1,75],['Height','cm',1,175],['Lean body mass','kg',.1,60]],POSES=['Front','Side','Back'];
 const wE=(v,d,l,n='',p='')=>({v,d,l,n,p:Object.fromEntries(p.split('').map(c=>[{F:'Front',S:'Side',B:'Back'}[c],1]))});
-function bodyLog(k){const K=S.fresh?'bodyF':'body';if(!S[K])S[K]=S.fresh?[[],[],[]]:[[wE(78.8,'Thu 22 Oct','22 Oct 2026'),wE(77.4,'Sun 18 Oct','18 Oct 2026','Slept well, trained the day before','FSB'),wE(77.2,'Wed 14 Oct','14 Oct 2026'),wE(76.8,'Mon 12 Oct','12 Oct 2026','','F'),wE(77.0,'Fri 9 Oct','9 Oct 2026'),wE(76.3,'Thu 1 Oct','1 Oct 2026','','FSB')],[wE(166,'Thu 4 May','4 May 2023')],[]];return S[K][k];}
+function bodyLog(k){const K=S.fresh?'bodyF':'body';if(!S[K])S[K]=S.fresh?[[],[],[]]:[[fromH(wE(78.8,'Thu 22 Oct','22 Oct 2026')),wE(77.4,'Sun 18 Oct','18 Oct 2026','Slept well, trained the day before','FSB'),fromH(wE(77.2,'Wed 14 Oct','14 Oct 2026')),wE(76.8,'Mon 12 Oct','12 Oct 2026','','F'),fromH(wE(77.0,'Fri 9 Oct','9 Oct 2026')),wE(76.3,'Thu 1 Oct','1 Oct 2026','','FSB')],[wE(166,'Thu 4 May','4 May 2023')],[]];return S[K][k];}
+const fromH=e=>{e.h=1;return e;};/* e.h: came from Apple Health */
 const mTxt=(v,k)=>v.toFixed(k===1?0:1);
 const wDays=p=>bodyLog(0).filter(e=>p?e.p[p]:Object.keys(e.p).length);
 const PTS=[[78.6,78.4,77.9,77.0,76.8,77.2,77.4],[76.1,76.4,75.6,75.6,77.0,77.6,77.1,78.1,78.6,78.4,78.5],[82.4,81.9,81.2,80.3,80.6,79.4,78.8,77.9,77.2,76.4,75.6,77.0,77.6,78.4]],SPANS=['Last 30 days','Last 12 months','All time'];
@@ -973,7 +974,7 @@ function wChart(k,L){const s0=S.wspan==null?1:S.wspan,pts=k===0&&!S.fresh?PTS[s0
  return `<svg class="a exchart draw" style="left:16px;top:359px;width:361px;height:100px;overflow:visible"><path pathLength="1" d="${d}" fill="none" stroke="var(--acc)" stroke-width="1.5" stroke-linejoin="round"/></svg>`+[hi,(hi+lo)/2,lo].map(v=>tr('r12',377,359+H*(1-(v-lo)/(hi-lo))-6,String(v),'opacity:.6')).join('');}
 function wTile(x,y,label,on){const s=104;return `<button class="a" data-act="wsrc:${label}" aria-label="${label} picture" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;border-radius:12px;overflow:hidden">${on?SIL(label,s,s,'#2f332c')+icon('photo',74,74,24,'color:var(--bg)'):icon('add-photo',40,40,24)}</button>${!on?`<svg class="a" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;pointer-events:none"><rect x=".5" y=".5" width="${s-1}" height="${s-1}" rx="11.5" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="2 2"/></svg>`:''}${t('r12',x,y+s+8,label)}`;}
 function wPage(){const k=S.meas||0,L=bodyLog(k),e0=L[0],u=MK[k][1],n=wDays().length,y0=k===0?608:510;let rows='';
- L.forEach((e,i)=>{const y=y0+32+56*i,pic=Object.keys(e.p).length;rows+=`<button class="a" data-act="went:${i}" aria-label="Change ${e.d}" style="left:0;top:${y-10}px;width:393px;height:56px">${t('m16',16,10,mTxt(e.v,k))+t('r12',16,34,e.d)+(e.n?icon('attachment',pic?313:353,10,24):'')+(pic?icon('image',353,10,24):'')}</button>`;});
+ L.forEach((e,i)=>{const y=y0+32+56*i,pic=Object.keys(e.p).length;rows+=`<button class="a" data-act="went:${i}" aria-label="Change ${e.d}" style="left:0;top:${y-10}px;width:393px;height:56px">${t('m16',16,10,mTxt(e.v,k))+t('r12',16,34,e.d+(e.h&&!S.tagB?' · Apple Health':''))+(e.h&&S.tagB?tr('r12',377-(pic?40:0)-(e.n?40:0),16,'Apple Health','opacity:.6'):'')+(e.n?icon('attachment',pic?313:353,10,24):'')+(pic?icon('image',353,10,24):'')}</button>`;});
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:profile','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${Math.max(740,y0+32+56*L.length+20)}px">
  <button class="a" data-act="went" style="left:0;top:140px;width:393px;height:140px">${t('m16',16,9,'Current '+MK[k][0].toLowerCase())}${t('r12',16,33,e0?e0.d:'Nothing logged yet')}${t('m64',16,67,e0?mTxt(e0.v,k)+u:'Add')}</button>
  ${t('r12',16,323,SPANS[S.wspan==null?1:S.wspan])}${ibtn('adjust',353,317,24,'wspan','Change span')}${wChart(k,L)}
@@ -983,7 +984,7 @@ const wChanged=E=>Math.abs(E.v-E.v0)>MK[S.meas||0][2]/2||E.n!==E.n0||POSES.some(
 const wSaveCss=on=>on?'var(--ink)':'color-mix(in srgb,var(--ink) 30%,var(--bg))';
 function wEntry(){const k=S.meas||0,E=S.went,ch=wChanged(E),ed=E.i!=null;
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:wpage','Back')}${line(120,1)}
- ${t('m16',16,149,'Current '+MK[k][0].toLowerCase())}${t('r12',16,173,ed?bodyLog(k)[E.i].d:'Today')}
+ ${t('m16',16,149,'Current '+MK[k][0].toLowerCase())}${t('r12',16,173,ed?bodyLog(k)[E.i].d+(bodyLog(k)[E.i].h?' · Apple Health':''):'Today')}
  ${ibtn('minus',16,217,56,'wv:-1','Less')}<div class="a m64" style="left:72px;top:213px;width:249px;text-align:center">${mTxt(E.v,k)}</div>${ibtn('plus',321,217,56,'wv:1','More')}
  ${t('r12',16,329,'Notes')}<input id="wnote" class="a m16" value="${esc(E.n)}" placeholder="How do you feel today?" aria-label="Notes" style="left:16px;top:345px;width:329px;height:40px;border:0;padding:0;background:none;outline:none;color:var(--ink);caret-color:var(--acc);font-size:16px">${ibtn('comment-add',353,353,24,'wnotef','Write a note')}
  ${k===0?t('r12',16,418,'Progress picture')+wTile(16,446,'Front',E.p.Front)+wTile(144.5,446,'Side',E.p.Side)+wTile(273,446,'Back',E.p.Back):''}
@@ -1146,7 +1147,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v107 · 29 Dec 08:05${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v108 · 29 Dec 08:14${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1240,7 +1241,7 @@ function act(a){
  case 'wv':{const q=MK[S.meas||0][2];S.went.v=Math.max(0,Math.round((S.went.v+q*(+v))*10)/10);render();return;}
  case 'wnotef':{const n=$('#wnote');if(n)n.focus();return;}
  case 'wsave':{const E=S.went,L=bodyLog(S.meas||0);if(!wChanged(E))return;if(E.i!=null)Object.assign(L[E.i],{v:E.v,n:E.n,p:E.p});else L.unshift({v:E.v,d:'Today',l:'Today',n:E.n,p:E.p});depth(-1,0,()=>{S.scr='wpage';});return;}
- case 'wdel':askG('Delete entry',MK[S.meas||0][0]+' from '+bodyLog(S.meas||0)[S.went.i].d+' is deleted, with its note and pictures.','Delete','wdelyes',true);return;
+ case 'wdel':askG('Delete entry',MK[S.meas||0][0]+' from '+bodyLog(S.meas||0)[S.went.i].d+(bodyLog(S.meas||0)[S.went.i].h?' is removed from WERKS, with its note and pictures. It stays in Apple Health.':' is deleted, with its note and pictures.'),'Delete','wdelyes',true);return;
  case 'wdelyes':closeOv(()=>{bodyLog(S.meas||0).splice(S.went.i,1);depth(-1,0,()=>{S.scr='wpage';});});return;
  case 'wsrc':S.wpos=v;openOv('wsrc');return;
  case 'wrem':delete S.went.p[S.wpos];closeOv();return;
@@ -1276,7 +1277,7 @@ function act(a){
  case 'hsex':S.hd.sex=S.hd.sex==='Male'?'Female':'Male';render();return;
  case 'hset':{const d0={born:1985,h:175,w:75}[v],q=v==='w'?.1:1;S.hd[v]=S.hd[v]==null?d0:Math.round((S.hd[v]+q*(+w))*10)/10;render();return;}
  case 'hdone':{const D=S.hd;if(D.sex)S.sdF=D.sex==='Female';if(D.born)S.sdYear=D.born;S.hSet=!!(D.sex||D.born);const W=bodyLog(0),H=bodyLog(1);W.length=H.length=0;
-  if(D.any)W.push(wE(D.w,'Thu 22 Oct','22 Oct 2026'),wE(77.4,'Sun 18 Oct','18 Oct 2026'),wE(77.2,'Wed 14 Oct','14 Oct 2026'),wE(76.8,'Mon 12 Oct','12 Oct 2026'),wE(77.0,'Fri 9 Oct','9 Oct 2026'),wE(76.3,'Thu 1 Oct','1 Oct 2026'));else if(D.w)W.push(wE(D.w,'Today','Today'));
+  if(D.any)W.push(...[wE(D.w,'Thu 22 Oct','22 Oct 2026'),wE(77.4,'Sun 18 Oct','18 Oct 2026'),wE(77.2,'Wed 14 Oct','14 Oct 2026'),wE(76.8,'Mon 12 Oct','12 Oct 2026'),wE(77.0,'Fri 9 Oct','9 Oct 2026'),wE(76.3,'Thu 1 Oct','1 Oct 2026')].map(fromH));else if(D.w)W.push(wE(D.w,'Today','Today'));
   if(D.h)H.push(D.any?wE(D.h,'Thu 4 May','4 May 2023'):wE(D.h,'Today','Today'));hgo();return;}
  case 'wclose':S.scr='today';render();return;
  case 'wimport':depth(1,0,()=>{S.scr='import';});return;
