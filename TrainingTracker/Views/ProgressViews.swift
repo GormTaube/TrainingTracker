@@ -383,7 +383,7 @@ struct MeasurementEntryView: View {
                     .overlay {
                         if thumbnail(pose) == nil {
                             RoundedRectangle(cornerRadius: 12)
-                                .strokeBorder(Theme.hairline, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                                .strokeBorder(Theme.dimmedInk, style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
                         }
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 12))
