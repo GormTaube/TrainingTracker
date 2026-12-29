@@ -627,93 +627,276 @@ struct PlatesView: View {
     }
 }
 
-/// "Add a gym": the gyms around you from Apple Maps (fitness centres within 3 km, nearest first).
-/// Pick one and it's saved with its name and place; or name one yourself.
+/// "Add a gym": the gyms around you from Apple Maps (fitness centres within 3 km, nearest first),
+/// further away on request, or found by name or town with the search icon (Gorm, 29 Dec: you might
+/// be at home setting it up). Pick one and it's saved with its name and its own place, not the
+/// phone's; or name one yourself.
 struct NearbyGymsView: View {
+    struct Place: Identifiable {
+        let name: String
+        let address: String
+        let location: CLLocation
+        /// nil when the phone's own place isn't known.
+        let meters: Double?
+        /// About 100 m of rounding: the two kinds of search place the same gym slightly apart.
+        var id: String { String(format: "%@|%.3f|%.3f", name, location.coordinate.latitude, location.coordinate.longitude) }
+    }
+
     @Environment(\.dismiss) private var dismiss
-    @State private var places: [(name: String, location: CLLocation, meters: Double)] = []
+    @State private var places: [Place] = []
     @State private var state: LoadState = .loading
     @State private var named: UUID?
     @State private var here: CLLocation?
+    /// How far the nearby list reaches: an index into `reaches`.
+    @State private var reach = 0
+    @State private var searching = false
+    @State private var query = ""
+    @State private var found: [Place] = []
+    @State private var searchState: SearchState = .idle
+    @FocusState private var searchFocused: Bool
 
     enum LoadState { case loading, done, noLocation, failed }
+    enum SearchState { case idle, loading, done, failed }
+    private static let reaches: [CLLocationDistance] = [3000, 10_000, 25_000]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
-            Text("Add a gym").type(.mono(32)).padding(.top, 23)
-            Text(subtitle)
-                .paragraph(.rounded(12))
-                .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 12)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(places.enumerated()), id: \.offset) { _, place in
-                        Button { add(place.name, at: place.location) } label: {
-                            HStack(spacing: 8) {
-                                Text(place.name).type(.mono(16)).lineLimit(1)
-                                Spacer(minLength: 8)
-                                Text(Self.distance(place.meters)).type(.rounded(12))
-                            }
-                            .frame(height: 56)
-                            .contentShape(Rectangle())
+            if searching {
+                // The same search header as on Exercises.
+                ScreenHeader(leading: {
+                    HStack(spacing: 8) {
+                        IconView(.search, size: 40)
+                        TextField("Gym name or town", text: $query)
+                            .font(Theme.mono(16))
+                            .autocorrectionDisabled()
+                            .submitLabel(.search)
+                            .focused($searchFocused)
+                            .onAppear { searchFocused = true }
+                    }
+                }, trailing: {
+                    HStack(spacing: 8) {
+                        Rectangle().fill(Theme.ink).frame(width: 0.5, height: 40)
+                        IconButton(.close, label: "Close search") {
+                            searchFocused = false
+                            withAnimation(CardMotion.open) { searching = false }
+                            query = ""
                         }
-                        .buttonStyle(.plain)
-                        Hairline()
                     }
-                    // Home gym (Gorm, 27 Dec): no machines or cables; saved where you are now.
-                    AddRow(title: "Home gym") { addHome() }
-                        .padding(.top, 24)
-                    AddRow(title: "Name it myself") {
-                        let gym = Gym.new(named: "Gym \(GymStore.gyms.count + 1)")
-                        GymStore.save(gym)
-                        named = gym.id
-                    }
-                    .padding(.top, 24)
-                }
-                .padding(.top, 16)
-                .padding(.bottom, 40)
+                })
+                results
+            } else {
+                ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+                nearby
             }
-            .scrollFade()
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(item: $named) { id in GymEditView(id: id, isNew: true) }
-        .task { await search() }
+        .task(id: reach) { await lookNearby() }
+        .task(id: query) { await lookUp() }
     }
 
-    private var subtitle: String {
-        switch state {
-        case .loading: "Looking for gyms near you…"
-        case .done: places.isEmpty ? "No gyms found nearby. Name it yourself below."
-                                   : "Gyms near you from Apple Maps. Tap yours."
-        case .noLocation: "Allow location to see the gyms near you, or name it yourself below."
-        case .failed: "Couldn't look up gyms right now. Name it yourself below."
+    // MARK: Nearby
+
+    private var nearby: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Sketch "22 Settings - Gym section 1 - Location Not Added": search beside the title.
+            HStack(spacing: 0) {
+                Text("Add a gym").type(.mono(32))
+                Spacer(minLength: 8)
+                IconButton(.search, label: "Search for a gym") {
+                    withAnimation(CardMotion.open) { searching = true }
+                }
+            }
+            .padding(.top, 19)
+            Text(subtitle)
+                .paragraph(.rounded(12))
+                .padding(.top, 8)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(places) { row($0) }
+                    VStack(alignment: .leading, spacing: 24) {
+                        if state == .failed {
+                            searchRow("Try again") { Task { await lookNearby() } }
+                        } else if state == .done, reach < Self.reaches.count - 1 {
+                            searchRow("Look further away") { reach += 1 }
+                        }
+                        // Home gym (Gorm, 27 Dec): no machines or cables; saved where you are now.
+                        AddRow(title: "Home gym") { addHome() }
+                        AddRow(title: "Name it myself") { nameIt() }
+                    }
+                    .padding(.top, 24)
+                }
+                .padding(.bottom, 40)
+            }
+            .scrollFade()
         }
     }
 
-    private func search() async {
-        guard let here = await GymLocator.shared.locate(asking: true) else { state = .noLocation; return }
-        self.here = here
-        let request = MKLocalPointsOfInterestRequest(center: here.coordinate, radius: 3000)
-        request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.fitnessCenter])
-        do {
-            let response = try await MKLocalSearch(request: request).start()
-            places = response.mapItems.compactMap { item in
-                guard let name = item.name else { return nil }
-                let location = item.placemark.location
-                    ?? CLLocation(latitude: item.placemark.coordinate.latitude, longitude: item.placemark.coordinate.longitude)
-                return (name, location, location.distance(from: here))
+    /// As AddRow, with a magnifier.
+    private func searchRow(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                IconView(.search, size: 16)
+                Text(title).type(.rounded(12))
             }
-            .sorted { $0.meters < $1.meters }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var subtitle: String {
+        let km = Int(Self.reaches[reach] / 1000)
+        return switch state {
+        case .loading: "Looking for gyms within \(km) km…"
+        case .done: places.isEmpty ? "No gyms found within \(km) km. Look further away, or search by name or town."
+                                   : "Gyms within \(km) km from Apple Maps. Tap yours."
+        case .noLocation: "Search for your gym by name or town. Allow location to see the gyms near you."
+        case .failed: "Couldn't look up gyms right now. Try again, or name it yourself below."
+        }
+    }
+
+    private func lookNearby() async {
+        state = .loading
+        if here == nil { here = await GymLocator.shared.locate(asking: true) }
+        guard let here else { state = .noLocation; return }
+        let radius = Self.reaches[reach]
+        do {
+            let items: [MKMapItem]
+            if reach == 0 {
+                let request = MKLocalPointsOfInterestRequest(center: here.coordinate, radius: radius)
+                request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.fitnessCenter])
+                items = try await MKLocalSearch(request: request).start().mapItems
+            } else {
+                // Wider than the nearby request is meant for: a search for gyms in the area.
+                let request = Self.request("gym", around: here, meters: radius * 2)
+                items = try await MKLocalSearch(request: request).start().mapItems
+            }
+            guard !Task.isCancelled else { return }
+            // What was found closer by stays in the list.
+            places = Self.unique(places + items.compactMap { place($0) })
+                .filter { ($0.meters ?? 0) <= radius }
+                .sorted { ($0.meters ?? 0) < ($1.meters ?? 0) }
             state = .done
         } catch {
+            guard !Task.isCancelled else { return }
             state = .failed
         }
     }
 
+    // MARK: Search
+
+    @ViewBuilder
+    private var results: some View {
+        let text = query.trimmingCharacters(in: .whitespaces)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if text.isEmpty {
+                    Text("Search by gym name or town. You don't need to be there.")
+                        .paragraph(.rounded(12))
+                        .padding(.top, 24)
+                } else if !found.isEmpty {
+                    ForEach(found) { row($0) }
+                } else if searchState == .failed || searchState == .done {
+                    Text(searchState == .failed ? "Couldn't search right now. Check your connection and try again."
+                                                : "No gym matches “\(text)”.")
+                        .paragraph(.rounded(16))
+                        .opacity(0.6)
+                        .padding(.top, 24)
+                    AddRow(title: "Name it myself") { nameIt() }
+                        .padding(.top, 32)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 40)
+        }
+        .scrollDismissesKeyboard(.immediately)
+        .scrollFade()
+    }
+
+    /// Runs again for every change to the text, half a second after the last letter.
+    private func lookUp() async {
+        let text = query.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { found = []; searchState = .idle; return }
+        searchState = .loading
+        try? await Task.sleep(for: .milliseconds(500))
+        guard !Task.isCancelled else { return }
+        // As typed finds a gym's name; with "gym" in front a town gives the gyms there.
+        async let byName = Self.items(Self.request(text, around: here, meters: 100_000))
+        async let byTown = Self.items(Self.request("gym \(text)", around: here, meters: 100_000))
+        let (names, towns) = await (byName, byTown)
+        guard !Task.isCancelled else { return }
+        found = Self.unique(((names ?? []) + (towns ?? [])).compactMap { place($0) })
+        searchState = names == nil && towns == nil ? .failed : .done
+    }
+
+    /// Gyms only. The area is a hint, not a limit: a gym in another town is found too.
+    private static func request(_ text: String, around here: CLLocation?, meters: CLLocationDistance) -> MKLocalSearch.Request {
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = text
+        request.resultTypes = .pointOfInterest
+        request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.fitnessCenter])
+        if let here {
+            request.region = MKCoordinateRegion(center: here.coordinate, latitudinalMeters: meters, longitudinalMeters: meters)
+        }
+        return request
+    }
+
+    /// nil when the search failed; nothing found is an empty list.
+    private static func items(_ request: MKLocalSearch.Request) async -> [MKMapItem]? {
+        do {
+            return try await MKLocalSearch(request: request).start().mapItems
+        } catch let error as MKError where error.code == .placemarkNotFound {
+            return []
+        } catch {
+            return nil
+        }
+    }
+
+    // MARK: Places
+
+    private func place(_ item: MKMapItem) -> Place? {
+        guard let name = item.name else { return nil }
+        let mark = item.placemark
+        let location = mark.location ?? CLLocation(latitude: mark.coordinate.latitude, longitude: mark.coordinate.longitude)
+        let street = [mark.thoroughfare, mark.subThoroughfare].compactMap { $0 }.joined(separator: " ")
+        let address = [street, mark.locality ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+        return Place(name: name, address: address, location: location, meters: here.map { location.distance(from: $0) })
+    }
+
+    private static func unique(_ list: [Place]) -> [Place] {
+        var seen = Set<String>()
+        return list.filter { seen.insert($0.id).inserted }
+    }
+
+    /// Name (Mono 16) with the distance, the address under it.
+    private func row(_ place: Place) -> some View {
+        Button { add(place.name, at: place.location) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(place.name).font(Theme.mono(16)).lineLimit(2).multilineTextAlignment(.leading)
+                    Spacer(minLength: 8)
+                    if let meters = place.meters { Text(Self.distance(meters)).type(.rounded(12)) }
+                }
+                if !place.address.isEmpty { Text(place.address).type(.rounded(12)).lineLimit(1) }
+            }
+            .padding(.vertical, 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .overlay(alignment: .bottom) { Hairline() }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func nameIt() {
+        let gym = Gym.new(named: "Gym \(GymStore.gyms.count + 1)")
+        GymStore.save(gym)
+        named = gym.id
+    }
+
+    /// Saved where the gym is on the map, wherever the phone is.
     private func add(_ name: String, at location: CLLocation) {
         var gym = Gym.new(named: name)
         gym.latitude = location.coordinate.latitude

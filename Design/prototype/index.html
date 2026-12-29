@@ -281,7 +281,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.hp{top:780px;height:56px;border-radius:28px}.pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v119 · 29 Dec 19:05).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v120 · 29 Dec 19:08).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>addEventListener('error',e=>{if(document.querySelector('#phone .scr')||document.getElementById('perr'))return;const d=document.createElement('div');d.id='perr';d.style.cssText='position:fixed;left:16px;right:16px;top:80px;z-index:99;font:14px/20px monospace;color:#2b2d2c;background:#e6e5e3;padding:16px';d.textContent='The prototype did not start. Send Claude this line: '+e.message+' ('+e.lineno+')';document.body.appendChild(d);});</script>
@@ -1013,11 +1013,23 @@ function settings(){
  ${row(408+o,'Export training data',icon('upload',353,4,24),'export')}${t('r12',16,432+o,S.exported?'Saved Werks-2026-12-18.csv':'CSV, readable by FitNotes 2 and spreadsheets')}
  ${t('r12',16,476+o,'App')}${row(504+o,'Version',tr('m16',377,8,'0.1 Alpha'))}</div></div></div>`;}
 const HOMESWAP={'Lat Pulldown':'Pull Up','Seated Cable Row':'Dumbbell Row','Cable Row':'Dumbbell Row','V-Bar Push Down':'Dumbbell Overhead Triceps Extension','Rope Push Down':'Dumbbell Overhead Triceps Extension','Cable Overhead Triceps Extension':'Dumbbell Overhead Triceps Extension','Leg Extension':'Bulgarian Split Squat','Seated Leg Curl':'Nordic Curl','Leg Press':'Goblet Squat','Cable Face Pull':'Rear Delt Dumbbell Raise','Cable Crunch':'Crunch','Cable Flies Under Standing':'Flat Dumbbell Fly'};
-const NEARBY=[['City Gym',120],['Iron Works Fitness',450],['Northside Strength',900],['Park Lane Health Club',1600]];
-function nearbyScr(){let h='';NEARBY.forEach(([n,m],i)=>{const y=232+56*i;h+=`<button class="a" data-act="nbpick:${i}" style="left:0;top:${y}px;width:393px;height:56px">${t('m16',16,20,n)}${tr('r12',377,22,m<1000?m+' m':(m/1000).toFixed(1)+' km')}</button>${line(y+56)}`;});
- const y=232+56*NEARBY.length+24;
- return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:settings','Back')}${line(120,1)}${t('m32',16,144,'Add a gym')}${t('r12',16,188,'Gyms near you from Apple Maps. Tap yours.')}${h}
- <button class="a" data-act="nbhome" style="left:0;top:${y}px;width:250px;height:24px">${icon('plus',16,2,16)}${t('r12',40,4,'Home gym')}</button><button class="a" data-act="nbname" style="left:0;top:${y+48}px;width:250px;height:24px">${icon('plus',16,2,16)}${t('r12',40,4,'Name it myself')}</button></div>`;}
+/* name, metres, address; the first four are within 3 km, the rest turn up further away or in a search */
+const NEARBY=[['City Gym',120,'Main Street 12, City'],['Iron Works Fitness',450,'Mill Road 3, City'],['Northside Strength',900,'North Street 41, City'],['Park Lane Health Club',1600,'Park Lane 8, City'],
+ ['Lakeside Gym',5200,'Lake Road 2, Lakeside'],['Barbell House',8700,'Station Road 19, Lakeside'],['Harbour Gym',18400,'Dock Road 4, Harbour Town'],['Harbour Town Fitness',19100,'Market Square 1, Harbour Town'],['City Gym Westfield',42000,'High Street 70, Westfield'],['Westfield Barbell Club',43500,'Factory Lane 6, Westfield']];
+const NBR=[3000,10000,25000],kmTxt=m=>m<1000?m+' m':(m/1000).toFixed(1)+' km';
+const nbRow=(i,y)=>{const [n,m,a]=NEARBY[i];return `<button class="a" data-act="nbpick:${i}" style="left:0;top:${y}px;width:393px;height:72px;text-align:left">${t('m16',16,18,n)}${t('r12',16,42,a)}${tr('r12',377,20,kmTxt(m))}</button>${line(y+72)}`;};
+const nbAdd=(y,l,a)=>`<button class="a" data-act="${a}" style="left:0;top:${y}px;width:220px;height:40px">${icon('plus',16,12,16)}${t('r12',40,14,l)}</button>`;
+/* what the search field finds, by gym name or town (app: Apple Maps) */
+function nbResults(){const q=(S.nbq||'').trim().toLowerCase();if(!q)return t('r12',16,24,'Search by gym name or town. You don\u2019t need to be there.');
+ const L=NEARBY.map((x,i)=>i).filter(i=>(NEARBY[i][0]+' '+NEARBY[i][2]).toLowerCase().includes(q));
+ if(!L.length)return t('r16',16,24,'No gym matches \u201c'+esc(S.nbq.trim())+'\u201d.','opacity:.6;width:361px;white-space:normal;line-height:20px')+nbAdd(72,'Name it myself','nbname');
+ return L.map((i,n)=>nbRow(i,8+72*n)).join('');}
+function nearbyScr(){
+ if(S.nbS)return `<div class="scr">${icon('search',16,64,40)}<div class="a" style="left:329px;top:64px;width:.5px;height:40px;background:var(--ink)"></div><input id="nbq" class="m16" placeholder="Gym name or town" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(S.nbq||'')}" style="position:absolute;left:64px;top:76px;width:260px;height:16px;border:0;outline:0;background:transparent;color:var(--ink);caret-color:var(--acc);padding:0">${ibtn('close',337,64,40,'nbsearch','Close search')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div id="nbres" class="rel" style="height:900px">${nbResults()}</div></div></div>`;
+ const w=S.nbw||0,L=NEARBY.map((x,i)=>i).filter(i=>NEARBY[i][1]<=NBR[w]);let y=208,h=L.map((i,n)=>nbRow(i,y+72*n)).join('');y+=72*L.length+16;
+ if(w<2){h+=`<button class="a" data-act="nbwide" style="left:0;top:${y}px;width:260px;height:40px">${icon('search',16,12,16)}${t('r12',40,14,'Look further away')}</button>`;y+=40;}
+ h+=nbAdd(y,'Home gym','nbhome')+nbAdd(y+40,'Name it myself','nbname');y+=80;
+ return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:settings','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+40}px">${t('m32',16,144,'Add a gym')}${ibtn('search',337,140,40,'nbsearch','Search for a gym')}${t('r12',16,188,'Gyms within '+NBR[w]/1000+' km from Apple Maps. Tap yours.')}${h}</div></div></div>`;}
 const GEQG=[['Free weights',[['barbell','Barbell and plates'],['ezBar','EZ bar'],['trapBar','Trap bar'],['dumbbells','Dumbbells'],['kettlebells','Kettlebells']]],['Racks and benches',[['rack','Squat rack'],['bench','Flat bench'],['adjustableBench','Adjustable bench'],['preacherBench','Preacher bench'],['backExtension','Back extension / GHD'],['landmine','Landmine']]],['Cables and machines',[['cable','Cable station'],['latPulldown','Lat pulldown'],['seatedRow','Seated row'],['legPress','Leg press'],['hackSquat','Hack squat'],['legExtension','Leg extension'],['legCurl','Leg curl'],['calfRaise','Calf raise machine'],['chestPress','Chest press machine'],['shoulderPress','Shoulder press machine'],['pecDeck','Pec deck'],['smith','Smith machine']]],['Bodyweight and extras',[['pullUpBar','Pull-up bar'],['dipBars','Dip bars'],['rings','Rings / TRX'],['box','Plyo box'],['bands','Bands'],['abWheel','Ab wheel']]]];
 const GEQUIP=GEQG.flatMap(g=>g[1]);const GEQN=GEQUIP.length;
 const gmiss=G=>G.eq?Math.round((GEQN-G.eq.length)*1.3):0;
@@ -1279,7 +1291,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash"><div class="sh">${HARES}</div>${t('m16',64,224,'<div class="st">WERKS</div>')}${t('r12',64,244,'<div class="st">Labor omnia vincit</div>')}</div>`;
- h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v119 · 29 Dec 19:05${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v120 · 29 Dec 19:08${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1561,7 +1573,9 @@ function act(a){
   S.rest={end:now()+120,paused:null};const n=g.sets.find(s=>!s.done);if(n){S.weight=n.w;S.reps=n.r;}
   if(S.w.plan&&!S.w.endAsked&&S.w.groups.every(G=>G.sets.length&&G.sets.every(x=>x.done))){S.w.endAsked=true;S.endKind='auto';setTimeout(()=>{if(S.w&&!S.ov&&S.scr==='logger')openOv('endcard');},700);}
   {const sn=lgSnap();render();if(S.scr==='logger')lgFlip(sn);}return;}
- case 'gymadd':depth(1,0,()=>{S.scr='nearby';});return;
+ case 'nbsearch':S.nbS=!S.nbS;S.nbq='';render();if(S.nbS){const q=document.getElementById('nbq');if(q)q.focus();}return;
+ case 'nbwide':S.nbw=Math.min(2,(S.nbw||0)+1);render();return;
+ case 'gymadd':S.nbS=false;S.nbq='';S.nbw=0;depth(1,0,()=>{S.scr='nearby';});return;
  case 'nbpick':{S.gyms=S.gyms||[];const [n]=NEARBY[+v];S.gyms.push({n,bar:20,pl:'25, 20, 15, 10, 5, 2.5, 1.25',loc:true,miss:0});S.gym=S.gyms.length-1;S.gymAuto=true;depth(-1,0,()=>{S.scr='settings';});return;}
  case 'nbhome':S.gyms=S.gyms||[];S.gyms.push({n:'Home',bar:20,pl:'20, 10, 5, 2.5',loc:true,eq:['dumbbells','adjustableBench','pullUpBar','bands'],home:true});S.ge=S.gyms.length-1;depth(1,0,()=>{S.scr='gymedit';});return;
  case 'nbname':S.gyms=S.gyms||[];S.gyms.push({n:'Gym '+(S.gyms.length+1),bar:20,pl:'25, 20, 15, 10, 5, 2.5, 1.25',loc:false,miss:0});S.ge=S.gyms.length-1;depth(1,0,()=>{S.scr='gymedit';});return;
@@ -1643,7 +1657,7 @@ ph.addEventListener('touchmove',e=>{if(DR.on)e.preventDefault();},{passive:false
 ph.addEventListener('contextmenu',e=>{if(e.target.closest('.prow'))e.preventDefault();});
 // names typed in place: the plan name (current plan page) and a workout's name; the rest dims while typing
 function focusName(){const all=[...ph.querySelectorAll(':scope>.scr input.pname')],n=all[all.length-1];if(n&&!n.value){n.focus({preventScroll:true});}}
-ph.addEventListener('input',e=>{if(e.target.id==='exq'){S.exq=e.target.value;$('#exres').innerHTML=exResults();return;}if(e.target.id==='sdborn'){S.sdB=e.target.value;return;}const gi=e.target.closest('input[data-name="gym"]');if(gi&&S.gyms&&S.gyms[S.ge]){S.gyms[S.ge].n=gi.value;return;}const n=e.target.closest('input.pname');if(!n)return;n.style.fontSize=fitPx(n.value)+'px';if(n.dataset.name==='plan'&&S.plan)S.plan.n=n.value;else{const P=S.ptgt==='draft'?S.draft:S.plan;if(P&&P.w[S.pw])P.w[S.pw].n=n.value;}});
+ph.addEventListener('input',e=>{if(e.target.id==='nbq'){S.nbq=e.target.value;$('#nbres').innerHTML=nbResults();return;}if(e.target.id==='exq'){S.exq=e.target.value;$('#exres').innerHTML=exResults();return;}if(e.target.id==='sdborn'){S.sdB=e.target.value;return;}const gi=e.target.closest('input[data-name="gym"]');if(gi&&S.gyms&&S.gyms[S.ge]){S.gyms[S.ge].n=gi.value;return;}const n=e.target.closest('input.pname');if(!n)return;n.style.fontSize=fitPx(n.value)+'px';if(n.dataset.name==='plan'&&S.plan)S.plan.n=n.value;else{const P=S.ptgt==='draft'?S.draft:S.plan;if(P&&P.w[S.pw])P.w[S.pw].n=n.value;}});
 ph.addEventListener('focusin',e=>{if(e.target.closest('input.pname')){const sc=e.target.closest('.scr');if(sc)sc.classList.add('renaming');}});
 ph.addEventListener('focusout',e=>{if(e.target.closest('input.pname')){const sc=e.target.closest('.scr');if(sc)sc.classList.remove('renaming');}});
 /* Enter on a workout's name: done renaming; an empty workout goes straight on to Add exercise. */
