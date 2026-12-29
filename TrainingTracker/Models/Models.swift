@@ -47,10 +47,30 @@ final class Exercise {
     var kindRaw: String
     var defaultRestSeconds: Int
     var weightIncrement: Double
+    /// True once the step was set on the exercise's edit card; until then it follows the gym
+    /// settings for its kit (barbell, dumbbell, machine).
+    var customStep: Bool = false
     @Relationship(deleteRule: .cascade, inverse: \Variant.exercise)
     var variants: [Variant] = []
     @Relationship(deleteRule: .cascade, inverse: \SetEntry.exercise)
     var sets: [SetEntry] = []
+    /// "Clear records" on the exercise page: Best only counts sets from this date on.
+    var recordsResetAt: Date? = nil
+    @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.exercise)
+    var workoutEntries: [WorkoutExercise] = []
+    /// Note and machine-settings pictures for the exercise.
+    @Relationship(deleteRule: .cascade, inverse: \Photo.exercise)
+    var photos: [Photo] = []
+    /// One per gym (see MachineSetting).
+    @Relationship(deleteRule: .cascade, inverse: \MachineSetting.exercise)
+    var machineSettings: [MachineSetting] = []
+    /// The logger's banner, for every gym. Off after "Don't show again"; the switch is on the
+    /// exercise's Machine settings page (Gorm, 29 Dec).
+    var showsMachineSetting: Bool = true
+    @Relationship(deleteRule: .cascade, inverse: \ExerciseNote.exercise)
+    var workoutNotes: [ExerciseNote] = []
+    @Relationship(deleteRule: .cascade, inverse: \PlanItem.exercise)
+    var planItems: [PlanItem] = []
 
     init(name: String,
          category: ExerciseCategory? = nil,
@@ -63,6 +83,15 @@ final class Exercise {
         self.defaultRestSeconds = defaultRestSeconds
         self.weightIncrement = weightIncrement
     }
+
+    /// Weight step for steppers and progression: its own, or the gym's for its kit.
+    /// The current gym's step for this exercise, else its own, else the kit's.
+    var step: Double {
+        if let own = GymStore.current?.exercises[name]?.step { return own }
+        return customStep ? weightIncrement : GymSettings.step(for: name)
+    }
+
+    var equipment: GymSettings.Equipment { GymSettings.equipment(for: name) }
 
     var kind: TrackingKind {
         get { TrackingKind(rawValue: kindRaw) ?? .weightReps }
@@ -81,6 +110,10 @@ final class Variant {
     var exercise: Exercise?
     @Relationship(deleteRule: .nullify, inverse: \SetEntry.variant)
     var sets: [SetEntry] = []
+    @Relationship(deleteRule: .nullify, inverse: \WorkoutExercise.variant)
+    var workoutEntries: [WorkoutExercise] = []
+    @Relationship(deleteRule: .nullify, inverse: \PlanItem.variant)
+    var planItems: [PlanItem] = []
 
     init(name: String, isPerSide: Bool = true, exercise: Exercise? = nil) {
         self.name = name
@@ -100,10 +133,30 @@ final class Workout {
     /// True between START and FINISH.
     var isActive: Bool
     var isImported: Bool
+    /// When the import that brought this day in ran (for "Delete last import").
+    var importedAt: Date? = nil
+    /// The plan workout it was started from ("Push A"); names the day in History.
+    var planWorkoutName: String? = nil
+    /// The gym it was done at (Gorm, 27 Dec; optional): Gym.id as text, and its name then.
+    var gymID: String? = nil
+    var gymName: String? = nil
+    /// Exercises the gym doesn't have that were swapped when the plan workout started
+    /// ("Leg Press → Hack Squat"), shown on the workout until dismissed.
+    var gymSwapNote: String? = nil
     var savedToHealth: Bool
     var notes: String
     @Relationship(deleteRule: .cascade, inverse: \SetEntry.workout)
     var sets: [SetEntry] = []
+    /// Exercises added to a live workout, so they stay listed before any set is logged.
+    /// Cleared when the workout ends: from then on the logged sets alone make the groups.
+    @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
+    var entries: [WorkoutExercise] = []
+    /// Notes on a whole exercise in this workout (the speech bubble on the logger's Sets row).
+    @Relationship(deleteRule: .cascade, inverse: \ExerciseNote.workout)
+    var exerciseNotes: [ExerciseNote] = []
+    /// Pictures on the workout's note.
+    @Relationship(deleteRule: .cascade, inverse: \Photo.workout)
+    var photos: [Photo] = []
 
     init(date: Date,
          startedAt: Date? = nil,
@@ -128,6 +181,21 @@ final class Workout {
     var nextOrder: Int { (sets.map(\.order).max() ?? -1) + 1 }
 }
 
+/// An exercise added to a live workout (see Workout.entries).
+@Model
+final class WorkoutExercise {
+    var workout: Workout?
+    var exercise: Exercise?
+    var variant: Variant?
+    var order: Int
+
+    init(exercise: Exercise?, variant: Variant?, order: Int) {
+        self.exercise = exercise
+        self.variant = variant
+        self.order = order
+    }
+}
+
 @Model
 final class SetEntry {
     var workout: Workout?
@@ -143,6 +211,9 @@ final class SetEntry {
     var isDone: Bool
     var notes: String
     var completedAt: Date?
+    /// Pictures on the set's note.
+    @Relationship(deleteRule: .cascade, inverse: \Photo.setEntry)
+    var photos: [Photo] = []
 
     init(workout: Workout?,
          exercise: Exercise?,
@@ -183,6 +254,15 @@ final class BodyMeasurement {
     var value: Double
     var unit: String
     var notes: String
+    /// Set on entries that came from an import (for "Delete last import").
+    var importedAt: Date? = nil
+    /// The Apple Health sample this entry was read from or saved as (see BodySync).
+    var healthID: String? = nil
+    /// Read from Health, where another app or a scale saved it: shown with an "Apple Health" tag.
+    var fromHealth: Bool = false
+    /// Progress pictures taken with this entry (usually a Weight entry).
+    @Relationship(deleteRule: .cascade, inverse: \Photo.bodyEntry)
+    var photos: [Photo] = []
 
     init(date: Date, kind: String, value: Double, unit: String, notes: String = "") {
         self.date = date
@@ -214,20 +294,110 @@ struct ExerciseGroup: Identifiable {
 }
 
 extension Workout {
+    /// What Home calls the workout: the plan workout's name, else what's trained.
+    var shownName: String {
+        if let planWorkoutName, !planWorkoutName.isEmpty { return planWorkoutName }
+        return autoName
+    }
+
+    /// Names for workouts without a plan (Gorm, 29 Dec): Push, Pull, Arms, Upper body, Full body,
+    /// or the one or two muscle groups trained. Abs and cardio only count when little else is there.
+    var autoName: String {
+        var all: [String] = []
+        for group in groups {
+            let name = group.exercise.category?.name ?? "Other"
+            if !all.contains(name) { all.append(name) }
+        }
+        let core = all.filter { $0 != "Abs" && $0 != "Cardio" }
+        guard !all.isEmpty else { return "Workout" }
+        guard !core.isEmpty else { return all.joined(separator: " & ") }
+        if core.count == 1 { return all.contains("Abs") ? core[0] + " & Abs" : core[0] }
+        let trained = Set(core)
+        let lowerArms: Set<String> = ["Forearms", "Underarms"]
+        if trained.isSubset(of: lowerArms.union(["Biceps", "Triceps"])) { return "Arms" }
+        if trained.contains("Chest"), trained.isSubset(of: ["Chest", "Shoulders", "Triceps"]) { return "Push" }
+        if trained.contains("Back"), trained.isSubset(of: lowerArms.union(["Back", "Biceps"])) { return "Pull" }
+        if core.count == 2 { return core.joined(separator: " & ") }
+        return trained.contains("Legs") ? "Full body" : "Upper body"
+    }
+
     /// Sets grouped by exercise and variant, in the order they were first added.
     var groups: [ExerciseGroup] {
         var order: [ExerciseGroup.Key] = []
         var buckets: [ExerciseGroup.Key: [SetEntry]] = [:]
+        var added: [ExerciseGroup.Key: (Exercise, Variant?)] = [:]
+        // Added exercises first, in the order they were added, even with no sets yet.
+        if isActive {
+            for entry in entries.sorted(by: { $0.order < $1.order }) {
+                guard let exercise = entry.exercise else { continue }
+                let key = ExerciseGroup.Key(exercise: exercise.persistentModelID,
+                                            variant: entry.variant?.persistentModelID)
+                if added[key] == nil { order.append(key) }
+                added[key] = (exercise, entry.variant)
+            }
+        }
         for set in sets.sorted(by: { $0.order < $1.order }) {
             guard let exercise = set.exercise else { continue }
             let key = ExerciseGroup.Key(exercise: exercise.persistentModelID,
                                         variant: set.variant?.persistentModelID)
-            if buckets[key] == nil { order.append(key) }
+            if buckets[key] == nil && added[key] == nil { order.append(key) }
             buckets[key, default: []].append(set)
         }
         return order.compactMap { key in
-            guard let sets = buckets[key], let first = sets.first, let exercise = first.exercise else { return nil }
-            return ExerciseGroup(id: key, exercise: exercise, variant: first.variant, sets: sets)
+            let sets = buckets[key] ?? []
+            if let first = sets.first, let exercise = first.exercise {
+                return ExerciseGroup(id: key, exercise: exercise, variant: first.variant, sets: sets)
+            }
+            guard let pair = added[key] else { return nil }
+            return ExerciseGroup(id: key, exercise: pair.0, variant: pair.1, sets: [])
+        }
+    }
+
+    /// Keeps an exercise in the live workout's list (no-op if it is already there).
+    func add(_ exercise: Exercise, variant: Variant?, in context: ModelContext) {
+        let present = entries.contains {
+            $0.exercise?.persistentModelID == exercise.persistentModelID
+                && $0.variant?.persistentModelID == variant?.persistentModelID
+        }
+        guard !present else { return }
+        let entry = WorkoutExercise(exercise: exercise, variant: variant,
+                                    order: (entries.map(\.order).max() ?? -1) + 1)
+        context.insert(entry)
+        entry.workout = self
+    }
+
+    /// Swaps an exercise for today only (the plan stays as it is): the new one takes the old
+    /// one's place in the list and its unlogged sets, with weights worked out again. Sets
+    /// already logged stay with the old exercise, which then stays in the list too.
+    func swap(_ old: Exercise, variant oldVariant: Variant?, to exercise: Exercise, variant: Variant?,
+              in context: ModelContext) {
+        let same: (Exercise?, Variant?) -> Bool = { e, v in
+            e?.persistentModelID == old.persistentModelID && v?.persistentModelID == oldVariant?.persistentModelID
+        }
+        let oldSets = sets.filter { same($0.exercise, $0.variant) }
+        let pending = oldSets.filter { !$0.isDone }
+        let keepsOld = oldSets.contains(where: \.isDone)
+        let entry = entries.first { same($0.exercise, $0.variant) }
+        let present = entries.contains {
+            $0.exercise?.persistentModelID == exercise.persistentModelID
+                && $0.variant?.persistentModelID == variant?.persistentModelID
+        }
+        if let entry, !keepsOld, !present {
+            entry.exercise = exercise
+            entry.variant = variant
+        } else if !present {
+            let at = (entry?.order ?? (entries.map(\.order).max() ?? -1)) + 1
+            for other in entries where other.order >= at { other.order += 1 }
+            let added = WorkoutExercise(exercise: exercise, variant: variant, order: at)
+            context.insert(added)
+            added.workout = self
+        }
+        if let entry, !keepsOld, present { context.delete(entry) }
+        for set in pending {
+            set.exercise = exercise
+            set.variant = variant
+            set.weightKg = exercise.kind.usesWeight
+                ? StartingWeights.weight(for: exercise, variant: variant, reps: set.reps) : 0
         }
     }
 
@@ -250,8 +420,14 @@ extension Exercise {
                 && w.date < workout.date
                 && set.variant?.persistentModelID == variantID
         }
-        guard let latest = candidates.compactMap({ $0.workout?.date }).max() else { return [] }
-        return candidates
+        // Machines and cables differ between gyms: at a gym, last time at that gym counts first.
+        var pool = candidates
+        if let gym = workout.gymID, GymSettings.equipment(for: name) == .machine {
+            let here = candidates.filter { $0.workout?.gymID == gym }
+            if !here.isEmpty { pool = here }
+        }
+        guard let latest = pool.compactMap({ $0.workout?.date }).max() else { return [] }
+        return pool
             .filter { $0.workout?.date == latest }
             .sorted { $0.order < $1.order }
     }
@@ -260,7 +436,7 @@ extension Exercise {
     func suggestion(variant: Variant?, before workout: Workout) -> Suggestion? {
         guard kind.usesReps else { return nil }
         let last = previousSets(variant: variant, before: workout).filter { !$0.isWarmup }
-        let step = (variant?.isPerSide ?? false) ? weightIncrement / 2 : weightIncrement
+        let step = (variant?.isPerSide ?? false) ? self.step / 2 : self.step
         return Progression.suggest(last: last.map { (weightKg: $0.weightKg, reps: $0.reps) },
                                    step: step,
                                    usesWeight: kind.usesWeight)
@@ -278,7 +454,7 @@ extension Exercise {
 
 extension Double {
     /// "80", "82.5", "1.25"
-    var clean: String { formatted(.number.precision(.fractionLength(0...2))) }
+    var clean: String { formatted(.number.locale(.werks).precision(.fractionLength(0...2))) }
 }
 
 extension SetEntry {
@@ -345,4 +521,10 @@ extension ExerciseGroup {
         if today < before { return .down }
         return .same
     }
+}
+
+extension Locale {
+    /// Numbers always use a decimal point and comma thousands ("47.5", "9,840"), whatever the
+    /// phone's region (Gorm, 19 Dec: "Always use point").
+    static let werks = Locale(identifier: "en_US")
 }

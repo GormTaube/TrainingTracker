@@ -1,28 +1,44 @@
 import Foundation
 import HealthKit
 
-/// Saves finished workouts to Apple Health.
+/// Saves finished workouts to Apple Health. Body measurements: see BodySync.
 final class HealthService {
     static let shared = HealthService()
     private let store = HKHealthStore()
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
-    /// Shows the Health permission sheet the first time. Returns false if Health isn't available.
+    /// Health only tells an app whether it may WRITE a type, so "connected" = may save workouts.
+    var status: HKAuthorizationStatus {
+        isAvailable ? store.authorizationStatus(for: HKObjectType.workoutType()) : .sharingDenied
+    }
+
+    var isConnected: Bool { status == .sharingAuthorized }
+
+    private static let share = BodySync.sampleTypes.union([HKObjectType.workoutType()])
+    private static let read = Set<HKObjectType>(BodySync.sampleTypes)
+
+    /// Something on the list was never asked for (connected before the weight sync existed).
+    func hasMoreToAsk() async -> Bool {
+        guard isAvailable else { return false }
+        return (try? await store.statusForAuthorizationRequest(toShare: Self.share, read: Self.read)) == .shouldRequest
+    }
+
+    /// Shows the Health permission sheet the first time (iOS shows it again only for new items).
+    /// Returns whether workouts may now be saved; finishing the sheet without allowing is false.
     func requestAccess() async -> Bool {
         guard isAvailable else { return false }
         do {
-            try await store.requestAuthorization(toShare: [HKObjectType.workoutType()],
-                                                 read: [HKQuantityType(.bodyMass)])
-            return true
+            try await store.requestAuthorization(toShare: Self.share, read: Self.read)
         } catch {
             return false
         }
+        return isConnected
     }
 
     /// Saves a strength training workout from START to FINISH.
     func saveStrengthWorkout(start: Date, end: Date) async -> Bool {
-        guard await requestAccess() else { return false }
+        guard isConnected else { return false }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
         let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
