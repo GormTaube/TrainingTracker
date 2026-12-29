@@ -491,7 +491,7 @@ struct PictureSourceCard: View {
                     close(then: hasPicture ? onRemove : onClose)
                 }
                 .buttonStyle(CardPillStyle(foreground: Theme.ink, outlined: true))
-                .padding(.top, 20)
+                .padding(.top, 24)
                 .buildIn(3, shown: shown)
             }
             .padding(.horizontal, 32)
