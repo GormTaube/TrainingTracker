@@ -278,7 +278,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v113 · 29 Dec 09:08).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v114 · 29 Dec 09:52).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>addEventListener('error',e=>{if(document.querySelector('#phone .scr')||document.getElementById('perr'))return;const d=document.createElement('div');d.id='perr';d.style.cssText='position:fixed;left:16px;right:16px;top:80px;z-index:99;font:14px/20px monospace;color:#2b2d2c;background:#e6e5e3;padding:16px';d.textContent='The prototype did not start. Send Claude this line: '+e.message+' ('+e.lineno+')';document.body.appendChild(d);});</script>
@@ -850,7 +850,7 @@ const msList=n=>S.ms.filter(m=>m.ex===msBase(n));
 const msFor=n=>{const L=msList(n),g=msGym();return g?L.find(m=>m.gym===g)||L.find(m=>!m.gym):L.find(m=>!m.gym)||L[0];};
 /* Gorm 29 Dec: with everything on (setting banner, plates, two pills) the set list got too short to read. When it would be
    under 160 pt, weight and reps become one 40 pt row each in Mono 32 and the banner one line, so three sets fit. */
-const lgCompact=()=>{const g=S.w&&S.w.groups[S.cur];if(!g)return false;const pd=!!S.w.plan&&g.sets.length>0&&g.sets.every(x=>x.done);return 311-(BARBELL(g.name)&&S.platesOn?128:0)-(msShown()?88:0)-(pd?88:0)<160;};
+const lgCompact=()=>{const g=S.w&&S.w.groups[S.cur];if(!g)return false;const pd=!!S.w.plan&&g.sets.length>0&&g.sets.every(x=>x.done);return (BARBELL(g.name)&&S.platesOn)||311-(msShown()?88:0)-(pd?88:0)<160;};
 /* the logger's sizes change in one move: everything glides on the same curve and time */
 const LGE='cubic-bezier(.35,0,.15,1)',LGD=460;
 const lgEls=()=>[...[...ph.querySelectorAll('[data-f]')].map(e=>[e.dataset.f,e]),...['mp','mt','mc'].map(c=>['ms'+c,ph.querySelector('#msb .'+c)]),['ban',$('#msb')]].filter(x=>x[1]);
@@ -1231,7 +1231,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v113 · 29 Dec 09:08${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v114 · 29 Dec 09:52${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();

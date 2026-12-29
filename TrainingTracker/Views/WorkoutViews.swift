@@ -810,14 +810,14 @@ struct ExerciseLogView: View {
     private var perSide: Bool { variant?.isPerSide ?? false }
 
     /// Gorm (29 Dec): with the plates, the machine setting and the extra pill on, the set list
-    /// had no room left. When fewer than three rows would fit, weight and reps shrink to 40 pt
-    /// rows and the banner to one line.
+    /// had no room left. Weight and reps shrink to 40 pt rows and the banner to one line whenever
+    /// the plates show, and on short screens when fewer than three rows would fit.
     private func isCompact(_ group: ExerciseGroup) -> Bool {
+        if usesPlates && stackOn { return true }
         let kind = exercise.kind
         let steppers = [kind.usesWeight, kind.usesReps, kind.usesDistance, kind.usesTime].filter { $0 }.count
         // The list is 311 pt high with two steppers on the 852 pt frame.
         var list = 311 + UIScreen.main.bounds.height - 852 + CGFloat(2 - steppers) * 112
-        if usesPlates && stackOn { list -= 128 }
         if bannerSetting(group) != nil { list -= 88 }
         if plannedDone(group) { list -= 88 }
         return list < 160
