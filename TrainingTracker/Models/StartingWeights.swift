@@ -104,6 +104,38 @@ extension Workout {
         if !swaps.isEmpty { gymSwapNote = swaps.joined(separator: "\n") }
     }
 
+    /// Another gym while the workout runs (Gorm, 29 Dec: tap its name). It becomes the last gym too.
+    /// A plan workout with nothing logged that is still as the old gym made it is worked out again
+    /// for the new one; anything logged or changed by hand stays as it is.
+    func changeGym(to gym: Gym?, plan: PlanWorkout?, in context: ModelContext) {
+        let old = GymStore.gym(gymID.flatMap(UUID.init(uuidString:)))
+        gymID = gym?.id.uuidString
+        gymName = gym?.name
+        GymStore.currentID = gym?.id
+        defer { try? context.save() }
+        guard let plan, plan.name == planWorkoutName, !sets.contains(where: \.isDone) else { return }
+
+        let expected = plan.orderedItems.compactMap { item -> ExerciseGroup.Key? in
+            guard let exercise = item.exercise else { return nil }
+            if let old, old.isMissing(exercise.name),
+               let standIn = Self.standIn(for: exercise, at: old, in: context) {
+                return ExerciseGroup.Key(exercise: standIn.persistentModelID, variant: nil)
+            }
+            return ExerciseGroup.Key(exercise: exercise.persistentModelID, variant: item.variant?.persistentModelID)
+        }
+        // Two items can share a stand-in; the workout lists it once.
+        var wanted: [ExerciseGroup.Key] = []
+        for key in expected where !wanted.contains(key) { wanted.append(key) }
+        guard groups.map(\.id) == wanted else { return }
+
+        for entry in entries { context.delete(entry) }
+        for set in sets { context.delete(set) }
+        entries = []
+        sets = []
+        gymSwapNote = nil
+        fill(from: plan, in: context)
+    }
+
     /// Same muscle group, available at the gym, closest name (Swap's likeness), then most used.
     static func standIn(for exercise: Exercise, at gym: Gym, in context: ModelContext) -> Exercise? {
         let all = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []

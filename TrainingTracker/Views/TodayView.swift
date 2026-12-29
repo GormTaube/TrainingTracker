@@ -27,7 +27,9 @@ struct TodayView: View {
                 .pushedBack(workoutOpen && !active.isEmpty)
 
                 if workoutOpen, let workout = active.first {
-                    ActiveWorkoutView(workout: workout) { finish(workout) }
+                    ActiveWorkoutView(workout: workout, onBack: {
+                        withAnimation(CardMotion.push) { workoutOpen = false }
+                    }, onFinish: { finish(workout) })
                         .pushedIn()
                         .zIndex(1)
                 }
@@ -125,12 +127,9 @@ struct StartView: View {
     /// Weekly check-in (was "Check-ins" on the plan sketch): last week's numbers, once a week.
     @State private var checkIn: WeekReport?
     /// Gyms (optional): the gym the next workout is at. Only shown once a gym is saved.
-    @AppStorage(GymStore.listKey) private var gymsData = Data()
     @AppStorage(GymStore.currentKey) private var currentGym = ""
-    @State private var pickingGym = false
-    @State private var gymByLocation = false
-    /// The workout Start was tapped for, started once the gym is picked.
-    @State private var startAfterPick: PlanWorkout?
+    /// "Choose another": the plan's other workouts, or one without the plan.
+    @State private var choosing = false
 
     /// Gorm's "00 Home" drawings (29 Dec): the WERKS header, the hares, then the rows, and at the
     /// bottom what today is above Start a workout. The rows hang from the bottom, so a long workout
@@ -175,7 +174,7 @@ struct StartView: View {
         .background(Theme.background.ignoresSafeArea())
         .overlay(alignment: .bottom) {
             if workouts.isEmpty && next == nil {
-                Button("Start a workout") { start(nil) }
+                Button("Start a workout") { onStart(nil) }
                     .buttonStyle(PillButtonStyle(height: 56))
                     .padding(.horizontal, Theme.margin)
                     .padding(.bottom, Theme.bottomInset)
@@ -186,13 +185,11 @@ struct StartView: View {
             if let report = checkIn {
                 CheckInCard(report: report) { checkIn = nil }
             }
-            if pickingGym {
-                ChoiceCard(title: "Where are you?",
-                           options: GymStore.gyms.map { gym in
-                               ChoiceCard.Option(title: gym.name) { pick(gym.id.uuidString) }
-                           } + [ChoiceCard.Option(title: "No gym") { pick("") }],
-                           subtitle: "Uses that gym's plates and exercises") {
-                    pickingGym = false
+            if choosing, let plan, let next {
+                ChoiceCard(title: "Choose another",
+                           options: otherWorkouts(plan, next: next),
+                           subtitle: "\(next.name) stays next in your plan") {
+                    choosing = false
                 }
             }
         }
@@ -200,13 +197,12 @@ struct StartView: View {
             // At a saved gym's place: pick it (only with location already allowed).
             if let gym = await GymLocator.shared.gymHere(), gym.id.uuidString != currentGym {
                 currentGym = gym.id.uuidString
-                gymByLocation = true
             }
         }
         .onAppear {
             if StartRequest.pending {
                 StartRequest.pending = false
-                start(plans.first?.next)
+                onStart(plans.first?.next)
                 return
             }
             // Parked by Gorm (19/20 Dec) until the check-in card is designed.
@@ -270,7 +266,7 @@ struct StartView: View {
         }
         .buttonStyle(.plain)
         .padding(.top, 23.5)
-        Button("Start a workout") { start(nil) }
+        Button("Start a workout") { onStart(nil) }
             .buttonStyle(PillButtonStyle(height: 56))
             .padding(.top, 62)
     }
@@ -307,29 +303,28 @@ struct StartView: View {
         .accessibilityElement(children: .combine)
         .padding(.top, 14)
 
-        Button(rest ? "Workout anyway" : "Start a workout") { start(next) }
+        Button(rest ? "Workout anyway" : "Start a workout") { onStart(next) }
             .buttonStyle(PillButtonStyle(height: 56))
-            .padding(.top, 52)
+            .padding(.top, 28)
+        // Gorm (29 Dec): another of the plan's workouts, or a free one, without stopping the plan.
+        Button("Choose another") { choosing = true }
+            .buttonStyle(PillButtonStyle(background: .clear, foreground: Theme.ink, height: 56, outlined: true))
+            .padding(.top, 8)
     }
 
-    /// Gorm (28 Dec): no Gym row on this page. With gyms saved, Start asks "Where are you?"
-    /// (check-in) unless your location already picked one; without gyms it just starts.
-    private func start(_ next: PlanWorkout?) {
-        let hasGyms = !((try? JSONDecoder().decode([Gym].self, from: gymsData)) ?? []).isEmpty
-        if hasGyms && !gymByLocation {
-            startAfterPick = next
-            pickingGym = true
-        } else {
-            onStart(next)
-        }
-    }
-
-    private func pick(_ gymID: String) {
-        currentGym = gymID
-        gymByLocation = false
-        pickingGym = false
-        onStart(startAfterPick)
-        startAfterPick = nil
+    private func otherWorkouts(_ plan: Plan, next: PlanWorkout) -> [ChoiceCard.Option] {
+        plan.orderedWorkouts
+            .filter { $0.persistentModelID != next.persistentModelID && !$0.items.isEmpty }
+            .map { workout in
+                ChoiceCard.Option(title: workout.name) {
+                    choosing = false
+                    onStart(workout)
+                }
+            }
+            + [ChoiceCard.Option(title: "Free workout") {
+                choosing = false
+                onStart(nil)
+            }]
     }
 
     /// "6 exercises, 24 sets, 53min"
@@ -368,7 +363,7 @@ struct HomeHares: View {
         GeometryReader { proxy in
             let stage = SplashStage.shared
             let room = proxy.size.height
-            let scale = min(0.531, max(0.25, 0.413 + (room - 179) * 0.118 / 128))
+            let scale = min(0.531, max(0.25, min((room - 12) / 404, 0.413 + (room - 179) * 0.118 / 128)))
             Image("hares")
                 .resizable()
                 .frame(width: 324 * scale, height: 404 * scale)

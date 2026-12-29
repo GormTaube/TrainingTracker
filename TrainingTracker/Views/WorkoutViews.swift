@@ -13,6 +13,8 @@ struct LogTarget: Hashable {
 /// and the rest timer pill. End workout is in the timer card.
 struct ActiveWorkoutView: View {
     @Bindable var workout: Workout
+    /// To Home; the workout keeps running.
+    var onBack: () -> Void
     var onFinish: () -> Void
 
     @Environment(\.modelContext) private var context
@@ -29,6 +31,9 @@ struct ActiveWorkoutView: View {
     @State private var swipedGroup: ExerciseGroup.Key?
     /// The exercise being swapped for today, while the add-exercise sheet picks its stand-in.
     @State private var swapping: ExerciseGroup?
+    @State private var pickingGym = false
+    @AppStorage(GymStore.listKey) private var gymsData = Data()
+    @Query(filter: #Predicate<Plan> { $0.isCurrent }) private var plans: [Plan]
 
     var body: some View {
         let start = workout.startedAt ?? workout.date
@@ -37,10 +42,14 @@ struct ActiveWorkoutView: View {
         ZStack {
         ZStack(alignment: .bottomTrailing) {
             VStack(alignment: .leading, spacing: 0) {
-                ScreenHeader(title: "Workout")
+                ScreenHeader(title: "Workout", leading: {
+                    IconButton(.arrowLeft, label: "Back to Home", action: onBack)
+                        .padding(.trailing, 8)
+                }, trailing: { MenuButton() })
 
                 HStack(alignment: .top, spacing: 0) {
                     // Tap Started / the elapsed time: the end card (Gorm, 21 Dec).
+                    VStack(alignment: .leading, spacing: 4) {
                     Button { endStyle = .duration; showEnd = true } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Started \(start.formatted(date: .omitted, time: .shortened))")
@@ -49,15 +58,27 @@ struct ActiveWorkoutView: View {
                             Text(start, style: .timer)
                                 .type(.mono(16))
                                 .monospacedDigit()
-                            // 28 Dec export: the checked-in gym under the time (only with gyms).
-                            if let gym = workout.gymName, !gym.isEmpty {
-                                Text(gym).type(.rounded(12)).lineLimit(1)
-                            }
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("End the workout")
+                    // The gym under the time (only with gyms): tap it to change it (Gorm, 29 Dec).
+                    if !gyms.isEmpty {
+                        Button { pickingGym = true } label: {
+                            HStack(spacing: 4) {
+                                Text(workout.gymName ?? "No gym").type(.rounded(12)).truncationMode(.tail)
+                                IconView(.chevronDown, size: 16).frame(height: 12)
+                            }
+                            .padding(.bottom, 12)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.bottom, -12)
+                        .accessibilityLabel("Gym: \(workout.gymName ?? "none")")
+                        .accessibilityHint("Change gym")
+                    }
+                    }
                     .padding(.top, 4)
                     Spacer(minLength: 0)
                     TimerPill { showTimer = true }
@@ -194,6 +215,16 @@ struct ActiveWorkoutView: View {
             }
         }
         .overlay {
+            if pickingGym {
+                ChoiceCard(title: "Where are you?",
+                           options: gyms.map { gym in ChoiceCard.Option(title: gym.name) { pick(gym) } }
+                               + [ChoiceCard.Option(title: "No gym") { pick(nil) }],
+                           subtitle: "Uses that gym's plates and exercises") {
+                    pickingGym = false
+                }
+            }
+        }
+        .overlay {
             if showTimer {
                 TimerOverlay(isPresented: $showTimer, pillTop: 132)
             }
@@ -225,6 +256,16 @@ struct ActiveWorkoutView: View {
                 showPicker = true
             }
         }
+        .edgeSwipeBack(enabled: logging == nil && !showPicker && swapping == nil
+                       && !showEnd && !showTimer && !pickingGym && !confirmFinish, onBack)
+    }
+
+    private var gyms: [Gym] { (try? JSONDecoder().decode([Gym].self, from: gymsData)) ?? [] }
+
+    private func pick(_ gym: Gym?) {
+        pickingGym = false
+        let planned = plans.first?.orderedWorkouts.first { $0.name == workout.planWorkoutName }
+        withAnimation(.snappy(duration: 0.3)) { workout.changeGym(to: gym, plan: planned, in: context) }
     }
 }
 
@@ -1556,6 +1597,7 @@ extension ActiveWorkoutView {
 
 /// Drag from the left edge to go back from a deeper page; the page follows the finger.
 private struct EdgeSwipeBack: ViewModifier {
+    var enabled = true
     var onBack: () -> Void
     @State private var drag: CGFloat = 0
     @State private var fromEdge = false
@@ -1569,7 +1611,7 @@ private struct EdgeSwipeBack: ViewModifier {
                 DragGesture(minimumDistance: 8, coordinateSpace: .global)
                     .onChanged { value in
                         if drag == 0 && !fromEdge {
-                            fromEdge = value.startLocation.x < 20
+                            fromEdge = enabled && value.startLocation.x < 20
                                 && value.translation.width > abs(value.translation.height)
                         }
                         guard fromEdge else { return }
@@ -1597,8 +1639,8 @@ extension View {
             .animation(.easeOut(duration: 0.2), value: dimmed)
     }
 
-    func edgeSwipeBack(_ onBack: @escaping () -> Void) -> some View {
-        modifier(EdgeSwipeBack(onBack: onBack))
+    func edgeSwipeBack(enabled: Bool = true, _ onBack: @escaping () -> Void) -> some View {
+        modifier(EdgeSwipeBack(enabled: enabled, onBack: onBack))
     }
 }
 

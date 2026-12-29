@@ -246,8 +246,10 @@ final class Plan {
     }
 
     /// Moves the turn on past the given workout (after it was trained).
+    /// Only when it was the one due: another workout picked on Home leaves the plan's next in place.
     func advance(past workoutName: String) {
         let list = orderedWorkouts
+        guard next?.name == workoutName else { return }
         guard let index = list.firstIndex(where: { $0.name == workoutName }) else { return }
         nextIndex = (index + 1) % max(list.count, 1)
     }
