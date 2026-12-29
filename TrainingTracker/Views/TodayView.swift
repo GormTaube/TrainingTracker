@@ -27,9 +27,7 @@ struct TodayView: View {
                 .pushedBack(workoutOpen && !active.isEmpty)
 
                 if workoutOpen, let workout = active.first {
-                    ActiveWorkoutView(workout: workout, onBack: {
-                        withAnimation(CardMotion.push) { workoutOpen = false }
-                    }, onFinish: { finish(workout) })
+                    ActiveWorkoutView(workout: workout) { finish(workout) }
                         .pushedIn()
                         .zIndex(1)
                 }

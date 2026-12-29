@@ -94,14 +94,14 @@ struct PlanView: View {
 
 /// "This week": Monday to Sunday as 44 pt circles, edge to edge, the day letter 10 pt below.
 /// Ink = trained, sage = a planned workout (once the plan has started), outline = rest; DateMark
-/// for today and the picked day. Rest days can't be picked. Below: "Next:" and the next workout
-/// with its exercises, or, after a tap on a day, that day: what was trained, or the workout
-/// planned for it.
+/// for today and the picked day. Today is picked on entering (Gorm, 29 Dec); other rest days can't
+/// be picked. Below: that day, with what was trained or the workout planned for it. On a rest day
+/// today, "Rest day" and the next workout.
 struct WeekStrip: View {
     let plan: Plan
     @Query(filter: #Predicate<Workout> { !$0.isActive }, sort: \Workout.date) private var workouts: [Workout]
+    /// nil = today.
     @State private var picked: Date?
-
 
     var body: some View {
         let days = plan.week(workouts: workouts.map(\.date))
@@ -130,22 +130,28 @@ struct WeekStrip: View {
         .animation(CardMotion.open, value: picked)
     }
 
+    private func isPicked(_ day: PlanDay) -> Bool {
+        guard let picked else { return day.isToday }
+        return day.date == picked
+    }
+
     private func circle(_ day: PlanDay, started: Bool) -> some View {
         let status: DateMark.Status = day.state == .done ? .logged
             : (day.state == .planned && started) ? .planned : .none
-        return DateMark(status: status, isToday: day.isToday, isSelected: picked == day.date)
+        return DateMark(status: status, isToday: day.isToday, isSelected: isPicked(day))
     }
 
     /// Trained days show their workout, planned days theirs; an empty day does nothing.
     private func pick(_ day: PlanDay, started: Bool) {
-        if picked == day.date { picked = nil; return }
+        if day.isToday || picked == day.date { picked = nil; return }
         guard day.state == .done || (day.state == .planned && started) else { return }
         picked = day.date
     }
 
     @ViewBuilder
     private func detail(_ days: [PlanDay], started: Bool) -> some View {
-        if let picked, let day = days.first(where: { $0.date == picked }) {
+        if let day = days.first(where: isPicked),
+           day.state == .done || (day.state == .planned && started) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(Self.dayTitle(day.date)).type(.rounded(12))
                 if day.state == .done, let workout = workouts.last(where: { Calendar.current.isDate($0.date, inSameDayAs: day.date) }) {
@@ -158,7 +164,21 @@ struct WeekStrip: View {
                         .padding(.top, 20)
                 }
             }
-        } else if let next = days.first(where: { $0.state == .planned }), let name = next.workout {
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                if started, let today = days.first(where: \.isToday) {
+                    Text(Self.dayTitle(today.date)).type(.rounded(12))
+                    Text("Rest day").type(.mono(16)).padding(.top, 20)
+                }
+                nextUp(days, started: started)
+                    .padding(.top, started ? 36 : 0)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func nextUp(_ days: [PlanDay], started: Bool) -> some View {
+        if let next = days.first(where: { $0.state == .planned }), let name = next.workout {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Next:").type(.rounded(12))
                 if started {

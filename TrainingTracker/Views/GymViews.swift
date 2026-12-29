@@ -268,7 +268,7 @@ struct GymEditView: View {
                             gym.wrappedValue.dumbbellStep = KitCycle.next(gym.wrappedValue.dumbbellStep, KitCycle.dumbbellSteps)
                         }
                         SettingsRow("Weight stacks step in", value: (gym.wrappedValue.machineLb ?? false) ? "lb" : "kg",
-                                    note: "Machines and cables step in pounds here. Weights still show in kg") {
+                                    note: (gym.wrappedValue.machineLb ?? false) ? "Weights still show in kg" : nil) {
                             gym.wrappedValue.machineLb = !(gym.wrappedValue.machineLb ?? false)
                         }
                         if gym.wrappedValue.machineLb ?? false {
@@ -317,20 +317,22 @@ struct GymEditView: View {
                                 gym.wrappedValue.longitude = nil
                             }
                         }
-                        Button("Delete gym") { confirmDelete = true }
-                            .type(.mono(16))
-                            .foregroundStyle(Theme.accent)
-                            .buttonStyle(.plain)
-                            .padding(.top, 12)
                     }
                     .padding(.bottom, 40)
                 }
                 .scrollFade()
+                // A bottom pill like the other delete actions (Gorm, 29 Dec); away while typing the name.
+                if !naming {
+                    Button("Delete gym") { confirmDelete = true }
+                        .buttonStyle(PillButtonStyle.secondary)
+                        .padding(.bottom, Theme.bottomInset)
+                }
             }
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
+        .ignoresSafeArea(.container, edges: .bottom)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             gym = GymStore.gym(id)
@@ -342,7 +344,7 @@ struct GymEditView: View {
             if confirmDelete {
                 ConfirmCard(title: "Delete gym",
                             message: "\(gym?.name ?? "This gym") and its plates, steps and exercises are deleted. Workouts done there stay in History.",
-                            action: "Delete") {
+                            action: "Delete", fromPill: true, accent: true) {
                     GymStore.delete(id)
                     gym = nil
                     dismiss()

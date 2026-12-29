@@ -183,7 +183,7 @@ struct SettingsRowLabel: View {
                 if let value { Text(value).type(.mono(16)) }
                 if let icon { IconView(icon, size: 24).frame(height: 16) }
             }
-            if let note { Text(note).type(.rounded(12)) }
+            if let note { Text(note).paragraph(.rounded(12)) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

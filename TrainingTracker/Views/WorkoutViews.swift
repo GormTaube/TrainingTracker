@@ -13,8 +13,6 @@ struct LogTarget: Hashable {
 /// and the rest timer pill. End workout is in the timer card.
 struct ActiveWorkoutView: View {
     @Bindable var workout: Workout
-    /// To Home; the workout keeps running.
-    var onBack: () -> Void
     var onFinish: () -> Void
 
     @Environment(\.modelContext) private var context
@@ -42,10 +40,7 @@ struct ActiveWorkoutView: View {
         ZStack {
         ZStack(alignment: .bottomTrailing) {
             VStack(alignment: .leading, spacing: 0) {
-                ScreenHeader(title: "Workout", leading: {
-                    IconButton(.arrowLeft, label: "Back to Home", action: onBack)
-                        .padding(.trailing, 8)
-                }, trailing: { MenuButton() })
+                ScreenHeader(title: "Workout")
 
                 HStack(alignment: .top, spacing: 0) {
                     // Tap Started / the elapsed time: the end card (Gorm, 21 Dec).
@@ -256,8 +251,6 @@ struct ActiveWorkoutView: View {
                 showPicker = true
             }
         }
-        .edgeSwipeBack(enabled: logging == nil && !showPicker && swapping == nil
-                       && !showEnd && !showTimer && !pickingGym && !confirmFinish, onBack)
     }
 
     private var gyms: [Gym] { (try? JSONDecoder().decode([Gym].self, from: gymsData)) ?? [] }
@@ -1597,7 +1590,6 @@ extension ActiveWorkoutView {
 
 /// Drag from the left edge to go back from a deeper page; the page follows the finger.
 private struct EdgeSwipeBack: ViewModifier {
-    var enabled = true
     var onBack: () -> Void
     @State private var drag: CGFloat = 0
     @State private var fromEdge = false
@@ -1611,7 +1603,7 @@ private struct EdgeSwipeBack: ViewModifier {
                 DragGesture(minimumDistance: 8, coordinateSpace: .global)
                     .onChanged { value in
                         if drag == 0 && !fromEdge {
-                            fromEdge = enabled && value.startLocation.x < 20
+                            fromEdge = value.startLocation.x < 20
                                 && value.translation.width > abs(value.translation.height)
                         }
                         guard fromEdge else { return }
@@ -1639,8 +1631,8 @@ extension View {
             .animation(.easeOut(duration: 0.2), value: dimmed)
     }
 
-    func edgeSwipeBack(enabled: Bool = true, _ onBack: @escaping () -> Void) -> some View {
-        modifier(EdgeSwipeBack(enabled: enabled, onBack: onBack))
+    func edgeSwipeBack(_ onBack: @escaping () -> Void) -> some View {
+        modifier(EdgeSwipeBack(onBack: onBack))
     }
 }
 
