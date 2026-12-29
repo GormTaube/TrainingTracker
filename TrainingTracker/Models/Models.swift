@@ -245,6 +245,10 @@ final class BodyMeasurement {
     var notes: String
     /// Set on entries that came from an import (for "Delete last import").
     var importedAt: Date? = nil
+    /// The Apple Health sample this entry was read from or saved as (see BodySync).
+    var healthID: String? = nil
+    /// Read from Health, where another app or a scale saved it: shown with an "Apple Health" tag.
+    var fromHealth: Bool = false
     /// Progress pictures taken with this entry (usually a Weight entry).
     @Relationship(deleteRule: .cascade, inverse: \Photo.bodyEntry)
     var photos: [Photo] = []

@@ -152,7 +152,10 @@ enum FitNotesImporter {
         let workouts = (try? context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.importedAt == date }))) ?? []
         for w in workouts { context.delete(w) }
         let body = (try? context.fetch(FetchDescriptor<BodyMeasurement>(predicate: #Predicate { $0.importedAt == date }))) ?? []
-        for b in body { context.delete(b) }
+        for b in body {
+            BodySync.shared.forget(b)
+            context.delete(b)
+        }
         try? context.save()
     }
 

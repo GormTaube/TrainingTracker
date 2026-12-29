@@ -1,7 +1,7 @@
 import Foundation
 import HealthKit
 
-/// Saves finished workouts to Apple Health.
+/// Saves finished workouts to Apple Health. Body measurements: see BodySync.
 final class HealthService {
     static let shared = HealthService()
     private let store = HKHealthStore()
@@ -15,13 +15,21 @@ final class HealthService {
 
     var isConnected: Bool { status == .sharingAuthorized }
 
-    /// Shows the Health permission sheet the first time (iOS never shows it again after that).
+    private static let share = BodySync.sampleTypes.union([HKObjectType.workoutType()])
+    private static let read = Set<HKObjectType>(BodySync.sampleTypes)
+
+    /// Something on the list was never asked for (connected before the weight sync existed).
+    func hasMoreToAsk() async -> Bool {
+        guard isAvailable else { return false }
+        return (try? await store.statusForAuthorizationRequest(toShare: Self.share, read: Self.read)) == .shouldRequest
+    }
+
+    /// Shows the Health permission sheet the first time (iOS shows it again only for new items).
     /// Returns whether workouts may now be saved; finishing the sheet without allowing is false.
     func requestAccess() async -> Bool {
         guard isAvailable else { return false }
         do {
-            try await store.requestAuthorization(toShare: [HKObjectType.workoutType()],
-                                                 read: [HKQuantityType(.bodyMass)])
+            try await store.requestAuthorization(toShare: Self.share, read: Self.read)
         } catch {
             return false
         }

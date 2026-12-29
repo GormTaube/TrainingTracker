@@ -26,6 +26,8 @@ struct RootView: View {
     @State private var screen: AppScreen = .today
     @AppStorage("welcomeSeen") private var welcomeSeen = false
     @State private var showWelcome = false
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.modelContext) private var context
     @Query(sort: \Workout.date, order: .reverse) private var anyWorkout: [Workout]
     /// The menu is on screen (also while it slides out).
     @State private var menuShown = false
@@ -104,6 +106,10 @@ struct RootView: View {
                 .transition(.opacity)
                 .zIndex(3)
             }
+        }
+        // New weights from a scale or another app: at launch and each time the app comes back.
+        .task(id: scenePhase) {
+            if scenePhase == .active { await BodySync.shared.sync(in: context) }
         }
         .onAppear {
             guard !welcomeSeen else { return }

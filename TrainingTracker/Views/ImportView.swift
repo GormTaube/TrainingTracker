@@ -423,6 +423,7 @@ struct ConfirmCard<Extra: View>: View {
             Theme.background.opacity(shown ? 0.7 : 0)
                 .ignoresSafeArea()
                 .onTapGesture { close(then: onCancel) }
+            PillCover(shown: shown)
 
             VStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -474,6 +475,19 @@ struct ConfirmCard<Extra: View>: View {
 
     private func close(then next: @escaping () -> Void) {
         withAnimation(fromPill ? CardMotion.shrink : CardMotion.close) { shown = false } completion: { next() }
+    }
+}
+
+/// Hides the page's bottom pills behind a card: they peeked out at its rounded corners.
+/// Goes at the bottom of the card's ZStack, between the dim and the card.
+struct PillCover: View {
+    let shown: Bool
+
+    var body: some View {
+        Theme.background
+            .frame(height: 64)
+            .opacity(shown ? 1 : 0)
+            .allowsHitTesting(false)
     }
 }
 

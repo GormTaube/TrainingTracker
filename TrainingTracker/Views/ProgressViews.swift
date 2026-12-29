@@ -20,6 +20,8 @@ private func matches(_ entry: BodyMeasurement, _ kind: String) -> Bool {
 
 extension BodyMeasurement {
     var progressPhotos: [Photo] { photos.filter { $0.kind == .progress } }
+    /// " · Apple Health" after the date, for entries read from Health.
+    var healthTag: String { fromHealth ? " · Apple Health" : "" }
 }
 
 // MARK: - Measurement page
@@ -139,7 +141,8 @@ struct MeasurementDetailView: View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(measureText(entry.value, unit: unit)).type(.mono(16))
-                Text(entry.date.werksDay).type(.rounded(12))
+                // Gorm (29 Dec): the Apple Health tag follows the date on the same line.
+                Text(entry.date.werksDay + entry.healthTag).type(.rounded(12))
             }
             Spacer(minLength: 8)
             HStack(spacing: 16) {
@@ -251,7 +254,7 @@ struct MeasurementEntryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Current \(kind.lowercased())").type(.mono(16)).padding(.top, 28)
-                    Text(dayText(entry?.date ?? .now)).type(.rounded(12)).padding(.top, 8)
+                    Text(dayText(entry?.date ?? .now) + (entry?.healthTag ?? "")).type(.rounded(12)).padding(.top, 8)
 
                     HStack(spacing: 0) {
                         IconButton(.minus, size: 56, label: "Less") { change(-1) }
@@ -327,9 +330,12 @@ struct MeasurementEntryView: View {
             }
             if deleting, let entry {
                 ConfirmCard(title: "Delete entry",
-                            message: "\(kind) from \(entry.date.werksDay) is deleted, with its note and pictures.",
+                            message: entry.fromHealth
+                                ? "\(kind) from \(entry.date.werksDay) is removed from WERKS, with its note and pictures. It stays in Apple Health."
+                                : "\(kind) from \(entry.date.werksDay) is deleted, with its note and pictures.",
                             action: "Delete", fromPill: true, accent: true) {
                     deleting = false
+                    BodySync.shared.forget(entry)
                     context.delete(entry)
                     try? context.save()
                     dismiss()
@@ -424,6 +430,7 @@ struct MeasurementEntryView: View {
 
     private func save() {
         let target: BodyMeasurement
+        let newValue = entry == nil || abs(value - original.value) > step / 2
         if let entry {
             entry.value = value
             entry.notes = notes
@@ -441,6 +448,7 @@ struct MeasurementEntryView: View {
             photo.bodyEntry = target
         }
         try? context.save()
+        if newValue { BodySync.shared.push(target, in: context) }
         dismiss()
     }
 }
@@ -465,6 +473,7 @@ struct PictureSourceCard: View {
             Theme.background.opacity(shown ? 0.7 : 0)
                 .ignoresSafeArea()
                 .onTapGesture { close(then: onClose) }
+            PillCover(shown: shown)
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 0) {
@@ -610,15 +619,17 @@ struct ProgressCompareView: View {
                     .frame(width: proxy.size.width, height: proxy.size.height)
                 picture(leftImage, fill: Theme.sage)
                     .frame(width: proxy.size.width, height: proxy.size.height)
-                    .mask(alignment: .leading) { Rectangle().frame(width: x) }
-                Rectangle().fill(Theme.ink)
-                    .frame(width: 2, height: proxy.size.height)
-                    .offset(x: x - 1)
-                HStack(spacing: 22) {
-                    IconView(.chevronLeft, size: 24)
-                    IconView(.chevronRight, size: 24)
+                    .mask(alignment: .leading) { Rectangle().frame(width: days.isEmpty ? 0 : x) }
+                if !days.isEmpty {
+                    Rectangle().fill(Theme.ink)
+                        .frame(width: 2, height: proxy.size.height)
+                        .offset(x: x - 1)
+                    HStack(spacing: 22) {
+                        IconView(.chevronLeft, size: 24)
+                        IconView(.chevronRight, size: 24)
+                    }
+                    .position(x: x, y: proxy.size.height / 2)
                 }
-                .position(x: x, y: proxy.size.height / 2)
                 if days.isEmpty {
                     Text("No \(pose.rawValue) pictures yet")
                         .type(.rounded(16))

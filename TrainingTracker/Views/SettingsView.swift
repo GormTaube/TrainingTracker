@@ -11,6 +11,8 @@ struct SettingsView: View {
     @AppStorage("defaultRestSeconds") private var defaultRest = 120
     @AppStorage("healthConnected") private var healthConnected = false
     @AppStorage("appearance") private var appearance: Appearance = .system
+    /// Connected, but the weight sync was never asked for.
+    @State private var healthMore = false
     @State private var editingRest = false
     @State private var export: TrainingCSV?
     @State private var showExport = false
@@ -22,7 +24,10 @@ struct SettingsView: View {
     }
 
     private var healthNote: String {
-        if healthConnected { return "Finished workouts are saved to Health." }
+        if healthConnected {
+            return healthMore ? "Finished workouts are saved to Health. Tap to sync your weight too."
+                : "Finished workouts are saved to Health, and body measurements stay in sync."
+        }
         if HealthService.shared.status == .sharingDenied {
             return "Workouts aren't saved to Health. Allow it in the Health app: Sharing > Apps > WERKS."
         }
@@ -51,11 +56,16 @@ struct SettingsView: View {
                                     // iOS asks only once; after "Don't Allow" it's switched on in Health.
                                     if let url = URL(string: "x-apple-health://") { openURL(url) }
                                 } else {
-                                    Task { healthConnected = await HealthService.shared.requestAccess() }
+                                    Task {
+                                        healthConnected = await HealthService.shared.requestAccess()
+                                        healthMore = await HealthService.shared.hasMoreToAsk()
+                                        await BodySync.shared.sync(in: context)
+                                    }
                                 }
                             }
                             // The stored flag could say Connected after "Don't Allow" or a later switch-off.
                             .onAppear { healthConnected = HealthService.shared.isConnected }
+                            .task { healthMore = await HealthService.shared.hasMoreToAsk() }
                             .onChange(of: scenePhase) { _, phase in
                                 if phase == .active { healthConnected = HealthService.shared.isConnected }
                             }
