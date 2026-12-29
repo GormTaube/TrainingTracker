@@ -644,24 +644,30 @@ struct WorkoutSummaryView: View {
             Text(done.map(\.summary).joined(separator: ", "))
                 .type(.rounded(12))
                 .padding(.leading, 25)
+            // The exercise's own note comes first, without a number.
+            if let note = workout.note(for: group.exercise, variant: group.variant) {
+                noteLine(note.text, hasPicture: note.photo != nil)
+            }
             // Set notes (sketch "04 Workout done 4"): "1. Pain in left shoulder",
             // numbered by the set they were added on.
             ForEach(Array(done.enumerated()), id: \.element.persistentModelID) { index, set in
                 if set.hasNote {
-                    HStack(spacing: 8) {
-                        Text(set.notes.isEmpty ? "\(index + 1)." : "\(index + 1). \(set.notes)")
-                            .type(.rounded(12))
-                        if set.notePhoto != nil {
-                            IconView(.image, size: 16).accessibilityLabel("Has a picture")
-                        }
-                    }
-                    .padding(.leading, 25)
-                    .padding(.top, 3)
+                    noteLine("\(index + 1). " + (set.notes.isEmpty ? "Picture" : set.notes),
+                             hasPicture: set.notePhoto != nil)
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    private func noteLine(_ text: String, hasPicture: Bool) -> some View {
+        HStack(spacing: 8) {
+            Text(text.isEmpty ? "Picture" : text).type(.rounded(12))
+            if hasPicture { IconView(.image, size: 16).accessibilityLabel("Has a picture") }
+        }
+        .padding(.leading, 25)
+        .padding(.top, 3)
     }
 
     private func section<Content: View>(_ title: String, icon: AppIcon? = nil,

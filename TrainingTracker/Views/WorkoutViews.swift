@@ -280,9 +280,14 @@ struct WorkoutGroupBlock: View {
         .contentShape(Rectangle())
     }
 
-    private var plainTitleRow: ExerciseTitleRow<IconView> {
-        ExerciseTitleRow(title: group.title, category: group.exercise.category?.name) {
-            IconView(.arrowRight, size: 24)
+    private var plainTitleRow: some View {
+        let note = workout.note(for: group.exercise, variant: group.variant)
+        return ExerciseTitleRow(title: group.title, category: group.exercise.category?.name) {
+            HStack(spacing: 8) {
+                if note?.photo != nil { IconView(.image, size: 24).accessibilityLabel("Has a picture") }
+                if note?.text.isEmpty == false { IconView(.comment, size: 24).accessibilityLabel("Has a note") }
+                IconView(.arrowRight, size: 24)
+            }
         }
     }
 
@@ -539,6 +544,8 @@ struct ExerciseLogView: View {
     @State private var showAllDone = false
     @MainActor static var askedToEnd: Set<PersistentIdentifier> = []
     @State private var noteSet: SetEntry?
+    /// The note card for the whole exercise (speech bubble on the Sets row).
+    @State private var exerciseNoteShown = false
     /// The machine setting banner opened into its card, and the card behind Edit.
     @State private var showSetting = false
     @State private var editSetting = false
@@ -609,7 +616,9 @@ struct ExerciseLogView: View {
                             .transition(.scale(scale: 0.6).combined(with: .opacity))
                         }
                     }
-                    .transition(.opacity.combined(with: .offset(y: -8)))
+                    // In once the rows have made room, out before they grow back into it.
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.18)),
+                                            removal: .opacity.animation(.easeOut(duration: 0.13))))
                     .typingDim(typingField != nil)
             }
 
@@ -686,10 +695,13 @@ struct ExerciseLogView: View {
                     .type(.rounded(16))
                     .padding(.leading, 1)
                 Spacer(minLength: 0)
+                exerciseNoteButton
                 if aim != nil || !previous.isEmpty || kind.usesWeight {
-                    IconButton(.import, size: 24, label: "Import sets") { showImport = true }
+                    IconButton(.import, glyph: 24, label: "Import sets") { showImport = true }
                 }
             }
+            // 24 pt icons in 40 pt targets, the last one still ending at the margin.
+            .padding(.trailing, -8)
             .frame(height: 16)
             .padding(.top, 23.5)
             .padding(.bottom, 32)
@@ -825,7 +837,45 @@ struct ExerciseLogView: View {
         }
     }
 
+    /// Gorm (29 Dec): a note, or a machine setting, before any set is logged.
+    private var exerciseNoteButton: some View {
+        let content = exerciseNote
+        let icon: AppIcon = content.text.isEmpty ? (content.photo == nil ? .commentAdd : .image) : .comment
+        return IconButton(icon, glyph: 24, label: "Note for the exercise") {
+            typingField = nil
+            exerciseNoteShown = true
+        }
+        .foregroundStyle(icon == .commentAdd ? Theme.ink : Theme.accent)
+    }
+
+    /// What the card opens with: this workout's note, else the setting saved at this gym, else
+    /// empty with "Machine setting" ticked.
+    private var exerciseNote: (text: String, photo: Photo?, ticked: Bool, wasSetting: Bool) {
+        let setting = exercise.ownSetting(in: workout)
+        if let note = workout.note(for: exercise, variant: variant) {
+            let same = setting != nil && setting?.text == note.text
+            return (note.text, note.photo, same, same)
+        }
+        return (setting?.text ?? "", setting?.photo, true, setting != nil)
+    }
+
+    @ViewBuilder private var exerciseNoteCard: some View {
+        if exerciseNoteShown {
+            let now = exerciseNote
+            NotePictureCard(title: "Add notes", placeholder: "Note for this exercise",
+                            settingNote: settingNote, text: now.text,
+                            thumbnail: now.photo?.thumbnailData, isSetting: now.ticked) { text, picture, asSetting in
+                withAnimation(CardMotion.shrink) {
+                    workout.saveNote(text, picture: picture, kept: now.photo, asSetting: asSetting,
+                                     wasSetting: now.wasSetting, for: exercise, variant: variant, in: context)
+                    try? context.save()
+                }
+            } onClosed: { exerciseNoteShown = false }
+        }
+    }
+
     @ViewBuilder private func noteCards(_ group: ExerciseGroup) -> some View {
+        exerciseNoteCard
         // The set's note with a picture, and "Machine setting" (sketch "Comment PopUp").
         if let set = noteSet {
             let wasSetting = set.isMachineSetting
@@ -953,15 +1003,18 @@ struct ExerciseLogView: View {
         SetLine(number: workingSetNumber(index, in: group.sets), set: set, columns: .logger,
                 isRecord: set.persistentModelID == record?.persistentModelID) {
             // Gorm (29 Dec): speech bubble = comment, picture icon = images. Both open the note.
+            // A picture without text shows the picture icon alone.
             HStack(spacing: 8) {
                 if set.notePhoto != nil {
                     IconButton(.image, size: 24, label: "Picture") { noteSet = set }
                         .foregroundStyle(Theme.accent)
                 }
-                IconButton(set.notes.isEmpty ? .commentAdd : .comment, size: 24, label: "Note") {
-                    noteSet = set
+                if !set.notes.isEmpty || set.notePhoto == nil {
+                    IconButton(set.notes.isEmpty ? .commentAdd : .comment, size: 24, label: "Note") {
+                        noteSet = set
+                    }
+                    .foregroundStyle(set.notes.isEmpty ? Theme.ink : Theme.accent)
                 }
-                .foregroundStyle(set.notes.isEmpty ? Theme.ink : Theme.accent)
             }
         }
         // Gorm (28 Dec): the set being edited sits on a sage plate with 8 pt of room around it.
@@ -1201,7 +1254,9 @@ struct StepperField: View {
             IconButton(.minus, size: compact ? 40 : 56, label: "Less", action: onMinus)
                 .at(compact ? 97 : 1, compact ? 0 : 28)
             number
-                .endingAt(269, compact ? 4 : 24)
+                // Scaled, not set in a smaller size, so it shrinks smoothly on its right edge.
+                .scaleEffect(compact ? 0.5 : 1, anchor: .trailing)
+                .endingAt(269, compact ? -12 : 24)
             IconButton(.plus, size: compact ? 40 : 56, label: "More", action: onPlus)
                 .trailing(0, compact ? 0 : 28)
         }
@@ -1220,18 +1275,16 @@ struct StepperField: View {
         compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
     }
 
-    private var numberSize: CGFloat { compact ? 32 : 64 }
-
     @ViewBuilder private var number: some View {
         if editing {
             TextField(value, text: $draft, selection: $selection)
-                .type(.mono(numberSize))
+                .type(.mono(64))
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
                 .keyboardType(keyboard)
                 .tint(Theme.accent)
                 .focused($focused)
-                .frame(width: compact ? 128 : 220)
+                .frame(width: 220)
                 .onSubmit { focused = false }
                 .onAppear { focused = true }
                 .toolbar {
@@ -1242,7 +1295,7 @@ struct StepperField: View {
                 }
         } else {
             Text(value)
-                .type(.mono(numberSize))
+                .type(.mono(64))
                 .monospacedDigit()
                 .minimumScaleFactor(0.5)
                 .contentShape(Rectangle())
@@ -1251,7 +1304,7 @@ struct StepperField: View {
                     draft = value
                     // The cursor goes where the number was tapped (Mono: every character is
                     // the same width, so the tap's x gives the gap between characters).
-                    let width = characterWidth
+                    let width = Self.characterWidth
                     let index = min(value.count, max(0, Int((point.x / width).rounded())))
                     let at = value.index(value.startIndex, offsetBy: index)
                     selection = TextSelection(insertionPoint: at)
@@ -1264,7 +1317,7 @@ struct StepperField: View {
     }
 
     /// SF Mono's advance is 0.6 em, less the style's 2 % tracking: 37.12 pt at 64.
-    private var characterWidth: CGFloat { numberSize * 0.58 }
+    static let characterWidth: CGFloat = 64 * 0.58
 
     private func commit() {
         let text = draft.trimmingCharacters(in: .whitespaces)
@@ -1495,6 +1548,7 @@ extension ActiveWorkoutView {
             context.delete(entry)
         }
         for set in group.sets { context.delete(set) }
+        if let note = workout.note(for: group.exercise, variant: group.variant) { context.delete(note) }
         try? context.save()
     }
 }

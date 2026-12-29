@@ -293,7 +293,8 @@ private struct MachineSettingStrip: View {
     private var height: CGFloat { slim ? 56 : 80 }
 
     var body: some View {
-        HStack(alignment: .top, spacing: slim ? 8 : 12) {
+        // The text keeps its place when the strip slims down; only the picture shrinks.
+        HStack(alignment: .top, spacing: slim ? 20 : 12) {
             if let image = setting.thumbnail {
                 Image(uiImage: image).resizable().scaledToFill()
                     .frame(width: slim ? 40 : 48, height: slim ? 40 : 48)
@@ -311,8 +312,7 @@ private struct MachineSettingStrip: View {
                 .opacity(showsChevron ? 1 : 0)
         }
         .padding(.vertical, slim ? 8 : 16)
-        .padding(.leading, slim && setting.photo != nil ? 8 : 16)
-        .padding(.trailing, 16)
+        .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
     }
 }
@@ -407,7 +407,7 @@ struct MachineSettingCard: View {
             .frame(width: side, height: side)
             .clipShape(RoundedRectangle(cornerRadius: shown ? 16 : 8))
             .overlay(RoundedRectangle(cornerRadius: shown ? 16 : 8).strokeBorder(Theme.paper, lineWidth: 1))
-            .offset(x: shown ? 0 : inset - place.minX, y: shown ? 0 : inset - place.minY)
+            .offset(x: shown ? 0 : 16 - place.minX, y: shown ? 0 : inset - place.minY)
     }
 
     private func close(then next: @escaping () -> Void) {

@@ -67,6 +67,8 @@ final class Exercise {
     /// The logger's banner, for every gym. Off after "Don't show again"; the switch is on the
     /// exercise's Machine settings page (Gorm, 29 Dec).
     var showsMachineSetting: Bool = true
+    @Relationship(deleteRule: .cascade, inverse: \ExerciseNote.exercise)
+    var workoutNotes: [ExerciseNote] = []
     @Relationship(deleteRule: .cascade, inverse: \PlanItem.exercise)
     var planItems: [PlanItem] = []
 
@@ -149,6 +151,9 @@ final class Workout {
     /// Cleared when the workout ends: from then on the logged sets alone make the groups.
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
     var entries: [WorkoutExercise] = []
+    /// Notes on a whole exercise in this workout (the speech bubble on the logger's Sets row).
+    @Relationship(deleteRule: .cascade, inverse: \ExerciseNote.workout)
+    var exerciseNotes: [ExerciseNote] = []
     /// Pictures on the workout's note.
     @Relationship(deleteRule: .cascade, inverse: \Photo.workout)
     var photos: [Photo] = []

@@ -77,6 +77,111 @@ extension Exercise {
     }
 }
 
+extension NotePictureCard.PictureChange {
+    /// The picture that belongs to the note after saving: the new one, or the one it had.
+    func prepared(keeping old: Photo?) -> PhotoStore.Prepared? {
+        switch self {
+        case .new(let new): new
+        case .remove: nil
+        case .keep:
+            old.map {
+                PhotoStore.Prepared(full: $0.imageData, thumbnail: $0.thumbnailData,
+                                    width: $0.pixelWidth, height: $0.pixelHeight)
+            }
+        }
+    }
+}
+
+extension Exercise {
+    /// The setting saved for exactly this workout's gym (or without a gym).
+    func ownSetting(in workout: Workout?) -> MachineSetting? {
+        machineSettings.first { $0.gymID == workout?.gymID }
+    }
+
+    /// "Machine setting" on the note card. Ticked: the note is also the exercise's setting at
+    /// the workout's gym, and the banner shows. Unticked: the setting goes, the note stays.
+    func saveSetting(_ text: String, picture: PhotoStore.Prepared?, wanted: Bool, wasSetting: Bool,
+                     workout: Workout?, in context: ModelContext) {
+        let own = ownSetting(in: workout)
+        if wanted, !text.isEmpty || picture != nil {
+            let setting: MachineSetting
+            if let own {
+                setting = own
+            } else {
+                setting = MachineSetting(exercise: nil, gymID: workout?.gymID, gymName: workout?.gymName)
+                context.insert(setting)
+                setting.exercise = self
+            }
+            setting.text = text
+            setting.updatedAt = .now
+            setting.setPicture(picture, in: context)
+            showsMachineSetting = true
+        } else if wasSetting, let own {
+            own.exercise = nil
+            context.delete(own)
+        }
+    }
+}
+
+/// A note on a whole exercise in one workout, with an optional picture. Gorm (29 Dec): the
+/// logger needs one before any set is logged.
+@Model
+final class ExerciseNote {
+    var text: String = ""
+    var workout: Workout?
+    var exercise: Exercise?
+    /// The variant's name; nil for Standard.
+    var variantName: String?
+    @Relationship(deleteRule: .cascade, inverse: \Photo.exerciseNote)
+    var photo: Photo?
+
+    init(variantName: String?) { self.variantName = variantName }
+}
+
+extension Workout {
+    func note(for exercise: Exercise, variant: Variant?) -> ExerciseNote? {
+        exerciseNotes.first {
+            $0.exercise?.persistentModelID == exercise.persistentModelID && $0.variantName == variant?.name
+        }
+    }
+
+    /// Saves the note card opened from the Sets row. `kept` is the picture the card opened with.
+    func saveNote(_ text: String, picture: NotePictureCard.PictureChange, kept: Photo?, asSetting: Bool,
+                  wasSetting: Bool, for exercise: Exercise, variant: Variant?, in context: ModelContext) {
+        // Copied first: the kept picture may belong to the setting, which gets a new one below.
+        let prepared = picture.prepared(keeping: kept)
+        let old = note(for: exercise, variant: variant)
+        if text.isEmpty && prepared == nil {
+            if let old {
+                old.workout = nil
+                context.delete(old)
+            }
+        } else {
+            let note: ExerciseNote
+            if let old {
+                note = old
+            } else {
+                note = ExerciseNote(variantName: variant?.name)
+                context.insert(note)
+                note.workout = self
+                note.exercise = exercise
+            }
+            note.text = text
+            if let previous = note.photo {
+                note.photo = nil
+                context.delete(previous)
+            }
+            if let prepared {
+                let photo = Photo(kind: .note, image: prepared)
+                context.insert(photo)
+                note.photo = photo
+            }
+        }
+        exercise.saveSetting(text, picture: prepared, wanted: asSetting, wasSetting: wasSetting,
+                             workout: self, in: context)
+    }
+}
+
 extension SetEntry {
     var notePhoto: Photo? { photos.first { $0.kind == .note } }
     var hasNote: Bool { !notes.isEmpty || notePhoto != nil }
@@ -97,38 +202,8 @@ extension SetEntry {
             photo.setEntry = self
         }
         guard let exercise else { return }
-        let gymID = workout?.gymID
-        let own = exercise.machineSettings.first { $0.gymID == gymID }
-        if asSetting {
-            // The picture that belongs to the note now: the new one, or the one kept on the set.
-            var prepared: PhotoStore.Prepared?
-            switch picture {
-            case .new(let new): prepared = new
-            case .keep: prepared = notePhoto.map {
-                PhotoStore.Prepared(full: $0.imageData, thumbnail: $0.thumbnailData,
-                                    width: $0.pixelWidth, height: $0.pixelHeight)
-            }
-            case .remove: prepared = nil
-            }
-            guard !text.isEmpty || prepared != nil else { return }
-            let setting: MachineSetting
-            if let own {
-                setting = own
-            } else {
-                setting = MachineSetting(exercise: nil, gymID: gymID, gymName: workout?.gymName)
-                context.insert(setting)
-                setting.exercise = exercise
-            }
-            setting.text = text
-            setting.updatedAt = .now
-            setting.setPicture(prepared, in: context)
-            // Ticking it asks for the banner, so it comes back if it was switched off.
-            if !wasSetting { exercise.showsMachineSetting = true }
-        } else if wasSetting, let own {
-            // Unticked: the note stays on the set, the machine setting goes.
-            own.exercise = nil
-            context.delete(own)
-        }
+        exercise.saveSetting(text, picture: picture.prepared(keeping: notePhoto), wanted: asSetting,
+                             wasSetting: wasSetting, workout: workout, in: context)
     }
 
     private func dropNotePhoto(in context: ModelContext) {
@@ -139,7 +214,7 @@ extension SetEntry {
 
     /// This note is what the banner shows (the radio starts ticked).
     var isMachineSetting: Bool {
-        guard hasNote, let setting = exercise?.machineSettings.first(where: { $0.gymID == workout?.gymID }) else { return false }
+        guard hasNote, let setting = exercise?.ownSetting(in: workout) else { return false }
         return setting.text == notes
     }
 }

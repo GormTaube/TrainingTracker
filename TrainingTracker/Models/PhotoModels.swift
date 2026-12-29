@@ -28,6 +28,7 @@ final class Photo {
     var exercise: Exercise?
     var bodyEntry: BodyMeasurement?
     var machineSetting: MachineSetting?
+    var exerciseNote: ExerciseNote?
 
     enum Kind: String, CaseIterable {
         /// A note picture on a set, an exercise or a workout.
@@ -57,7 +58,8 @@ final class Photo {
     var isPrivate: Bool { kind == .progress }
 
     /// The date it belongs to: its body entry's or workout's day, else when it was taken.
-    var day: Date { bodyEntry?.date ?? workout?.date ?? setEntry?.workout?.date ?? createdAt }
+    var day: Date { bodyEntry?.date ?? workout?.date ?? setEntry?.workout?.date
+        ?? exerciseNote?.workout?.date ?? createdAt }
 
     init(kind: Kind, image: PhotoStore.Prepared, pose: Pose? = nil, caption: String = "", gymID: String? = nil) {
         self.kindRaw = kind.rawValue

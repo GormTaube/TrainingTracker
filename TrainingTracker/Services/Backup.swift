@@ -50,7 +50,8 @@ struct BackupFolder: FileDocument {
     /// "2026-12-20 Bench Press (Barbell) machine", "2026-12-27 progress front".
     static func fileName(for photo: Photo) -> String {
         var parts = [day.string(from: photo.day)]
-        if let exercise = photo.exercise?.name ?? photo.setEntry?.exercise?.name { parts.append(exercise) }
+        if let exercise = photo.exercise?.name ?? photo.setEntry?.exercise?.name
+            ?? photo.exerciseNote?.exercise?.name { parts.append(exercise) }
         parts.append(photo.kind.rawValue)
         if let pose = photo.pose { parts.append(pose.rawValue) }
         return parts.joined(separator: " ")
