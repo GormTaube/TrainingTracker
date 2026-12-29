@@ -266,7 +266,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v106 · 29 Dec 07:53).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v107 · 29 Dec 08:05).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>
@@ -342,13 +342,13 @@ function scaleBar(y,best,p){const lo=Math.floor(p[0]*0.6/10)*10,hi=Math.ceil(Mat
  if(best)h+=`<div class="a bar-tick" style="left:${X(best)-1}px;top:${y}px;width:2px;height:33px;background:var(--ink)"></div>`;
  return {h,lvl:best>=p[16]?2:best>=p[4]?1:0};}
 function strengthScr(){const B={squat:S.noSquat?0:145,bench:110,deadlift:190},D={bench:'22 Oct'},T={squat:'Squat',bench:'Bench press',deadlift:'Deadlift'};let y=S.sdOpen?619:316,h='';
- const SY=S.sdYear||1985,panel=S.sdOpen?`<button class="a" data-act="sdsex" style="left:0;top:292px;width:393px;height:48px">${t('r12',16,0,'Sex')}${t('m16',16,31,S.sdF?'Female':'Male')}</button>${t('r12',16,364,'Born')}${t('m16',16,395,SY)}${ib24('minus',265,383,'sdy-','Earlier')}${ib24('plus',337,383,'sdy+','Later')}${t('r12',16,436,'Height')}${t('m16',16,467,'166cm')}${t('r12',16,508,'Weight')}${t('m16',16,539,(bodyLog(0)[0]?mTxt(bodyLog(0)[0].v,0)+'kg':'No data'))}${t('r12',16,571,'Height and weight come from Tracking.')}`:'';
+ const SY=S.sdYear||1985,panel=S.sdOpen?`<button class="a" data-act="sdsex" style="left:0;top:292px;width:393px;height:48px">${t('r12',16,0,'Sex')}${t('m16',16,31,S.sdF?'Female':'Male')}</button>${t('r12',16,364,'Born')}${t('m16',16,395,SY)}${ib24('minus',265,383,'sdy-','Earlier')}${ib24('plus',337,383,'sdy+','Later')}${t('r12',16,436,'Height')}${t('m16',16,467,bodyLog(1)[0]?bodyLog(1)[0].v+'cm':'No data')}${t('r12',16,508,'Weight')}${t('m16',16,539,(bodyLog(0)[0]?mTxt(bodyLog(0)[0].v,0)+'kg':'No data'))}${t('r12',16,571,'Height and weight come from Tracking.')}`:'';
  Object.keys(T).forEach(k=>{const tb=OPL[k];h+=t('m16',16,y,T[k].toUpperCase());
   if(S.fresh){h+=t('m32',16,y+34,fmt1(B[k]||145)+'kg')+tr('r12',377,D[k]?y+40:y+50,D[k]||'Calculated','text-align:right;line-height:14px;opacity:.6');[0,1,2].forEach(i=>{h+=`<div class="a" style="left:${16+i*120.67}px;top:${y+79}px;width:${119.67}px;height:24px;background:${LVL[i][1]};opacity:.45"></div>`;});h+=t('r12',16,y+111,'Beginner')+t('r12',0,y+111,'Intermediate','width:393px;text-align:center')+tr('r12',377,y+111,'Advanced');y+=172;return;}
   if(!B[k]){const sb=scaleBar(y+70,0,tb.p);h+=t('m32',16,y+34,'– kg')+tr('r12',377,y+50,'No data','opacity:.6')+sb.h+t('r12',16,y+156,'Log a '+T[k].toLowerCase()+' set to start comparing.');y+=229;return;}
   const pc=pctOf(B[k],tb.p),sb=scaleBar(y+70,B[k],tb.p);h+=t('m32',16,y+34,fmt1(B[k])+'kg')+tr('r12',377,D[k]?y+40:y+50,D[k]||'Calculated','text-align:right;line-height:14px')+sb.h+t('r12',16,y+156,'Stronger than '+pc+'% of tested lifters your age and weight class.'+(sb.lvl<2?' '+fmt1(Math.max(2.5,Math.ceil(([0,tb.p[4],tb.p[16]][sb.lvl+1]-B[k])/2.5)*2.5))+'kg more reaches '+LVL[sb.lvl+1][0]+'.':''),'width:361px;white-space:normal;line-height:14px');y+=229;});
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:profile','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+90}px">${t('m32',16,144,'Strength')}${t('r12',16,188,'Your best lifts compared to other lifters.')}
- ${t('m16',16,232,'Your data')+t('r12',16,256,S.fresh?'Tap to add your data to start comparing.':(S.sdF?'Female':'Male')+', born '+(S.sdYear||1985)+', 166cm'+(bodyLog(0)[0]?' at '+mTxt(bodyLog(0)[0].v,0)+'kg':''))+`<button class="a" data-act="sdtog" aria-label="${S.sdOpen?'Done':'Edit your data'}" style="left:345px;top:220px;width:40px;height:40px"><span class="pmx" style="position:absolute;left:0;top:0;width:40px;height:40px;transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s;transform:rotate(${S.sdOpen?90:0}deg) scale(${S.sdOpen?.4:1});opacity:${S.sdOpen?0:1}">${icon('edit',8,8,24)}</span><span class="pmx" style="position:absolute;left:0;top:0;width:40px;height:40px;transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s;transform:rotate(${S.sdOpen?0:-90}deg) scale(${S.sdOpen?1:.4});opacity:${S.sdOpen?1:0}">${icon('close',8,8,24)}</span></button>`+panel}${h}${t('r12',16,y+16,'Data: OpenPowerlifting, OpenIPF raw results to 2026-12-19, public domain. Best estimated 1RM from your sets in the last 12 months.','width:361px;white-space:normal;line-height:14px;opacity:.6')}</div></div></div>`;}
+ ${t('m16',16,232,'Your data')+t('r12',16,256,S.fresh&&!S.hSet?'Tap to add your data to start comparing.':(S.sdF?'Female':'Male')+', born '+(S.sdYear||1985)+(bodyLog(1)[0]?', '+bodyLog(1)[0].v+'cm':'')+(bodyLog(0)[0]?' at '+mTxt(bodyLog(0)[0].v,0)+'kg':''))+`<button class="a" data-act="sdtog" aria-label="${S.sdOpen?'Done':'Edit your data'}" style="left:345px;top:220px;width:40px;height:40px"><span class="pmx" style="position:absolute;left:0;top:0;width:40px;height:40px;transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s;transform:rotate(${S.sdOpen?90:0}deg) scale(${S.sdOpen?.4:1});opacity:${S.sdOpen?0:1}">${icon('edit',8,8,24)}</span><span class="pmx" style="position:absolute;left:0;top:0;width:40px;height:40px;transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .25s;transform:rotate(${S.sdOpen?0:-90}deg) scale(${S.sdOpen?1:.4});opacity:${S.sdOpen?1:0}">${icon('close',8,8,24)}</span></button>`+panel}${h}${t('r12',16,y+16,'Data: OpenPowerlifting, OpenIPF raw results to 2026-12-19, public domain. Best estimated 1RM from your sets in the last 12 months.','width:361px;white-space:normal;line-height:14px;opacity:.6')}</div></div></div>`;}
 function setLine(s,i,T,cols,trail=''){
  const [nr,sx,st,wr,rr]=cols;
  return `<div class="${s.done?'':'pl'}">${tr('r12',nr,T,s.wu?'W':(s.n||i+1),'')}${s.rec?icon('star',sx,T+st,24):''}${tr('m32',wr,T,fmt1(s.w))}${t('r12',wr+4,T+2,'kg')}${tr('m32',rr,T,s.r)}${t('r12',rr+4,T+2,'reps')}${trail}</div>`;}
@@ -782,6 +782,24 @@ function restCard(){const v=S.restDef||120,mm=Math.floor(v/60)+':'+String(v%60).
  ${st(2,t('r12',32,134,'Rest')+`<div class="a m32" id="restv" style="left:32px;top:167px">${mm}</div>`+ibtn('minus',217,167,32,'rest:-15','Less')+ibtn('plus',297,167,32,'rest:15','More'))}
  ${st(3,`<button class="a m16" data-act="closeov" style="left:32px;top:231px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button><button class="a m16" data-act="closeov" style="left:32px;top:287px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button>`)}</div></div>`;}
 /* First run: what WERKS is and three ways in */
+/* Apple Health in the intro (Gorm, 29 Dec): shown once after Start a workout or Set up a plan on Welcome, then
+   goes on to that choice. Ask page -> iOS's own permission page (stand-in here) -> check page. */
+function healthAsk(){const r=(y,a,b)=>t('m16',16,y,a)+t('r12',16,y+24,b);
+ return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:welcome','Back')}${line(120,1)}
+ ${t('m32',16,144,'Fill in from<br>Apple Health','line-height:32px')}${t('r16',16,232,'WERKS can read what your phone already knows, so you don’t have to type it in.','width:361px;white-space:normal;line-height:20px')}
+ ${r(312,'Sex and date of birth','To compare your lifts with people like you')}${r(376,'Height and weight','Your weight history goes into Tracking')}${r(440,'Workouts','Finished workouts are saved to Apple Health')}
+ ${t('r12',16,512,'You choose what to share on the next page. You can change it later in Settings.','width:300px;white-space:normal;line-height:16px')}
+ <button class="pill m16" data-act="hconnect" style="top:732px">Connect</button><button class="pill m16" data-act="hskip" style="background:none;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Skip</button></div>`;}
+function healthSheet(){const b=(y,l,a,c)=>`<button class="a" data-act="${a}" style="left:24px;top:${y}px;width:345px;height:50px;border-radius:14px;${c};font:600 17px -apple-system,system-ui,sans-serif">${l}</button>`;
+ return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL"></div><div class="card rise" style="left:0;top:500px;width:393px;height:352px;border-radius:14px 14px 0 0;background:#f2f2f7;color:#000;font-family:-apple-system,system-ui,sans-serif">
+ <div class="a" style="left:0;top:36px;width:393px;text-align:center;font-size:22px;font-weight:700">Health Access</div><div class="a" style="left:40px;top:76px;width:313px;white-space:normal;text-align:center;font-size:15px;line-height:20px;color:#555">Apple’s own page comes up here, with a switch for each item. We can’t design this one. Pick an answer to see both results.</div>
+ ${b(184,'Allow','hallow:1','background:#007aff;color:#fff')}${b(246,'Don’t Allow','hallow:0','background:#fff;color:#007aff')}</div></div>`;}
+function healthCheck(){const D=S.hd,none='Not found in Health',f=(y,l,v,a,note)=>t('r12',16,y,l)+t('m16',16,y+31,v==null?none:v,v==null?'opacity:.3':'')+(a?ib24('minus',265,y+19,a+':-1','Less '+l)+ib24('plus',337,y+19,a+':1','More '+l):'')+(note?t('r12',16,y+55,note):'');
+ return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:hask','Back')}${line(120,1)}${t('m32',16,144,'Your data')}${t('r12',16,188,D.any?'From Apple Health. Change anything that isn’t right.':'Nothing came from Apple Health. Add what you like, or continue.')}
+ <button class="a" data-act="hsex" style="left:0;top:236px;width:393px;height:56px">${t('r12',16,4,'Sex')}${t('m16',16,35,D.sex||none,D.sex?'':'opacity:.3')}</button>
+ ${f(320,'Born',D.born,'hset:born')}${f(400,'Height',D.h==null?null:D.h+'cm','hset:h')}${f(480,'Weight',D.w==null?null:D.w.toFixed(1)+'kg','hset:w',D.any?'Thu 22 Oct. Earlier weights go into Tracking too.':'')}
+ <button class="pill m16" data-act="hdone">Continue</button></div>`;}
+function hgo(){S.hAsked=true;const n=S.hNext||'wclose';S.hNext=null;S.scr='welcome';act(n);}
 function welcomeScr(){const g=S.wGrown?'grown rows':'';if(!S.wGrown)setTimeout(()=>{const w=$('.wl');if(!w)return;w.classList.add('grown');setTimeout(()=>{w.classList.add('rows');S.wGrown=true;},450);},1100);
  const r=(i,x)=>`<div class="a wr" style="left:0;top:0;width:393px;height:852px;pointer-events:none;transition-delay:${i*0.08}s"><div style="pointer-events:auto">${x}</div></div>`;
  return `<div class="scr wl ${g}"><div class="wh">${HARES}</div><div class="wt"><div class="a m16 w1" style="left:0;top:0;white-space:nowrap">WERKS</div><div class="a r12 w2">Labor omnia vincit</div></div>
@@ -888,7 +906,7 @@ function settings(){
  const o=344+dy;
  return `<div class="scr">${hdr('Settings',ibtn('menu',337,64,40,'menu','Menu'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${640+o}px">
  ${t('r12',16,144,'Workouts')}${row(172,'Default rest timer',tr('m16',377,8,(()=>{const x=S.restDef||120;return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')})()),'restcard')}${g}
- ${t('r12',16,220+o,'Connections')}${row(248+o,'Apple Health',tr('m16',377,8,S.fresh?'Not allowed':'Connected'))}${t('r12',16,272+o,S.fresh?'Workouts aren’t saved to Health. Allow it in the Health app: Sharing > Apps > WERKS.':'Finished workouts are saved to Health.','white-space:normal;width:260px;line-height:12px')}
+ ${t('r12',16,220+o,'Connections')}${row(248+o,'Apple Health',tr('m16',377,8,S.fresh&&!S.hOK?'Not allowed':'Connected'))}${t('r12',16,272+o,S.fresh?'Workouts aren’t saved to Health. Allow it in the Health app: Sharing > Apps > WERKS.':'Finished workouts are saved to Health.','white-space:normal;width:260px;line-height:12px')}
  ${t('r12',16,316+o,'Data')}${row(344+o,'Import training data',icon('download',353,4,24),'go:Import')}${t('r12',16,368+o,'CSV-format')}
  ${row(408+o,'Export training data',icon('upload',353,4,24),'export')}${t('r12',16,432+o,S.exported?'Saved Werks-2026-12-18.csv':'CSV, readable by FitNotes 2 and spreadsheets')}
  ${t('r12',16,476+o,'App')}${row(504+o,'Version',tr('m16',377,8,'0.1 Alpha'))}</div></div></div>`;}
@@ -1101,7 +1119,7 @@ function renderCore(){
  else if(S.scr==='htotal')h=histTotal();
  else if(S.scr==='exdetail')h=exDetail();
  else if(S.scr==='import')h=importScr();
- else if(S.scr==='welcome')h=welcomeScr();
+ else if(S.scr==='welcome')h=welcomeScr();else if(S.scr==='hask')h=healthAsk();else if(S.scr==='hcheck')h=healthCheck();
  else if(S.scr==='newex')h=newExScr();
  else if(S.scr==='newvar')h=newVarScr();
  else h=today();
@@ -1114,7 +1132,7 @@ function renderCore(){
  if(S.ov==='rest')h+=restCard();
  if(S.ov==='splitname')h+=nameCard();
  if(S.ov==='use'&&S.draft)h+=useCard();
- if(S.ov==='wsrc')h+=wSource();
+ if(S.ov==='wsrc')h+=wSource();if(S.ov==='hsheet')h+=healthSheet();
  if(S.ov==='stopplan')h+=stopCard();
  if(S.ov==='endcard')h+=endCard();
  if(S.ov==='gympick')h+=pillCard('Where are you?','Uses that gym\'s plates and exercises',S.gyms.map((G,i)=>[esc(G.n),'setgym:'+i]).concat([['No gym','setgym:-1']]));
@@ -1128,7 +1146,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash">${HARES}${t('m16',64,616,'WERKS')}${t('r12',64,636,'Labor omnia vincit')}</div>`;
- h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v106 · 29 Dec 07:53${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v107 · 29 Dec 08:05${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1204,6 +1222,7 @@ const closeOv=then=>closeLayer('ov',then);
 const openTimer=()=>openLayer('timerOpen'),closeTimer=then=>closeLayer('timerOpen',then);
 function act(a){
  const [k,v,w]=a.split(':');
+ if((a==='start'||a==='wplan')&&S.scr==='welcome'&&!S.hAsked){S.hNext=a;depth(1,0,()=>{S.scr='hask';});return;}
  if((k==='start'||k==='pstart')&&(S.gyms||[]).length&&!S.gymAuto&&!S.skipAsk&&S.scr==='today'){S.pendStart=a;openOv('gympick');return;}
  switch(k){
  case 'menu':openMenu();return;
@@ -1250,7 +1269,15 @@ function act(a){
  case 'impbad':S.imp.bad=false;break;
  case 'nextex':{const G=S.w.groups,n=G.length;let k=-1;for(let d=1;d<n;d++){const j=(S.cur+d)%n;if(G[j].sets.some(x=>!x.done)){k=j;break;}}if(k>=0){S.cur=k;const nx=G[k].sets.find(x=>!x.done);if(nx){S.weight=nx.w;S.reps=nx.r;}render();}return;}
  case 'finishw':S.endKind='auto';openOv('endcard');return;
- case 'fresh':S.fresh=!S.fresh;if(S.fresh){S.w=null;S.ov=null;S.wGrown=false;S.scr='welcome';}render();return;
+ case 'fresh':S.fresh=!S.fresh;if(S.fresh){S.w=null;S.ov=null;S.wGrown=false;S.hAsked=S.hOK=S.hSet=false;S.bodyF=null;S.scr='welcome';}render();return;
+ case 'hskip':hgo();return;
+ case 'hconnect':openOv('hsheet');return;
+ case 'hallow':S.hd=v==='1'?{any:true,sex:'Male',born:1985,h:166,w:78.8}:{any:false,sex:null,born:null,h:null,w:null};S.hOK=v==='1';closeOv(()=>depth(1,0,()=>{S.scr='hcheck';}));return;
+ case 'hsex':S.hd.sex=S.hd.sex==='Male'?'Female':'Male';render();return;
+ case 'hset':{const d0={born:1985,h:175,w:75}[v],q=v==='w'?.1:1;S.hd[v]=S.hd[v]==null?d0:Math.round((S.hd[v]+q*(+w))*10)/10;render();return;}
+ case 'hdone':{const D=S.hd;if(D.sex)S.sdF=D.sex==='Female';if(D.born)S.sdYear=D.born;S.hSet=!!(D.sex||D.born);const W=bodyLog(0),H=bodyLog(1);W.length=H.length=0;
+  if(D.any)W.push(wE(D.w,'Thu 22 Oct','22 Oct 2026'),wE(77.4,'Sun 18 Oct','18 Oct 2026'),wE(77.2,'Wed 14 Oct','14 Oct 2026'),wE(76.8,'Mon 12 Oct','12 Oct 2026'),wE(77.0,'Fri 9 Oct','9 Oct 2026'),wE(76.3,'Thu 1 Oct','1 Oct 2026'));else if(D.w)W.push(wE(D.w,'Today','Today'));
+  if(D.h)H.push(D.any?wE(D.h,'Thu 4 May','4 May 2023'):wE(D.h,'Today','Today'));hgo();return;}
  case 'wclose':S.scr='today';render();return;
  case 'wimport':depth(1,0,()=>{S.scr='import';});return;
  case 'wplan':S.scr='plan';render();return;
