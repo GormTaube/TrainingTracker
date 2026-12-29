@@ -27,6 +27,7 @@ final class Photo {
     var workout: Workout?
     var exercise: Exercise?
     var bodyEntry: BodyMeasurement?
+    var machineSetting: MachineSetting?
 
     enum Kind: String, CaseIterable {
         /// A note picture on a set, an exercise or a workout.
@@ -71,13 +72,6 @@ final class Photo {
 }
 
 extension Photo {
-    /// The latest machine-settings picture for an exercise: at this gym first, else any.
-    static func machineSettings(for exercise: Exercise, gymID: String?) -> Photo? {
-        let pictures = exercise.photos.filter { $0.kind == .machine }.sorted { $0.createdAt > $1.createdAt }
-        if let gymID, let here = pictures.first(where: { $0.gymID == gymID }) { return here }
-        return gymID == nil ? pictures.first : pictures.first(where: { $0.gymID == nil })
-    }
-
     /// Progress pictures by day, newest first, for the compare view.
     static func progressDays(_ photos: [Photo]) -> [(day: Date, photos: [Photo])] {
         let calendar = Calendar.current

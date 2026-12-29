@@ -455,15 +455,20 @@ extension View {
 final class KeyboardWatch {
     static let shared = KeyboardWatch()
     private(set) var visible = false
+    /// How much of the screen it covers (0 when hidden).
+    private(set) var height: CGFloat = 0
     private var tokens: [NSObjectProtocol] = []
 
     private init() {
         let center = NotificationCenter.default
-        tokens.append(center.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { [weak self] _ in
+        tokens.append(center.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { [weak self] note in
             self?.visible = true
+            let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+            self?.height = frame?.height ?? 0
         })
         tokens.append(center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
             self?.visible = false
+            self?.height = 0
         })
     }
 }

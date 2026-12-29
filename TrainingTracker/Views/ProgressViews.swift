@@ -315,7 +315,7 @@ struct MeasurementEntryView: View {
         .toolbar(.hidden, for: .navigationBar)
         .overlay {
             if let pose = choosing {
-                PictureSourceCard(pose: pose, hasPicture: thumbnail(pose) != nil) {
+                PictureSourceCard(title: "\(pose.title) picture", hasPicture: thumbnail(pose) != nil) {
                     choosing = nil
                     camera = pose
                 } onLibrary: {
@@ -459,7 +459,8 @@ struct MeasurementEntryView: View {
 /// comparable pictures, Take picture, Choose from Photos, then Remove picture (when there is
 /// one) or Cancel, outlined.
 struct PictureSourceCard: View {
-    let pose: Photo.Pose
+    let title: String
+    var message = "Same spot, same light, same distance each time makes the pictures easy to compare."
     let hasPicture: Bool
     var onCamera: () -> Void
     var onLibrary: () -> Void
@@ -477,13 +478,13 @@ struct PictureSourceCard: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 0) {
-                    Text("\(pose.title) picture".uppercased()).type(.mono(16)).padding(.top, 12)
+                    Text(title.uppercased()).type(.mono(16)).padding(.top, 12)
                     Spacer(minLength: 8)
                     IconButton(.close, label: "Close") { close(then: onClose) }
                         .padding(.trailing, -12)
                 }
                 .buildIn(0, shown: shown)
-                Text("Same spot, same light, same distance each time makes the pictures easy to compare.")
+                Text(message)
                     .font(Theme.rounded(16)).tracking(0.16)
                     .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 12)

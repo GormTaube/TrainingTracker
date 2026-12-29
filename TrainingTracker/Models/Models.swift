@@ -61,6 +61,9 @@ final class Exercise {
     /// Note and machine-settings pictures for the exercise.
     @Relationship(deleteRule: .cascade, inverse: \Photo.exercise)
     var photos: [Photo] = []
+    /// One per gym (see MachineSetting).
+    @Relationship(deleteRule: .cascade, inverse: \MachineSetting.exercise)
+    var machineSettings: [MachineSetting] = []
     @Relationship(deleteRule: .cascade, inverse: \PlanItem.exercise)
     var planItems: [PlanItem] = []
 

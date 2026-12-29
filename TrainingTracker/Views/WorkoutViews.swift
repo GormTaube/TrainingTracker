@@ -261,7 +261,7 @@ struct WorkoutGroupBlock: View {
                         SetLine(number: workingSetNumber(index, in: done), set: set, columns: .workout,
                                 isRecord: set.persistentModelID == record?.persistentModelID) {
                             // Sketch "02 Workout 3 - Comment Added": a set with a note shows the comment icon.
-                            if !set.notes.isEmpty {
+                            if set.hasNote {
                                 IconView(.comment, size: 24).accessibilityLabel("Has a note")
                             }
                         }
@@ -534,7 +534,9 @@ struct ExerciseLogView: View {
     @State private var showAllDone = false
     @MainActor static var askedToEnd: Set<PersistentIdentifier> = []
     @State private var noteSet: SetEntry?
-    @State private var noteText = ""
+    /// The machine setting banner opened into its card, and the card behind Update.
+    @State private var showSetting = false
+    @State private var editSetting = false
 
     /// Weight step for the − and + buttons: the exercise's own, or the gym's for its kit.
     private var weightStep: Double { exercise.step }
@@ -558,6 +560,9 @@ struct ExerciseLogView: View {
                 }
             })
             .typingDim(typingField != nil)
+
+            // Sketch "Machine Setting - Image": 8 pt under the line, everything below moves down.
+            settingBanner(group)
 
             // Gorm (28 Dec): weight and reps stay put; only Sets and its rows scroll, up under the
             // divider above Sets (with the shared top fade). The last logged set is always in
@@ -773,19 +778,68 @@ struct ExerciseLogView: View {
                                     onUpdateStack: { showPlateList = true })
             }
         }
-        .overlay {
-            // The same sage card as the workout notes, for one set.
-            if let set = noteSet {
-                let number = (group.sets.firstIndex { $0.persistentModelID == set.persistentModelID } ?? 0) + 1
-                NotesCard(title: "Set \(number) note", placeholder: "Note for this set", text: set.notes) {
-                    set.notes = $0
-                } onClosed: { noteSet = nil }
-            }
-        }
+        .overlay { noteCards(group) }
         .fullScreenCover(isPresented: $showPlateList) { PlatesView() }
     }
 
     private var perSide: Bool { variant?.isPerSide ?? false }
+
+    /// Their own functions: the body is about as much as the type checker takes.
+    @ViewBuilder private func settingBanner(_ group: ExerciseGroup) -> some View {
+        if let setting = bannerSetting(group) {
+            MachineSettingBanner(setting: setting) {
+                typingField = nil
+                showSetting = true
+            }
+            .opacity(showSetting ? 0 : 1)
+            .padding(.top, 8)
+            .typingDim(typingField != nil)
+            .transition(.opacity.combined(with: .offset(y: -16)))
+        }
+    }
+
+    @ViewBuilder private func noteCards(_ group: ExerciseGroup) -> some View {
+        // The set's note with a picture, and "Machine setting" (sketch "Comment PopUp").
+        if let set = noteSet {
+            let wasSetting = set.isMachineSetting
+            NotePictureCard(title: "Add notes", placeholder: "Note for this set",
+                            settingNote: settingNote, text: set.notes,
+                            thumbnail: set.notePhoto?.thumbnailData, isSetting: wasSetting) { text, picture, asSetting in
+                withAnimation(CardMotion.shrink) {
+                    set.saveNote(text, picture: picture, asSetting: asSetting, wasSetting: wasSetting, in: context)
+                    try? context.save()
+                }
+            } onClosed: { noteSet = nil }
+        }
+        if showSetting, let setting = bannerSetting(group) {
+            MachineSettingCard(setting: setting) {
+                showSetting = false
+                editSetting = true
+            } onHide: {
+                withAnimation(CardMotion.shrink) {
+                    showSetting = false
+                    setting.showInLogger = false
+                }
+                try? context.save()
+            } onClosed: { showSetting = false }
+        }
+        if editSetting, let setting = bannerSetting(group) {
+            MachineSettingEditCard(setting: setting) { editSetting = false }
+        }
+    }
+
+    /// The banner under the header. It steps away once the planned sets are logged: the two big
+    /// pills need the room.
+    private func bannerSetting(_ group: ExerciseGroup) -> MachineSetting? {
+        guard !isPast, !plannedDone(group),
+              let setting = exercise.machineSetting(gymID: workout.gymID), setting.showInLogger else { return nil }
+        return setting
+    }
+
+    private var settingNote: String {
+        guard let gym = workout.gymName, !gym.isEmpty else { return "Show the next time this machine is used." }
+        return "Show the next time this machine is used at \(gym)."
+    }
 
     /// Opened from a finished workout's Edit mode (History) to fix its sets.
     private var isPast: Bool { !workout.isActive }
@@ -872,11 +926,10 @@ struct ExerciseLogView: View {
         SetLine(number: workingSetNumber(index, in: group.sets), set: set, columns: .logger,
                 isRecord: set.persistentModelID == record?.persistentModelID) {
             // A set with a note shows the filled comment icon in Accent.
-            IconButton(set.notes.isEmpty ? .commentAdd : .comment, size: 24, label: "Note") {
-                noteText = set.notes
+            IconButton(set.hasNote ? .comment : .commentAdd, size: 24, label: "Note") {
                 noteSet = set
             }
-            .foregroundStyle(set.notes.isEmpty ? Theme.ink : Theme.accent)
+            .foregroundStyle(set.hasNote ? Theme.accent : Theme.ink)
         }
         // Gorm (28 Dec): the set being edited sits on a sage plate with 8 pt of room around it.
         .background {

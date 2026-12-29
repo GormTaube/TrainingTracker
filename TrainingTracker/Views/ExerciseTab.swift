@@ -234,6 +234,7 @@ struct ExerciseDetailView: View {
     @State private var variantName: String?
     @State private var showEdit = false
     @State private var confirm: ClearKind?
+    @State private var span: MeasurementDetailView.Span = .year
 
     enum ClearKind: String, Identifiable {
         /// delete: the exercise itself, with every set logged on it (28 Dec run-through).
@@ -249,6 +250,41 @@ struct ExerciseDetailView: View {
 
     private var sets: [SetEntry] {
         exercise.sets.filter { $0.workout?.isActive == false && $0.isDone && $0.variant?.name == variantName }
+    }
+
+    /// "1 setting saved" and the latest one's gym and day; one opens straight away, several
+    /// open the list.
+    private var machineSettingsRow: some View {
+        let saved = exercise.savedSettings
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("Machine settings").type(.rounded(12)).padding(.top, 32)
+            NavigationLink {
+                if saved.count == 1, let only = saved.first { MachineSettingView(setting: only) }
+                else { MachineSettingsView(exercise: exercise) }
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 0) {
+                        Text(saved.count == 1 ? "1 setting saved" : "\(saved.count) settings saved").type(.mono(16))
+                        Spacer(minLength: 8)
+                        IconView(.arrowRight, size: 24)
+                    }
+                    .frame(height: 24)
+                    if let latest = saved.first {
+                        Text([latest.gymName ?? "", latest.updatedAt.werksShort].filter { !$0.isEmpty }.joined(separator: ", "))
+                            .type(.rounded(12))
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 12)
+        }
+    }
+
+    private func chartDays(_ days: [Day]) -> [Day] {
+        guard let length = span.days,
+              let from = Calendar.current.date(byAdding: .day, value: -length, to: .now) else { return days }
+        return days.filter { $0.date >= from }
     }
 
     /// Training days, newest first.
@@ -287,26 +323,44 @@ struct ExerciseDetailView: View {
                             .padding(.top, 24)
                         }
 
-                        Text("Estimated 1RM")
-                            .type(.rounded(12))
-                            .padding(.top, exercise.variants.isEmpty ? 80 : 40)
-                        OneRMChart(days: days)
+                        // Export "06 Exercise detail 3": the span in the label, changed with the sliders.
+                        HStack(spacing: 0) {
+                            Text("\(span.rawValue), Estimated 1RM").type(.rounded(12))
+                            Spacer(minLength: 8)
+                            Menu {
+                                Picker("Span", selection: $span) {
+                                    ForEach(MeasurementDetailView.Span.allCases) { Text($0.rawValue).tag($0) }
+                                }
+                            } label: {
+                                IconView(.adjust, size: 24)
+                            }
+                            .accessibilityLabel("Change span")
+                        }
+                        .frame(height: 24)
+                        .padding(.top, exercise.variants.isEmpty ? 62 : 22)
+                        OneRMChart(days: chartDays(days))
                             .frame(height: 100)
                             .padding(.top, 12)
                             .padding(.bottom, 26)
                         Hairline()
 
                         Text("Best").type(.rounded(12)).padding(.top, 25)
-                        HStack {
+                        VStack(alignment: .leading, spacing: 8) {
                             if let best, best.estimatedOneRepMax > 0 {
-                                Text("\(best.weightKg.clean)kg x \(best.reps)").type(.mono(16))
-                                Spacer()
-                                Text("EST. 1RM \(best.estimatedOneRepMax.clean)kg").type(.rounded(16))
+                                Text("\(best.weightKg.clean)kg × \(best.reps)").type(.mono(16))
+                                HStack {
+                                    Text("Estimated 1RM").type(.rounded(16))
+                                    Spacer()
+                                    Text("\(best.estimatedOneRepMax.formatted(.number.locale(.werks).precision(.fractionLength(1))))kg")
+                                        .type(.mono(16))
+                                }
                             } else {
                                 Text("No records").type(.rounded(16)).foregroundStyle(Theme.secondaryInk)
                             }
                         }
                         .padding(.top, 16)
+
+                        if !exercise.machineSettings.isEmpty { machineSettingsRow }
 
                         Text("History").type(.rounded(12)).padding(.top, 32)
                         if days.isEmpty {
