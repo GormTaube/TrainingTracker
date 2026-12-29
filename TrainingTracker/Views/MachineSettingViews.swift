@@ -45,7 +45,8 @@ struct NotePictureCard: View {
     var body: some View {
         ZStack {
             Theme.background.opacity(shown || choosing ? 0.7 : 0)
-                .onTapGesture { close() }
+                // A stray tap doesn't throw away what was written: it only puts the keyboard down.
+                .onTapGesture { if untouched { close() } else { focused = false } }
 
             VStack(spacing: 0) {
                 Spacer(minLength: Theme.safeTop)
@@ -214,6 +215,11 @@ struct NotePictureCard: View {
     private func save() {
         onSave(draft.trimmingCharacters(in: .whitespacesAndNewlines), change, setting)
         close()
+    }
+
+    private var untouched: Bool {
+        guard case .keep = change else { return false }
+        return draft == text && setting == isSetting
     }
 
     private func show() { withAnimation(CardMotion.open) { shown = true } }

@@ -408,10 +408,13 @@ struct ConfirmCard<Extra: View>: View {
     var accent = false
     /// How far above the card's bottom edge the pill sat (a pill with another one under it).
     var pillLift: CGFloat = 0
+    var cancel = "Cancel"
     /// Options between the message and the buttons (start day, first workout ...).
     @ViewBuilder var extra: () -> Extra
     var onConfirm: () -> Void
     var onCancel: () -> Void
+    /// Tapping outside does what the outlined pill does, unless this is set.
+    var onOutside: (() -> Void)? = nil
 
     @State private var shown = false
 
@@ -422,7 +425,7 @@ struct ConfirmCard<Extra: View>: View {
         ZStack(alignment: .bottom) {
             Theme.background.opacity(shown ? 0.7 : 0)
                 .ignoresSafeArea()
-                .onTapGesture { close(then: onCancel) }
+                .onTapGesture { close(then: onOutside ?? onCancel) }
             PillCover(shown: shown)
 
             VStack(spacing: 16) {
@@ -442,7 +445,7 @@ struct ConfirmCard<Extra: View>: View {
                                             : CardPillStyle())
                         .padding(.top, 32)
                         .buildIn(2, shown: shown)
-                    Button("Cancel") { close(then: onCancel) }
+                    Button(cancel) { close(then: onCancel) }
                         .buttonStyle(CardPillStyle(foreground: ink, outlined: true))
                         .padding(.top, 8)
                         .buildIn(3, shown: shown)
@@ -493,9 +496,12 @@ struct PillCover: View {
 
 extension ConfirmCard where Extra == EmptyView {
     init(title: String, message: String, action: String, fromPill: Bool = false, accent: Bool = false,
-         pillLift: CGFloat = 0, onConfirm: @escaping () -> Void, onCancel: @escaping () -> Void) {
+         pillLift: CGFloat = 0, cancel: String = "Cancel",
+         onConfirm: @escaping () -> Void, onCancel: @escaping () -> Void,
+         onOutside: (() -> Void)? = nil) {
         self.init(title: title, message: message, action: action, fromPill: fromPill, accent: accent,
-                  pillLift: pillLift, extra: { EmptyView() }, onConfirm: onConfirm, onCancel: onCancel)
+                  pillLift: pillLift, cancel: cancel, extra: { EmptyView() }, onConfirm: onConfirm, onCancel: onCancel,
+                  onOutside: onOutside)
     }
 }
 

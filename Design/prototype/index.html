@@ -281,7 +281,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.hp{top:780px;height:56px;border-radius:28px}.pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v116 · 29 Dec 10:10).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v117 · 29 Dec 12:09).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>addEventListener('error',e=>{if(document.querySelector('#phone .scr')||document.getElementById('perr'))return;const d=document.createElement('div');d.id='perr';d.style.cssText='position:fixed;left:16px;right:16px;top:80px;z-index:99;font:14px/20px monospace;color:#2b2d2c;background:#e6e5e3;padding:16px';d.textContent='The prototype did not start. Send Claude this line: '+e.message+' ('+e.lineno+')';document.body.appendChild(d);});</script>
@@ -781,17 +781,20 @@ function exDetail(){const [c,k]=S.ex,name=LIB[c][k][0],vn=LIB[c][k][1]?VARIANT[n
  ${ML.length?t('r12',17,532,'Machine settings')+`<button class="a" data-act="msets" style="left:0;top:552px;width:393px;height:52px;text-align:left">${t('m16',17,8,ML.length+(ML.length>1?' settings saved':' setting saved'))}${icon('arrow-right',353,4,24)}${t('r12',17,32,(ML[0].gym?esc(ML[0].gym)+', ':'')+ML[0].d)}</button>`:''}
  ${t('r12',17,hy,'History')}${hist}</div></div></div></div>`;}
 /* Edit card: grows out of the pencil like the aim card (06 Exercise detail 2 edit mode) */
-function editLayer(){const [c,k]=S.ex,name=LIB[c][k][0],vn=LIB[c][k][1]?VARIANT[name]:null;
+const exName=()=>LIB[S.ex[0]][S.ex[1]][0],edStep0=()=>(S.exSteps||{})[exName()]||exStepOf(exName()),edChanged=()=>S.ed&&(S.ed.step!==edStep0()||S.ed.del);
+function edApply(){const n=exName();S.exSteps={...S.exSteps,[n]:S.ed.step};if(S.ed.del){LIB[S.ex[0]][S.ex[1]][1]=0;S.exv=0;}S.ed=null;}
+function edGuard(go){if(!edChanged()){S.ed=null;closeLayer('editOpen',go);return;}const n=()=>go&&go();askSave((S.ed.del?VARIANT[exName()]+' is removed, and the 12 sets logged with it move to Standard. ':'')+'The changes to '+exName()+' aren\u2019t saved yet.',()=>{edApply();render();n();},()=>{S.ed=null;render();n();},()=>setTimeout(()=>openLayer('editOpen'),0));}
+function editLayer(){const [c,k]=S.ex,name=LIB[c][k][0],vn=LIB[c][k][1]&&!(S.ed&&S.ed.del)?VARIANT[name]:null;
  const vars=['Standard'].concat(vn?[vn]:[]);
  return `<div id="el" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeedit"></div>
  <div class="ghost">${icon('edit',0,0,40)}</div>
  <div class="plate"><div class="inner">
  ${st(0,ibtn('close',301,20,40,'closeedit','Close'))}${st(1,t('m16',32,32,'Edit')+t('m16',32,52,name.toUpperCase()))}
  ${st(2,t('r12',32,101,'Variants')+vars.map((v,i)=>t('m16',32,129+40*i,v)+(i?ibtn('delete',305,125+40*i,24,'varask:'+v,'Delete variant'):'')).join('')+`<button class="a" data-act="newvar" style="left:32px;top:${129+40*vars.length}px;width:120px;height:24px">${icon('plus',0,0,16)}${t('r16',22,0,'Add')}</button>`)}
- ${st(3,t('r12',32,253,'Weight step')+t('m16',32,281,fmt1(S.exStep||exStepOf(name)).replace('.0','')+'kg')+ib24('minus',217,269,'stp-','Smaller step')+ib24('plus',289,269,'stp+','Bigger step'))}
+ ${st(3,t('r12',32,253,'Weight step')+t('m16',32,281,fmt1(S.ed?S.ed.step:edStep0())+'kg')+ib24('minus',217,269,'stp-','Smaller step')+ib24('plus',289,269,'stp+','Bigger step'))}
  ${st(4,t('r12',32,333,'Best')+`<button class="a" data-act="exclear:records" style="left:32px;top:353px;width:297px;height:32px">${t('m16',0,8,'Clear records')}${icon('reset',273,4,24)}</button>`)}
  ${st(5,t('r12',32,413,'History')+`<button class="a" data-act="exclear:history" style="left:32px;top:433px;width:297px;height:32px">${t('m16',0,8,'Clear history')}${icon('reset',273,4,24)}</button>`)}
- ${st(6,`<button class="a m16" data-act="closeedit" style="left:32px;top:530px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button><button class="a m16" data-act="exdelask" style="left:32px;top:586px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Delete exercise</button>`)}
+ ${st(6,`<button class="a m16" data-act="exsave" style="left:32px;top:530px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button><button class="a m16" data-act="exdelask" style="left:32px;top:586px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Delete exercise</button>`)}
  </div></div></div>`;}
 /* The app's ConfirmCard: title, message, optional fields, action + outlined Cancel. from:true grows out of the
    48 pt bottom pill (lift: how far that pill sits above the card's edge); accent = Accent plate, paper pill. */
@@ -801,8 +804,8 @@ function askCard(o){const th=textH(o.body),eh=o.extraH||0,b=72+th+(eh?32+eh:0)+3
  const inner=st(0,t('m16',32,32,o.title.toUpperCase()))+st(1,`<div class="a r16" style="left:32px;top:72px;width:297px;line-height:20px;white-space:normal">${o.body}</div>`)
   +(eh?st(2,`<div class="a" style="left:0;top:${72+th+32}px;width:361px;height:${eh}px">${o.extra}</div>`):'')
   +st(2,`<button class="a m16" data-act="${o.act}" style="left:32px;top:${b}px;width:297px;height:48px;border-radius:16px;background:${ink};color:${o.accent?'var(--acc)':'var(--bg)'}">${o.action}</button>`)
-  +st(3,`<button class="a m16" data-act="closeov" style="left:32px;top:${b+56}px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px ${ink};color:${ink}">Cancel</button>`);
- return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>`+(o.from
+  +st(3,`<button class="a m16" data-act="${o.noAct||'closeov'}" style="left:32px;top:${b+56}px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px ${ink};color:${ink}">${o.no||'Cancel'}</button>`);
+ return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="${o.outAct||'closeov'}"></div>`+(o.from
   ?`<div class="pcard" style="--h:${h}px;--lf:${o.lift||0}px;background:${bg};color:${ink}"><div class="in">${inner}</div></div>`
   :`<div class="card rise" style="left:16px;top:${836-h}px;width:361px;height:${h}px;background:${bg};color:${ink}">${inner}</div>`)+`</div>`;}
 /* Use this split (app: SplitPreview.useCard): when it starts and which workout comes first */
@@ -824,7 +827,9 @@ function confirmCard(what){const T=what==='records'?'Clear records':'Clear histo
  ${st(1,`<div class="a r16" style="left:32px;top:72px;width:297px;line-height:20px;white-space:normal">${body}<br><br>Once cleared they can’t be restored.</div>`)}
  ${st(2,`<button class="a m16" data-act="doclear:${what}" style="left:32px;top:206px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Clear</button>`)}${st(3,`<button class="a m16" data-act="closeov" style="left:32px;top:262px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)">Cancel</button>`)}</div></div>`;}
 /* 28 Dec run-through: one sage confirm card for every "are you sure" (same as Clear records) */
-function gCard(){const G=S.gc||{};return askCard({title:G.T,body:G.body,action:G.label,act:G.act,from:G.from,accent:G.from});}
+function gCard(){const G=S.gc||{};return askCard({title:G.T,body:G.body,action:G.label,act:G.act,from:G.from,accent:G.from,no:G.no,noAct:G.noAct,outAct:G.outAct});}
+/* One rule (Gorm, 29 Dec): a page with a Save button changes nothing until Save; leaving with changes asks. Tapping outside stays. */
+function askSave(body,yes,no,out){askG('Save changes?',body,'Save','askyes');Object.assign(S.gc,{no:"Don\u2019t save",noAct:'askno',outAct:'askout',yes,nope:no,out});}
 function askG(T,body,label,act,from){S.gc={T,body,label,act,from};const go=()=>setTimeout(()=>openOv('gcard'),0);if(S.ov)closeOv(go);else if(S.editOpen)closeLayer('editOpen',go);else go();}
 /* Default rest timer: sage card, Mono 32 time between 56 pt − / + in 15 s steps */
 function restCard(){const v=S.restDef||120,mm=Math.floor(v/60)+':'+String(v%60).padStart(2,'0');
@@ -900,10 +905,10 @@ const radio=(on,x,y)=>`<span class="a" style="left:${x}px;top:${y}px;width:24px;
 const xnGet=g=>{if(g.xn&&(g.xn.txt||g.xn.pic))return g.xn;const m=msList(msBase(g.name)).find(m=>m.gym===msGym());return m?{txt:m.txt,pic:m.pic,ms:true}:null;};
 const xnBtn=g=>{const x=xnGet(g),ic=!x?'comment-add':x.txt?'comment':'image';return `<div style="${x?'color:var(--acc)':''}">${ib24(ic,305,11,'note:x','Note for the exercise')}</div>`;};
 function noteCard(){const g=msGym(),txt='Show the next time this machine is used'+(g?' at '+esc(g):'')+'.',two=txt.length>50,h=two?352:340,b=h-80;
- return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div><div class="card drop" style="left:16px;top:${(852-h)/2}px;width:361px;height:${h}px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'ADD NOTES')+ibtn('close',301,20,40,'closeov','Close'))}${st(1,ndField(84,S.noteSet==='x'?'Note for this exercise':'Note for this set'))}
+ return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="dimnote"></div><div class="card drop" style="left:16px;top:${(852-h)/2}px;width:361px;height:${h}px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'ADD NOTES')+ibtn('close',301,20,40,'closeov','Close'))}${st(1,ndField(84,S.noteSet==='x'?'Note for this exercise':'Note for this set'))}
  ${st(2,`<button class="a" id="ndms" data-act="ndms" role="switch" aria-checked="${!!S.nd.ms}" style="left:32px;top:191px;width:297px;height:${two?52:44}px;text-align:left">${radio(S.nd.ms,0,two?20:14)}${t('m16',32,8,'Machine setting')}${t('r12',32,32,txt,'width:252px;white-space:normal;line-height:12px')}</button>`)}
  ${st(3,`<button class="a m16" data-act="savend" style="left:32px;top:${b}px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button>`)}</div></div>`;}
-function msetCard(){const m=S.ms.find(x=>x.id===S.nd.id);return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div><div class="card drop" style="left:16px;top:258px;width:361px;height:336px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,msTitle(m).toUpperCase(),'width:257px;overflow:hidden;text-overflow:ellipsis')+ibtn('close',301,20,40,'closeov','Close'))}${st(1,ndField(84,'Seat, pin, pads, grip'))}
+function msetCard(){const m=S.ms.find(x=>x.id===S.nd.id);return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="dimnote"></div><div class="card drop" style="left:16px;top:258px;width:361px;height:336px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,msTitle(m).toUpperCase(),'width:257px;overflow:hidden;text-overflow:ellipsis')+ibtn('close',301,20,40,'closeov','Close'))}${st(1,ndField(84,'Seat, pin, pads, grip'))}
  ${st(2,`<button class="a m16" data-act="savems" style="left:32px;top:200px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button>`)}${st(3,`<button class="a m16" data-act="closeov" style="left:32px;top:256px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink)">Cancel</button>`)}</div></div>`;}
 function ndSource(){const has=S.nd.pic,B=(y,a,l,o)=>`<button class="a m16" data-act="${a}" style="left:32px;top:${y}px;width:297px;height:48px;border-radius:16px;${o?'box-shadow:inset 0 0 0 1px var(--ink)':'background:var(--ink);color:var(--bg)'}">${l}</button>`;
  return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="ndback"></div><div class="card rise g" style="left:16px;top:484px;width:361px;height:352px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,'PICTURE')+ibtn('close',301,20,40,'ndback','Close'))}${st(1,t('r16',32,72,'Get the seat, pin and pads in the picture, so the setup is easy to repeat.','width:297px;white-space:normal;line-height:20px'))}
@@ -919,8 +924,8 @@ function msOneScr(){const m=S.ms.find(x=>x.id===S.msi);if(!m)return exDetail();c
  ${t('m32',16,144,msText(m),'width:361px;white-space:normal;line-height:32px')}${t('r12',16,y,m.d+(m.gym?', '+esc(m.gym):''))}${m.pic?`<div class="a" style="left:16px;top:${py}px;width:361px;height:361px;border-radius:16px;background:url(${MPIC}) center/cover"></div>`:''}</div></div></div>
  <button class="pill m16" data-act="msdel" style="background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Delete</button></div>`;}
 /* Add notes (04 Workout done 3): sage card at y 192, ADD NOTES + X, bordered field, Save pill */
-function notesCard(){const si=S.noteSet,g=si!=null&&S.w&&S.w.groups[S.cur];const v=((si!=null&&g?g.sets[si].note:S.note)||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
- return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div>
+function notesCard(){const si=S.noteSet,g=si!=null&&S.w&&S.w.groups[S.cur];const v=((si!=null&&g?g.sets[si].note:S.scr==='wdetail'&&S.detail?S.detail.note:S.note)||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="dimnote"></div>
  <div class="card drop" style="left:16px;top:192px;width:361px;height:288px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,si!=null?'SET '+(si+1)+' NOTE':'ADD NOTES')+ibtn('close',301,19,40,'closeov','Close'))}
  ${st(1,`<textarea id="nt" class="r16" placeholder="${si!=null?'Note for this set':'How was the session?'}" style="position:absolute;left:32px;top:83px;width:297px;height:93px;box-sizing:border-box;padding:16px;border:1px solid var(--ink);border-radius:16px;background:transparent;color:var(--ink);caret-color:var(--acc);resize:none;outline:none;font-size:16px;line-height:20px">${v}</textarea>`)}
  ${st(2,`<button class="a m16" data-act="savenote" style="left:32px;top:208px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Save</button>`)}</div></div>`;}
@@ -951,7 +956,7 @@ function summary(w=S.w,detail=false){
   let ny=e+47;if(g.xn&&(g.xn.txt||g.xn.pic)){h+=t('r12',73,ny,(g.xn.txt||'Picture').replace(/</g,'&lt;')+(g.xn.pic?`<span style="position:relative;display:inline-block;width:16px;height:0;margin-left:8px">${icon('image',0,-12,16)}</span>`:''));ny+=23;}dn.forEach((s,k)=>{if(s.note||s.pic){const tx=(k+1)+'. '+(s.note||'Picture').replace(/</g,'&lt;');h+=t('r12',73,ny,tx+(s.pic?`<span style="position:relative;display:inline-block;width:16px;height:0;margin-left:8px">${icon('image',0,-12,16)}</span>`:''));ny+=23;}});h+=`<button class="a" data-act="sx:${g.name}" aria-label="Open ${g.name}" style="left:40px;top:${e-8}px;width:313px;height:${ny-e+8}px"></button>`;e=ny+13;});
  y=e-60+36+32-0;const note=detail?w.note:S.note;if(!detail||note||S.fixW){const ed=!detail||S.fixW;h+=ln(y)+t('r12',48,y+16,'Notes')+`<button class="a" data-act="${ed?'notes':'noop'}" style="left:48px;top:${y+44}px;width:297px;height:16px">${t('r16',0,0,note||'How was the session?')}${ed?icon(note?'comment':'comment-add',281,0,16):''}</button>`;y+=92;}
   h+=ln(y)+tr('r12',345,y+16,'Labor omnia vincit');
- return `<div class="scr">${detail&&S.fixW?hdr('','',ibtn('arrow-left',16,64,40,'fixw','Done')):detail?hdr('',ibtn('edit',337,64,40,'fixw','Edit workout'),ibtn('arrow-left',16,64,40,S.detFrom==='today'?'back:today':S.detFrom==='htotal'?'back:htotal':'back:history','Back')):hdr('Summary',ibtn('close',337,64,40,'closesummary','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60+(S.fixW&&detail?120:0)}px">${h}</div></div>${detail&&S.fixW?'<div style="position:absolute;left:0;top:666px;width:393px;height:186px;pointer-events:none;background:linear-gradient(to bottom,rgba(230,229,227,0) 0,var(--bg) 56px)"></div><button class="pill m16" data-act="fixw" style="top:732px">Save</button><button class="pill m16" data-act="wdelask" style="background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Delete workout</button>':''}</div>`;}
+ return `<div class="scr">${detail&&S.fixW?hdr('','',ibtn('arrow-left',16,64,40,'fixback','Back')):detail?hdr('',ibtn('edit',337,64,40,'fixw','Edit workout'),ibtn('arrow-left',16,64,40,S.detFrom==='today'?'back:today':S.detFrom==='htotal'?'back:htotal':'back:history','Back')):hdr('Summary',ibtn('close',337,64,40,'closesummary','Close'))}<div class="scroll" style="left:0;top:121px;width:393px;height:731px"><div class="rel" style="top:-121px;height:${y+60+(S.fixW&&detail?120:0)}px">${h}</div></div>${detail&&S.fixW?'<div style="position:absolute;left:0;top:666px;width:393px;height:186px;pointer-events:none;background:linear-gradient(to bottom,rgba(230,229,227,0) 0,var(--bg) 56px)"></div><button class="pill m16" data-act="fixw" style="top:732px">Save</button><button class="pill m16" data-act="wdelask" style="background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">Delete workout</button>':''}</div>`;}
 
 // ---------- history / settings / import
 const SHARE=[['Legs',32],['Back',24],['Chest',12],['Shoulders',12],['Biceps',9],['Triceps',7],['Abs',2],['Cardio',2]];
@@ -1075,15 +1080,27 @@ function wPage(){const k=S.meas||0,L=bodyLog(k),e0=L[0],u=MK[k][1],n=wDays().len
  ${t('r12',16,323,SPANS[S.wspan==null?1:S.wspan])}${ib24('adjust',345,309,'wspan','Change span')}${wChart(k,L)}
  ${line(478)}${k===0?infoRow(510,'wcmp','Compare','Progress',n===1?'1 day with pictures':n+' days with pictures'):''}
  ${L.length?t('r12',16,y0,'Logged data')+rows:''}</div></div></div>`;}
-const wChanged=E=>Math.abs(E.v-E.v0)>MK[S.meas||0][2]/2||E.n!==E.n0||POSES.some(p=>!!E.p[p]!==!!E.p0[p])||E.np;
+const wChanged=E=>Math.abs(E.v-E.v0)>MK[S.meas||0][2]/2||E.n!==E.n0||POSES.some(p=>!!E.p[p]!==!!E.p0[p])||E.np||E.d!==E.d0;
+const wCanSave=E=>E.i==null||wChanged(E);
+const wDate=e=>e.l==='Today'?new Date(DAY0):new Date(e.l),wSame=(a,b)=>a.toDateString()===b.toDateString();
+const wDay=ts=>{const d=new Date(ts);if(wSame(d,DAY0))return 'Today';return WD[d.getDay()].slice(0,3)+' '+d.getDate()+' '+MON[d.getMonth()]+(d.getFullYear()!==DAY0.getFullYear()?' '+d.getFullYear():'');};
+/* Date card: pick the day of an entry. Days with an entry are outlined, days ahead can't be picked. */
+function dateCard(){const C=S.dc,D=new Date(C.d),ML=['January','February','March','April','May','June','July','August','September','October','November','December'],first=(new Date(C.y,C.m,1).getDay()+6)%7,n=new Date(C.y,C.m+1,0).getDate(),cw=297/7,last=C.y===DAY0.getFullYear()&&C.m===DAY0.getMonth();
+ const L=bodyLog(S.meas||0).map(e=>wDate(e).toDateString());let g='';
+ for(let d=1;d<=n;d++){const i=first+d-1,x=new Date(C.y,C.m,d),on=wSame(x,D),off=x>DAY0,has=L.includes(x.toDateString());
+  g+=`<button class="a r16" data-act="${off?'noop':'dcd:'+d}" aria-label="${d} ${ML[C.m]}" aria-pressed="${on}" ${off?'disabled':''} style="left:${32+cw*(i%7)+(cw-40)/2}px;top:${144+44*Math.floor(i/7)}px;width:40px;height:40px;border-radius:50%;text-align:center;line-height:40px;${off?'opacity:.3;':''}${on?'background:var(--ink);color:var(--sage)':has?'box-shadow:inset 0 0 0 1px var(--ink)':''}">${d}</button>`;}
+ const inner=st(0,t('m16',32,32,'DATE')+tr('m16',361,32,wDay(C.d)))
+  +st(1,ib24('chevron-left',17,64,'dcm:-1','Previous month')+`<div class="a m16" style="left:0;width:361px;top:76px;text-align:center;pointer-events:none">${ML[C.m]}${C.y!==DAY0.getFullYear()?' '+C.y:''}</div>`+(last?'':ib24('chevron-right',304,64,'dcm:1','Next month'))+['M','T','W','T','F','S','S'].map((l,i)=>`<div class="a r12" style="left:${32+cw*i}px;top:118px;width:${cw}px;text-align:center">${l}</div>`).join(''))
+  +st(2,g)+st(3,`<button class="a m16" data-act="dcok" style="left:32px;top:424px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Use this date</button><button class="a m16" data-act="closeov" style="left:32px;top:480px;width:297px;height:48px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--ink)">Cancel</button>`);
+ return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div><div class="card rise" style="left:16px;top:276px;width:361px;height:560px;background:var(--sage);color:var(--ink)">${inner}</div></div>`;}
 const wSaveCss=on=>on?'var(--ink)':'color-mix(in srgb,var(--ink) 30%,var(--bg))';
-function wEntry(){const k=S.meas||0,E=S.went,ch=wChanged(E),ed=E.i!=null;
+function wEntry(){const k=S.meas||0,E=S.went,ch=wCanSave(E),ed=E.i!=null,hk=ed&&bodyLog(k)[E.i].h;
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:wpage','Back')}${line(120,1)}
- ${t('m16',16,149,'Current '+MK[k][0].toLowerCase())}${t('r12',16,173,ed?bodyLog(k)[E.i].d+(bodyLog(k)[E.i].h?' · Apple Health':''):'Today')}
+ ${t('m16',16,149,'Current '+MK[k][0].toLowerCase())}${t('r12',16,173,wDay(E.d)+(hk?' · Apple Health':''))}${hk?'':`<button class="a" data-act="wdate" aria-label="Change date" style="left:0;top:141px;width:393px;height:52px">${icon('edit',353,14,24)}</button>`}
  ${ibtn('minus',16,217,56,'wv:-1','Less')}<div class="a m64" style="left:72px;top:213px;width:249px;text-align:center"><span class="mval">${mTxt(E.v,k)}</span></div>${ibtn('plus',321,217,56,'wv:1','More')}
  ${t('r12',16,329,'Notes')}<input id="wnote" class="a m16" value="${esc(E.n)}" placeholder="How do you feel today?" aria-label="Notes" style="left:16px;top:345px;width:329px;height:40px;border:0;padding:0;background:none;outline:none;color:var(--ink);caret-color:var(--acc);font-size:16px">${ibtn('comment-add',353,353,24,'wnotef','Write a note')}
  ${k===0?t('r12',16,418,'Progress picture')+wTile(16,446,'Front',E.p.Front)+wTile(144.5,446,'Side',E.p.Side)+wTile(273,446,'Back',E.p.Back):''}
- <button id="wsave" class="pill m16 ht" data-act="wsave" style="top:732px;background:${wSaveCss(ch)}">Save</button><button class="pill m16 ht" data-act="${ed?'wdel':'back:wpage'}" style="background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">${ed?'Delete entry':'Cancel'}</button></div>`;}
+ <button id="wsave" class="pill m16 ht" data-act="wsave" style="top:732px;background:${wSaveCss(ch)}">Save</button><button class="pill m16 ht" data-act="${ed?'wdel':'wcancel'}" style="background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)">${ed?'Delete entry':'Cancel'}</button></div>`;}
 function wSource(){const has=S.went.p[S.wpos];return `<div id="cl" class="layer ${S.layerState||''}"><div class="dimL" data-act="closeov"></div><div class="card rise g" style="left:16px;top:484px;width:361px;height:352px;background:var(--sage);color:var(--ink)">${st(0,t('m16',32,32,S.wpos.toUpperCase()+' PICTURE')+ibtn('close',301,20,40,'closeov','Close'))}
  ${st(1,t('r16',32,72,'Same spot, same light, same distance each time makes the pictures easy to compare.','width:297px;white-space:normal;line-height:20px'))}
  ${st(2,`<button class="a m16" data-act="wcam" style="left:32px;top:156px;width:297px;height:48px;border-radius:16px;background:var(--ink);color:var(--bg)">Take picture</button>
@@ -1132,7 +1149,7 @@ function wCompare(){const P=S.wpose||'Front',x=S.wsplit||141,D=wDays(P),L=D[S.wl
  ${t('r12',16,797,D.length?'Drag the line to compare. Tap a date to pick another day.':'Add pictures when you log your weight.','width:361px;white-space:normal;opacity:.6')}</div>`;}
 {let on=false;const mv=e=>{const b=$('#wcmp');if(!b)return;const r=b.getBoundingClientRect(),x=Math.max(12,Math.min(381,(e.clientX-r.left)*393/r.width));S.wsplit=x;if(!wDays(S.wpose||'Front').length)return;$('#wcl').style.width=x+'px';$('#wcx').style.left=x+'px';};
  ph.addEventListener('pointerdown',e=>{if(e.target.closest('#wcmp')){on=true;mv(e);}});addEventListener('pointermove',e=>{if(on)mv(e);});addEventListener('pointerup',()=>on=false);addEventListener('pointercancel',()=>on=false);
- ph.addEventListener('input',e=>{if(e.target.id==='wnote'&&S.went){S.went.n=e.target.value;const b=$('#wsave');if(b)b.style.background=wSaveCss(wChanged(S.went));}});}
+ ph.addEventListener('input',e=>{if(e.target.id==='wnote'&&S.went){S.went.n=e.target.value;const b=$('#wsave');if(b)b.style.background=wSaveCss(wCanSave(S.went));}});}
 function phNote(){return `<div class="scr">${ibtn('arrow-left',16,64,40,'noop','Back')}${line(120,1)}${t('m16',16,144,'SEATED ROW (CABLE)')}</div><div class="layer in"><div class="dimL"></div>
  <div class="card" style="left:16px;top:192px;width:361px;height:440px;background:var(--sage);color:var(--ink)">${t('m16',32,32,'SET 1 NOTE')}${ibtn('close',301,19,40,'noop','Close')}
  <div class="a r16" style="left:32px;top:83px;width:297px;height:93px;box-sizing:border-box;padding:16px;border:1px solid var(--ink);border-radius:16px;line-height:20px">Seat 4, chest pad 2. Narrow grip.</div>
@@ -1240,7 +1257,7 @@ function renderCore(){
  if(S.editOpen)h+=editLayer();
  if(S.ov&&S.ov.startsWith('clear:'))h+=confirmCard(S.ov.slice(6));
  if(S.ov==='notes')h+=notesCard();if(S.ov==='setnote'&&S.nd)h+=noteCard();if(S.ov==='mset'&&S.nd)h+=msetCard();if(S.ov==='ndpic'&&S.nd)h+=ndSource();if(S.ov==='msopen')h+=msOpenCard();if(S.ov==='msdel')h+=askCard({title:'Delete setting',body:'This machine setting and its picture are removed. Your sets stay.',action:'Delete',act:'msdelyes',accent:true,from:true});
- if(S.ov==='gcard')h+=gCard();
+ if(S.ov==='gcard')h+=gCard();if(S.ov==='wdate')h+=dateCard();
  if(S.ov==='rest')h+=restCard();
  if(S.ov==='splitname')h+=nameCard();
  if(S.ov==='use'&&S.draft)h+=useCard();
@@ -1258,7 +1275,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash"><div class="sh">${HARES}</div>${t('m16',64,224,'<div class="st">WERKS</div>')}${t('r12',64,244,'<div class="st">Labor omnia vincit</div>')}</div>`;
- h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v116 · 29 Dec 10:10${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v117 · 29 Dec 12:09${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1347,12 +1364,16 @@ function act(a){
  case 'sdsex':S.sdF=!S.sdF;render();return;
  case 'sdborn':{S.sdEdit=true;S.sdB=String(S.sdYear||(S.fresh&&!S.hSet?'':1985));const sc=ph.querySelector('.scroll').scrollTop;render();ph.querySelector('.scroll').scrollTop=sc;const i=$('#sdborn');i.focus();i.setSelectionRange(9,9);const end=()=>{if(!S.sdEdit)return;S.sdEdit=false;const y=+S.sdB;if(y>=1920&&y<=new Date().getFullYear()-10)S.sdYear=y;render();};i.addEventListener('blur',end);i.addEventListener('keydown',e=>{if(e.key==='Enter')i.blur();});return;}
  case 'exsearch':S.exSearch=!S.exSearch;S.exq='';render();if(S.exSearch){const q=document.getElementById('exq');if(q)q.focus();}return;
- case 'went':{const k=S.meas||0,L=bodyLog(k),i=v!=null&&v!==''?+v:null,e=i!=null?L[i]:null,x=e?e.v:L[0]?L[0].v:MK[k][3];S.went={i,v:x,v0:x,n:e?e.n:'',n0:e?e.n:'',p:e?{...e.p}:{},p0:e?{...e.p}:{},np:false};morph(true,()=>{S.scr='went';},i==null);return;}
+ case 'went':{const k=S.meas||0,L=bodyLog(k),i=v!=null&&v!==''?+v:null,e=i!=null?L[i]:null,x=e?e.v:L[0]?L[0].v:MK[k][3];S.went={i,v:x,v0:x,n:e?e.n:'',n0:e?e.n:'',p:e?{...e.p}:{},p0:e?{...e.p}:{},np:false};S.went.d=S.went.d0=+(e?wDate(e):DAY0);morph(true,()=>{S.scr='went';},i==null);return;}
  case 'wcmp':S.wl=null;S.wr=0;depth(1,0,()=>{S.scr='wcmp';});return;
  case 'wspan':S.wspan=((S.wspan==null?1:S.wspan)+1)%3;render();return;
  case 'wv':{const q=MK[S.meas||0][2];S.went.v=Math.max(0,Math.round((S.went.v+q*(+v))*10)/10);render();return;}
  case 'wnotef':{const n=$('#wnote');if(n)n.focus();return;}
- case 'wsave':{const E=S.went,L=bodyLog(S.meas||0);if(!wChanged(E))return;if(E.i!=null)Object.assign(L[E.i],{v:E.v,n:E.n,p:E.p});else L.unshift({v:E.v,d:'Today',l:'Today',n:E.n,p:E.p});morph(false,()=>{S.scr='wpage';},E.i==null);return;}
+ case 'wsave':{const E=S.went,L=bodyLog(S.meas||0);if(!wCanSave(E))return;{const D=new Date(E.d),lb=wSame(D,DAY0)?{d:'Today',l:'Today'}:{d:wDay(E.d),l:D.getDate()+' '+MON[D.getMonth()]+' '+D.getFullYear()},o=E.i!=null?L.splice(E.i,1)[0]:{};Object.assign(o,{v:E.v,n:E.n,p:E.p},E.i!=null&&E.d===E.d0?{}:lb);let at=L.findIndex(e=>wDate(e)<=wDate(o));if(E.i!=null&&E.d===E.d0)at=E.i;L.splice(at<0?L.length:at,0,o);}morph(false,()=>{S.scr='wpage';},E.i==null);return;}
+ case 'wdate':{const d=new Date(S.went.d);S.dc={d:S.went.d,y:d.getFullYear(),m:d.getMonth()};openOv('wdate');return;}
+ case 'dcm':{const x=new Date(S.dc.y,S.dc.m+(+v),1);S.dc.y=x.getFullYear();S.dc.m=x.getMonth();render();return;}
+ case 'dcd':S.dc.d=+new Date(S.dc.y,S.dc.m,+v);render();return;
+ case 'dcok':S.went.d=S.dc.d;closeOv(()=>render());return;
  case 'wdel':askG('Delete entry',MK[S.meas||0][0]+' from '+bodyLog(S.meas||0)[S.went.i].d+(bodyLog(S.meas||0)[S.went.i].h?' is removed from WERKS, with its note and pictures. It stays in Apple Health.':' is deleted, with its note and pictures.'),'Delete','wdelyes',true);return;
  case 'wdelyes':closeOv(()=>{bodyLog(S.meas||0).splice(S.went.i,1);morph(false,()=>{S.scr='wpage';},false);});return;
  case 'wsrc':S.wpos=v;openOv('wsrc');return;
@@ -1403,16 +1424,18 @@ function act(a){
  case 'nxk':S.nx.k=+v;render();return;
  case 'nxr':S.nx.rest=Math.max(0,Math.min(600,S.nx.rest+(+v)));render();return;
  case 'nxs':{const L=[0.5,1,1.25,2,2.5,5,10];let i=L.indexOf(S.nx.step);i=Math.max(0,Math.min(L.length-1,i+(+v)));S.nx.step=L[i];render();return;}
- case 'newvar':closeLayer('editOpen',()=>depth(1,0,()=>{S.scr='newvar';}));return;
+ case 'newvar':edGuard(()=>depth(1,0,()=>{S.scr='newvar';}));return;
  case 'nvside':S.nvSide=S.nvSide===false;render();return;
- case 'varask':askG('Delete variant',v+' is removed. The 12 sets logged with it move to Standard.','Delete','closeov');return;
+ case 'varask':S.ed.del=true;render();return;
+ case 'exsave':if(S.ed.del){askG('Delete variant',VARIANT[exName()]+' is removed. The 12 sets logged with it move to Standard.','Delete','askyes');Object.assign(S.gc,{noAct:'askout',outAct:'askout',yes:()=>{edApply();render();},out:()=>setTimeout(()=>openLayer('editOpen'),0)});return;}edApply();closeLayer('editOpen');return;
  case 'exdelask':askG('Delete exercise','This will remove the exercise, its variants and every set logged on it, also from plans.<br><br>Once deleted it can’t be restored.','Delete','exdelok');return;
  case 'exdelok':closeOv(()=>{S.ov=null;depth(-1,0,()=>{S.scr='exercises';});});return;
  case 'gymdelask':askG('Delete gym',esc(S.gyms[S.ge].n)+' and its plates, steps and exercises are deleted. Workouts done there stay in History.','Delete','gymdelok');return;
  case 'gymdelok':closeOv(()=>{S.ov=null;act('gdel');});return;
  case 'discardask':{const n=S.w.groups.reduce((a,g)=>a+g.sets.filter(x=>x.done).length,0);askG('Discard workout','The '+n+' logged '+(n===1?'set is':'sets are')+' deleted. Nothing is saved to History or Apple Health.','Discard','discardok');return;}
  case 'discardok':closeOv(()=>{S.ov=null;S.w=null;S.scr='today';S.rest={end:0,paused:null};render();});return;
- case 'fixw':S.fixW=!S.fixW;render();return;
+ case 'fixw':S.fixW=!S.fixW;S.fix0=S.detail.note||'';render();return;
+ case 'fixback':if((S.detail.note||'')!==S.fix0){askSave('The changes to this workout aren\u2019t saved yet.',()=>{S.fixW=false;render();},()=>{S.detail.note=S.fix0;S.fixW=false;render();});return;}S.fixW=false;render();return;
  case 'wdelask':{const n=S.detail.groups.reduce((a,g)=>a+g.sets.filter(x=>x.done).length,0);askG('Delete workout','This workout and its '+n+' sets are deleted from History and your records. It stays in Apple Health if it was saved there.','Delete','wdelok');return;}
  case 'wdelok':closeOv(()=>{S.ov=null;const i=S.log.indexOf(S.detail);if(i>=0)S.log.splice(i,1);S.fixW=false;depth(-1,0,()=>{S.scr=S.detFrom||'history';});});return;
  case 'tog':{S.imp.on[+v]=!S.imp.on[+v];const b=ph.querySelector(`[data-act="tog:${v}"] .tg`);if(b){b.classList.toggle('on',!!S.imp.on[+v]);$('#mc').textContent=S.imp.on.filter(Boolean).length+20;return;}break;}
@@ -1433,9 +1456,9 @@ function act(a){
  case 'mysplit':openDraft('m',+v);depth(1,0,()=>{S.scr='split';});return;
  case 'dcad':{const D=S.draft,i=CADS.findIndex(c=>c[0]===D.c);D.c=CADS[(i+1)%CADS.length][0];render();return;}
  case 'dw':S.ptgt='draft';S.pw=+v;S.pix=null;depth(1,0,()=>{S.scr='pwork';});return;
- case 'dname':S.nameThen=v;openOv('splitname');setTimeout(()=>{const n=$('#sn');if(n){n.focus();n.select();}},350);return;
+ case 'dname':S.leave=false;S.nameThen=v;openOv('splitname');setTimeout(()=>{const n=$('#sn');if(n){n.focus();n.select();}},350);return;
  case 'dsave':{const D=S.draft,inp=$('#sn'),nm=(inp&&inp.value.trim())||(D.from==='m'?D.n:'My '+D.n),sp={n:nm,split:D.split,c:D.c,w:dcopy(D.w)};if(D.from==='m')S.mine[D.k]=sp;else{S.mine.push(sp);D.from='m';D.k=S.mine.length-1;}D.n=nm;D.sig=dsig(D);
-  if(S.nameThen==='use'){closeOv(()=>setTimeout(()=>askUse(false),0));}else closeOv(()=>render());return;}
+  if(S.nameThen==='use'){closeOv(()=>setTimeout(()=>askUse(false),0));}else if(S.leave){S.leave=false;closeOv(()=>{S.ov=null;depth(-1,0,()=>{S.draft=null;S.scr='plan';});});}else closeOv(()=>render());return;}
  case 'dmdel':askG('Remove from my splits',esc(S.draft.n)+' is removed. Your current plan and logged workouts stay.','Remove','dmdelok',true);return;
  case 'dmdelok':closeOv(()=>{S.mine.splice(S.draft.k,1);S.draft=null;depth(-1,0,()=>{S.scr='plan';});});return;
  case 'padex':S.pkFor=true;openPicker();return;
@@ -1468,7 +1491,7 @@ function act(a){
  case 'dadd':S.ptgt='draft';S.draft.w.push({n:'',it:[]});S.pw=S.draft.w.length-1;S.pix=null;depth(1,0,()=>{S.scr='pwork';});focusName();return;
  case 'pix':S.pix=S.pix===+v?null:+v;render();return;
  case 'pim-':case 'pim+':{const x=(S.ptgt==='draft'?S.draft:S.plan).w[S.pw].it[+v];if(k==='pim+')x.m=Math.max(x.m||0,x.r)+1;else x.m=(x.m||0)-1<=x.r?0:x.m-1;render();return;}
- case 'stp-':case 'stp+':{const L=[0.5,1,1.25,2,2.5,5,10],[c0,k0]=S.ex,nm=LIB[c0][k0][0],cur=S.exStep||exStepOf(nm);let i=L.findIndex(x=>x>=cur);i=Math.min(L.length-1,Math.max(0,i+(k==='stp+'?1:-1)));S.exStep=L[i];const keep=$('#el');render();return;}
+ case 'stp-':case 'stp+':{const L=[0.5,1,1.25,2,2.5,5,10],[c0,k0]=S.ex,nm=LIB[c0][k0][0],cur=S.ed.step;let i=L.findIndex(x=>x>=cur);i=Math.min(L.length-1,Math.max(0,i+(k==='stp+'?1:-1)));S.ed.step=L[i];const keep=$('#el');render();return;}
  case 'pis-':case 'pis+':case 'pir-':case 'pir+':{const x=(S.ptgt==='draft'?S.draft:S.plan).w[S.pw].it[+v],d=k.endsWith('+')?1:-1;if(k.startsWith('pis'))x.s=Math.max(1,x.s+d);else x.r=Math.max(1,x.r+d);render();return;}
  case 'pstart':{const P=S.plan,w0=pnext(P),G=S.gym!=null&&S.gyms?S.gyms[S.gym]:null,sw=[];
   const w=G&&G.home?{...w0,it:w0.it.map(x=>{const to=HOMESWAP[x.e];if(!to)return x;sw.push(x.e+' → '+to);return {...x,e:to};})}:w0;
@@ -1476,9 +1499,9 @@ function act(a){
  case 'xgrp':grpToggle(v,'xopen');return;
  case 'xex':S.exFrom=null;depth(1,0,()=>{S.ex=[v,+w];S.exv=0;S.lastChart=null;S.scr='exdetail';});return;
  case 'exv':S.exv=+v;render();return;
- case 'exedit':openLayer('editOpen');return;
- case 'closeedit':closeLayer('editOpen');return;
- case 'exclear':closeLayer('editOpen',()=>setTimeout(()=>openOv('clear:'+v),0));return;
+ case 'exedit':S.ed={step:edStep0(),del:false};openLayer('editOpen');return;
+ case 'closeedit':edGuard();return;
+ case 'exclear':edGuard(()=>setTimeout(()=>openOv('clear:'+v),0));return;
  case 'doclear':{const n=LIB[S.ex[0]][S.ex[1]][0];S.cleared[n]=S.cleared[n]||{};S.cleared[n][v]=true;closeOv();return;}
  case 'closeov':if(S.ov){closeOv();return;}break;
  case 'sx':{const base=v.split(' · ')[0],vn=v.split(' · ')[1];let hit=null;Object.keys(LIB).forEach(c=>LIB[c].forEach(([n],k)=>{if(n===base)hit=[c,k];}));if(!hit)return;S.exFrom=S.scr;depth(1,0,()=>{S.ex=hit;S.exv=vn?1:0;S.lastChart=null;S.scr='exdetail';});return;}
@@ -1487,7 +1510,14 @@ function act(a){
  case 'caltoday':calToday();return;
  case 'cald':if(performance.now()-CALSW<350)return;calChange(()=>{S.cal.s={y:S.cal.y,m:S.cal.m,d:+v};},0);return;
  case 'hex':S.exFrom=null;depth(1,0,()=>{S.scr='exercises';});return;
- case 'back':if(v==='wpage'&&S.scr==='went'){morph(false,()=>{S.scr='wpage';},S.went.i==null);return;}if(S.scr==='pwork'){const P=S.ptgt==='draft'?S.draft:S.plan,w=P&&P.w[S.pw];if(w&&!w.n.trim())w.n='Workout '+(S.pw+1);}if(S.scr==='pedit'){pfinish();if(!S.plan.n.trim())S.plan.n=S.plan.split;}if(v==='plan'&&S.scr==='split')S.draft=null;if(v==='exercises'&&S.scr==='exdetail'&&S.exFrom){const back=S.exFrom;S.exFrom=null;depth(-1,0,()=>{S.scr=back;});return;}if(v==='today'&&S.scr==='wdetail'){depth(-1,0,()=>{S.scr='today';});return;}if(v==='history'&&S.scr==='exercises'){depth(-1,0,()=>{S.scr='history';});return;}if(v==='exercises'&&S.scr==='exdetail'){depth(-1,0,()=>{S.scr='exercises';});return;}if(!v&&S.scr==='logger'){const gi=S.cur;depth(-1,gi,()=>{S.scr='workout';});return;}if(DEEP[S.scr]){const to=v||'workout';depth(-1,0,()=>{S.scr=to;});return;}S.scr=v||'workout';break;
+ case 'askyes':{const f=S.gc.yes;closeOv(()=>{S.ov=null;f();});return;}
+ case 'askno':{const f=S.gc.nope;closeOv(()=>{S.ov=null;f();});return;}
+ case 'askout':{const f=S.gc.out;closeOv(()=>{S.ov=null;f&&f();});return;}
+ case 'dimnote':{const n=$('#nt');if(n&&(n.value!==n.defaultValue||(S.nd&&S.nd.kept))){n.blur();return;}act('closeov');return;}
+ case 'wcancel':morph(false,()=>{S.scr='wpage';},S.went.i==null);return;
+ case 'back':if(v==='wpage'&&S.scr==='went'){if(wChanged(S.went)){const m=MK[S.meas||0][0];askSave('The changes to this '+(S.went.i==null?'entry':m.toLowerCase()+' entry')+' aren\u2019t saved yet.',()=>act('wsave'),()=>act('wcancel'));return;}act('wcancel');return;}
+  if(v==='plan'&&S.scr==='split'&&dEdited()){askSave('The changes to '+esc(S.draft.n)+' aren\u2019t saved yet.',()=>{act('dname:save');S.leave=true;},()=>depth(-1,0,()=>{S.draft=null;S.scr='plan';}));return;}
+  if(S.scr==='pwork'){const P=S.ptgt==='draft'?S.draft:S.plan,w=P&&P.w[S.pw];if(w&&!w.n.trim()&&!w.it.length&&P.w.length>1){depth(-1,0,()=>{P.w.splice(S.pw,1);S.scr=v;});return;}}if(S.scr==='pwork'){const P=S.ptgt==='draft'?S.draft:S.plan,w=P&&P.w[S.pw];if(w&&!w.n.trim())w.n='Workout '+(S.pw+1);}if(S.scr==='pedit'){pfinish();if(!S.plan.n.trim())S.plan.n=S.plan.split;}if(v==='plan'&&S.scr==='split')S.draft=null;if(v==='exercises'&&S.scr==='exdetail'&&S.exFrom){const back=S.exFrom;S.exFrom=null;depth(-1,0,()=>{S.scr=back;});return;}if(v==='today'&&S.scr==='wdetail'){depth(-1,0,()=>{S.scr='today';});return;}if(v==='history'&&S.scr==='exercises'){depth(-1,0,()=>{S.scr='history';});return;}if(v==='exercises'&&S.scr==='exdetail'){depth(-1,0,()=>{S.scr='exercises';});return;}if(!v&&S.scr==='logger'){const gi=S.cur;depth(-1,gi,()=>{S.scr='workout';});return;}if(DEEP[S.scr]){const to=v||'workout';depth(-1,0,()=>{S.scr=to;});return;}S.scr=v||'workout';break;
  case 'log':depth(1,+v,()=>{S.cur=+v;S.scr='logger';const g=S.w.groups[S.cur],f=g.sets.find(s=>!s.done)||g.sets[g.sets.length-1];if(f){S.weight=f.w;S.reps=f.r;}});return;
  case 'w-':S.weight=lbOn()?Math.max(0,Math.round(S.weight/0.45359237)-5)*0.45359237:Math.max(0,S.weight-2.5);break;
  case 'w+':S.weight=lbOn()?(Math.round(S.weight/0.45359237)+5)*0.45359237:S.weight+2.5;break;
@@ -1547,7 +1577,7 @@ function act(a){
  case 'tadd':{const d=+v,l=restLeft();if(S.rest.paused!=null)S.rest.paused=Math.max(0,l+d);else if(l>0)S.rest.end=now()+Math.max(0,l+d);else if(d>0)S.rest.end=now()+d;break;}
  case 'note':{const g=S.w.groups[S.cur];S.noteSet=v==='x'?'x':+v;const x=v==='x'?(xnGet(g)||{ms:true}):g.sets[+v];S.nd={src:'setnote',txt:x.note||x.txt||'',pic:x.pic||0,ms:!!x.ms};openOv('setnote');ndFocus();return;}
  case 'ndms':{ndKeep();S.nd.ms=!S.nd.ms;const b=$('#ndms');b.setAttribute('aria-checked',S.nd.ms);b.querySelector('span').style.borderWidth=S.nd.ms?'8px':'1px';return;}
- case 'ndpic':ndKeep();closeOv(()=>setTimeout(()=>openOv('ndpic'),0));return;
+ case 'ndpic':ndKeep();S.nd.kept=true;closeOv(()=>setTimeout(()=>openOv('ndpic'),0));return;
  case 'ndset':S.nd.pic=+v;closeOv(()=>setTimeout(()=>{openOv(S.nd.src);ndFocus();},0));return;
  case 'ndback':closeOv(()=>setTimeout(()=>{openOv(S.nd.src);ndFocus();},0));return;
  case 'savend':{ndKeep();const G=S.w.groups[S.cur],x=S.noteSet==='x'?(G.xn=Object.assign({},xnGet(G))):G.sets[S.noteSet],n=S.nd,was=!!msShown(),wasMs=x.ms,ex=msBase(S.w.groups[S.cur].name),gym=msGym();n.txt=n.txt.trim();x.note=x.txt=n.txt;x.pic=n.pic;x.ms=n.ms&&!!(n.txt||n.pic);
@@ -1564,7 +1594,7 @@ function act(a){
  case 'msdel':openOv('msdel');return;
  case 'msdelyes':closeOv(()=>depth(-1,0,()=>{S.ms=S.ms.filter(m=>m.id!==S.msi);S.scr=msList(S.msx).length?'msets':'exdetail';}));return;
  case 'notes':S.noteSet=null;openOv('notes');setTimeout(()=>{const n=$('#nt');if(n)n.focus();},350);return;
- case 'savenote':{const n=$('#nt'),val=n?n.value.trim():'';if(S.noteSet!=null){S.w.groups[S.cur].sets[S.noteSet].note=val;S.noteSet=null;closeOv(()=>render());}else{S.note=val;closeOv();}return;}
+ case 'savenote':{const n=$('#nt'),val=n?n.value.trim():'';if(S.noteSet!=null){S.w.groups[S.cur].sets[S.noteSet].note=val;S.noteSet=null;closeOv(()=>render());}else{if(S.scr==='wdetail'&&S.detail)S.detail.note=val;else S.note=val;closeOv();}return;}
  case 'closesummary':{const w=S.w;if(w.plan&&S.plan){const i=S.plan.w.findIndex(x=>x.n===w.plan);if(i>=0)S.plan.next=i+1;S.plan.started=true;}{const cats=[...new Set(w.groups.map(g=>g.cat))];w.end=now();w.title='Fri 18 Dec';w.note=S.note;w.groupsText=cats.length>1?cats.slice(0,-1).join(', ')+' and '+cats[cats.length-1]:(cats[0]||'');w.i=S.log.length;S.log.unshift(w);S.log.forEach((l,i)=>l.i=i);}S.history={days:0,ex:w.groups.length,sets:w.groups.reduce((a,g)=>a+g.sets.filter(s=>s.done).length,0)};S.w=null;S.scr='today';S.rest={end:0,paused:null};break;}
  default:return;}
  render();

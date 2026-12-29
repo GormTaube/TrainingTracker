@@ -242,7 +242,8 @@ struct MeasurementChart: View {
 
 /// "11 Tracking 1 - Weight - Clicked ...": "Current weight" + day, the value between 56 pt − / +,
 /// Notes ("How do you feel today?", comment icon), Progress picture tiles (weight only).
-/// Save stays dimmed until something changed; Cancel (or, for a logged entry, Delete entry)
+/// Save is on for a new entry (the same weight as last time counts too, Gorm 29 Dec); for a
+/// logged one it stays dimmed until something changed. The pen changes the day; Cancel (or, for a logged entry, Delete entry)
 /// under it as an outlined pill.
 struct MeasurementEntryView: View {
     let kind: String
@@ -259,6 +260,11 @@ struct MeasurementEntryView: View {
     @State private var value: Double = 0
     @State private var notes = ""
     @State private var original: (value: Double, notes: String) = (0, "")
+    /// The entry's day. A new one is today until another is picked.
+    @State private var day = Date.now
+    @State private var dayChanged = false
+    @State private var pickingDay = false
+    @State private var asking = false
     @State private var loaded = false
     /// New pictures by pose, kept until Save.
     @State private var pending: [Photo.Pose: PhotoStore.Prepared] = [:]
@@ -279,17 +285,31 @@ struct MeasurementEntryView: View {
 
     private var changed: Bool {
         abs(value - original.value) > step / 2 || notes != original.notes || !pending.isEmpty || !removed.isEmpty
+            || dayChanged
     }
+    private var canSave: Bool { entry == nil || changed }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ScreenHeader(leading: { IconButton(.arrowLeft, label: "Back") { close() } }, trailing: { EmptyView() })
+            ScreenHeader(leading: { IconButton(.arrowLeft, label: "Back") { leave() } }, trailing: { EmptyView() })
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Current \(kind.lowercased())").type(.mono(16)).padding(.top, 28)
                         .opacity(shown || fromValue ? 1 : 0)
-                    Text(dayText(entry?.date ?? .now) + (entry?.healthTag ?? "")).type(.rounded(12)).padding(.top, 8)
+                    Text(dayText(day) + (entry?.healthTag ?? "")).type(.rounded(12)).padding(.top, 8)
                         .opacity(shown ? 1 : 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .onTapGesture { if canMove { pickDay() } }
+                        .overlay(alignment: .trailing) {
+                            // One from Apple Health keeps the day it has there.
+                            if canMove {
+                                IconButton(.edit, glyph: 24, label: "Change date") { pickDay() }
+                                    .padding(.trailing, -8)
+                                    .offset(y: -6)
+                                    .opacity(shown ? 1 : 0)
+                            }
+                        }
 
                     valueRow
 
@@ -324,8 +344,8 @@ struct MeasurementEntryView: View {
 
             VStack(spacing: 8) {
                 Button("Save") { save() }
-                    .buttonStyle(PillButtonStyle(background: changed ? Theme.ink : Theme.dimmedInk))
-                    .disabled(!changed)
+                    .buttonStyle(PillButtonStyle(background: canSave ? Theme.ink : Theme.dimmedInk))
+                    .disabled(!canSave)
                 if entry != nil {
                     Button("Delete entry") { deleting = true }
                         .buttonStyle(PillButtonStyle.secondary)
@@ -375,6 +395,34 @@ struct MeasurementEntryView: View {
                     }
                 } onCancel: { deleting = false }
             }
+            if pickingDay {
+                DateCard(day: day, marked: loggedDays) { picked in
+                    let calendar = Calendar.current
+                    guard !calendar.isDate(picked, inSameDayAs: day) else { return }
+                    if let entry, calendar.isDate(picked, inSameDayAs: entry.date) {
+                        day = entry.date
+                        dayChanged = false
+                    } else if calendar.isDateInToday(picked) {
+                        day = .now
+                        dayChanged = entry != nil
+                    } else {
+                        // Noon: the same day also after a change of time zone.
+                        day = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: picked) ?? picked
+                        dayChanged = true
+                    }
+                } onClosed: { pickingDay = false }
+            }
+            if asking {
+                SaveChangesCard(message: entry == nil
+                                    ? "The changes to this entry aren’t saved yet."
+                                    : "The changes to this \(kind.lowercased()) entry aren’t saved yet.") {
+                    asking = false
+                    save()
+                } onDrop: {
+                    asking = false
+                    close()
+                } onStay: { asking = false }
+            }
         }
         .photosPicker(isPresented: $pickerShown, selection: $pickerItem, matching: .images)
         .onChange(of: pickerItem) { _, item in
@@ -395,8 +443,7 @@ struct MeasurementEntryView: View {
             loaded = true
             value = entry?.value ?? all.first(where: { matches($0, kind) })?.value ?? start
             notes = entry?.notes ?? ""
-            // A new entry counts as changed only once the value, note or a picture changes
-            // (export "Clicked Unchanged": Save dimmed).
+            day = entry?.date ?? .now
             original = (value, notes)
             withAnimation(CardMotion.open) { shown = true }
         }
@@ -431,6 +478,23 @@ struct MeasurementEntryView: View {
         .frame(height: 56)
         .padding(.top, shown || !fromValue ? 28 : 26)
         .padding(.bottom, shown || !fromValue ? 0 : 2)
+    }
+
+    private var canMove: Bool { entry?.fromHealth != true }
+
+    private var loggedDays: Set<Date> {
+        Set(all.filter { matches($0, kind) }.map { Calendar.current.startOfDay(for: $0.date) })
+    }
+
+    private func pickDay() {
+        notesFocused = false
+        pickingDay = true
+    }
+
+    /// The back arrow: asks when something would be lost.
+    private func leave() {
+        notesFocused = false
+        if changed { asking = true } else { close() }
     }
 
     /// Back to the page in place, then `then`.
@@ -505,13 +569,14 @@ struct MeasurementEntryView: View {
 
     private func save() {
         let target: BodyMeasurement
-        let newValue = entry == nil || abs(value - original.value) > step / 2
+        let newValue = entry == nil || abs(value - original.value) > step / 2 || dayChanged
         if let entry {
             entry.value = value
             entry.notes = notes
+            if dayChanged { entry.date = day }
             target = entry
         } else {
-            target = BodyMeasurement(date: .now, kind: kind, value: value, unit: unit, notes: notes)
+            target = BodyMeasurement(date: dayChanged ? day : .now, kind: kind, value: value, unit: unit, notes: notes)
             context.insert(target)
         }
         let replaced = removed.union(pending.keys)

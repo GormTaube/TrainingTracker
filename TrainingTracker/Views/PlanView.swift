@@ -334,6 +334,10 @@ struct SplitPreviewView: View {
     @State private var added: PlanWorkout?
     /// Set while the name card is up: true when the split is used after saving.
     @State private var naming: Bool?
+    @State private var asking = false
+    /// Saving from "Save changes?": the page closes once the split has its name.
+    @State private var leaving = false
+    @State private var savedAndLeaving = false
 
     private var saved: Plan? {
         if case .saved(let plan) = source { return plan }
@@ -344,7 +348,9 @@ struct SplitPreviewView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+            ScreenHeader(leading: {
+                IconButton(.arrowLeft, label: "Back") { if edited { asking = true } else { dismiss() } }
+            }, trailing: { EmptyView() })
             ScrollView {
                 if let draft { content(draft) }
             }
@@ -385,8 +391,13 @@ struct SplitPreviewView: View {
                           text: saved?.name ?? "My \(draft?.name ?? "split")",
                           action: "Save", singleLine: true) { name in
                     save(as: name)
+                    savedAndLeaving = leaving
                     if thenUse { tryUse(fromPill: false) }
-                } onClosed: { naming = nil }
+                } onClosed: {
+                    naming = nil
+                    leaving = false
+                    if savedAndLeaving { dismiss() }
+                }
             }
         }
         .overlay {
@@ -402,6 +413,16 @@ struct SplitPreviewView: View {
                     try? context.save()
                     dismiss()
                 } onCancel: { confirmRemove = false }
+            }
+            if asking {
+                SaveChangesCard(message: "The changes to \(draft?.name ?? "this split") aren’t saved yet.") {
+                    asking = false
+                    leaving = true
+                    ask(thenUse: false)
+                } onDrop: {
+                    asking = false
+                    dismiss()
+                } onStay: { asking = false }
             }
         }
         .fullScreenCover(isPresented: $showWizard) {
@@ -1057,6 +1078,17 @@ struct PlanWorkoutView: View {
             renaming = true
         }
         .onDisappear {
+            // Add workout, then straight back: an empty workout would only be in the way on Home.
+            if isNew, workout.items.isEmpty, (workout.plan?.workouts.count ?? 0) > 1,
+               workout.name.trimmingCharacters(in: .whitespaces).isEmpty {
+                let store = context, empty = workout
+                empty.plan = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    store.delete(empty)
+                    try? store.save()
+                }
+                return
+            }
             if workout.name.trimmingCharacters(in: .whitespaces).isEmpty {
                 workout.name = "Workout \((workout.plan?.workouts.count ?? 1))"
             }

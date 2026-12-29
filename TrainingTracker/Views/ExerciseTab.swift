@@ -419,6 +419,10 @@ struct ExerciseDetailView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { if variantName == nil, let startVariant { variantName = startVariant } }
+        // The tab shown was deleted: back to Standard.
+        .onChange(of: exercise.variants.count) {
+            if let variantName, !exercise.variants.contains(where: { $0.name == variantName }) { self.variantName = nil }
+        }
     }
 
     private func tab(_ title: String, _ name: String?) -> some View {
@@ -502,8 +506,13 @@ struct ExerciseEditCard: View {
     @Environment(\.modelContext) private var context
     @State private var expanded = false
     @State private var showNewVariant = false
-    /// The variant whose trash icon was tapped, waiting for the confirm card.
-    @State private var deletingVariant: Variant?
+    /// Changes wait here until Save (Gorm, 29 Dec).
+    @State private var newStep: Double?
+    @State private var removed: Set<PersistentIdentifier> = []
+    @State private var confirmingDelete = false
+    /// Set while "Save changes?" is up: what to do once the card has closed.
+    @State private var asking: Next?
+    private struct Next { let run: () -> Void }
     /// Read so the step redraws when it's saved on the current gym.
     @AppStorage(GymStore.listKey) private var gymsData = Data()
 
@@ -518,10 +527,10 @@ struct ExerciseEditCard: View {
             ZStack(alignment: .topTrailing) {
                 Theme.background.opacity(expanded ? 0.7 : 0)
                     .ignoresSafeArea()
-                    .onTapGesture { close() }
+                    .onTapGesture { leave() }
 
                 ZStack(alignment: .topLeading) {
-                    IconButton(.close, label: "Close") { close() }
+                    IconButton(.close, label: "Close") { leave() }
                         .trailing(20, 20)
                         .buildIn(0, shown: expanded)
                     VStack(alignment: .leading, spacing: 4) {
@@ -535,8 +544,10 @@ struct ExerciseEditCard: View {
                         Text("Variants").type(.rounded(12))
                         VStack(alignment: .leading, spacing: 24) {
                             row("Standard", icon: nil) {}
-                            ForEach(exercise.sortedVariants) { variant in
-                                row(variant.name, icon: .delete) { deletingVariant = variant }
+                            ForEach(exercise.sortedVariants.filter { !removed.contains($0.persistentModelID) }) { variant in
+                                row(variant.name, icon: .delete) {
+                                    withAnimation(.snappy) { _ = removed.insert(variant.persistentModelID) }
+                                }
                             }
                             Button { showNewVariant = true } label: {
                                 HStack(spacing: 6) {
@@ -558,7 +569,7 @@ struct ExerciseEditCard: View {
                         let _ = gymsData
                         Text(GymStore.current.map { "Weight step at \($0.name)" } ?? "Weight step").type(.rounded(12))
                         HStack(spacing: 0) {
-                            Text(exercise.step.oneDecimal + "kg")
+                            Text(shownStep.oneDecimal + "kg")
                                 .type(.mono(16))
                                 .contentTransition(.numericText())
                             Spacer(minLength: 8)
@@ -574,16 +585,18 @@ struct ExerciseEditCard: View {
 
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Best").type(.rounded(12))
-                        row("Clear records", icon: .reset) { close { onClear(.records) } }
+                        row("Clear records", icon: .reset) { leave { onClear(.records) } }
                         Text("History").type(.rounded(12)).padding(.top, 24)
-                        row("Clear history", icon: .reset) { close { onClear(.history) } }
+                        row("Clear history", icon: .reset) { leave { onClear(.history) } }
                     }
                     .at(32, 333)
                     .padding(.trailing, 32)
                     .buildIn(4, shown: expanded)
 
                     VStack(spacing: 8) {
-                        Button("Save") { try? context.save(); close() }
+                        Button("Save") {
+                            if removed.isEmpty { apply(); close() } else { confirmingDelete = true }
+                        }
                             .buttonStyle(CardPillStyle())
                         Button("Delete exercise") { close { onClear(.delete) } }
                             .buttonStyle(CardPillStyle(foreground: Theme.ink, outlined: true))
@@ -608,41 +621,71 @@ struct ExerciseEditCard: View {
         }
         .onAppear { withAnimation(CardMotion.grow) { expanded = true } }
         .overlay {
-            // 28 Dec run-through: the trash icon used to delete at once.
-            if let variant = deletingVariant {
-                let count = variant.sets.count
-                ConfirmCard(title: "Delete variant",
-                            message: count == 0
-                                ? "\(variant.name) is removed from \(exercise.name)."
-                                : "\(variant.name) is removed. The \(count) \(count == 1 ? "set" : "sets") logged with it move to Standard.",
-                            action: "Delete") {
-                    context.delete(variant)
-                    try? context.save()
-                    deletingVariant = nil
-                } onCancel: { deletingVariant = nil }
+            if confirmingDelete {
+                ConfirmCard(title: removed.count == 1 ? "Delete variant" : "Delete variants",
+                            message: removalText, action: "Delete") {
+                    confirmingDelete = false
+                    apply()
+                    close()
+                } onCancel: { confirmingDelete = false }
+            }
+            if let next = asking {
+                SaveChangesCard(message: (removed.isEmpty ? "" : removalText + " ")
+                                    + "The changes to \(exercise.name) aren’t saved yet.") {
+                    asking = nil
+                    apply()
+                    close(then: next.run)
+                } onDrop: {
+                    asking = nil
+                    close(then: next.run)
+                } onStay: { asking = nil }
             }
         }
         .fullScreenCover(isPresented: $showNewVariant) { VariantEditView(exercise: exercise) }
     }
 
+    private var shownStep: Double { newStep ?? exercise.step }
+    private var changed: Bool { abs(shownStep - exercise.step) > 0.001 || !removed.isEmpty }
+
+    private var removalText: String {
+        let gone = exercise.sortedVariants.filter { removed.contains($0.persistentModelID) }
+        let count = gone.reduce(0) { $0 + $1.sets.count }
+        let names = gone.map(\.name).joined(separator: " and ")
+        let first = "\(names) \(gone.count == 1 ? "is" : "are") removed."
+        guard count > 0 else { return first }
+        return first + " The \(count) \(count == 1 ? "set" : "sets") logged with \(gone.count == 1 ? "it" : "them") \(count == 1 ? "moves" : "move") to Standard."
+    }
+
     private func stepBy(_ direction: Int) {
-        let index = steps.firstIndex { $0 >= exercise.step } ?? steps.count - 1
-        let next = min(max(index + direction, 0), steps.count - 1)
-        if GymStore.current != nil {
-            let name = exercise.name
-            withAnimation(.snappy) {
+        let index = steps.firstIndex { $0 >= shownStep } ?? steps.count - 1
+        withAnimation(.snappy) { newStep = steps[min(max(index + direction, 0), steps.count - 1)] }
+    }
+
+    private func apply() {
+        if let step = newStep, abs(step - exercise.step) > 0.001 {
+            if GymStore.current != nil {
+                let name = exercise.name
                 GymStore.updateCurrent { gym in
                     var entry = gym.exercises[name] ?? GymExercise()
-                    entry.step = steps[next]
+                    entry.step = step
                     gym.exercises[name] = entry
                 }
+            } else {
+                exercise.weightIncrement = step
+                exercise.customStep = true
             }
-            return
         }
-        withAnimation(.snappy) {
-            exercise.weightIncrement = steps[next]
-            exercise.customStep = true
+        for variant in exercise.variants where removed.contains(variant.persistentModelID) {
+            context.delete(variant)
         }
+        newStep = nil
+        removed = []
+        try? context.save()
+    }
+
+    /// X, a tap outside or another action: asks first when something would be lost.
+    private func leave(then next: @escaping () -> Void = {}) {
+        if changed { asking = Next(run: next) } else { close(then: next) }
     }
 
     /// Mono 16 label with a 24 pt icon on the right edge.

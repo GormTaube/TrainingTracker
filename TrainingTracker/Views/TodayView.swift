@@ -624,6 +624,9 @@ struct WorkoutSummaryView: View {
     /// Detail page in edit mode: exercise rows open the logger, Delete workout shows.
     @State private var fixing = false
     @State private var confirmDelete = false
+    /// The workout as it was when the pen was tapped, for "Don't save".
+    @State private var before: WorkoutSnapshot?
+    @State private var asking = false
     @Environment(\.modelContext) private var context
 
     /// Saved, Not allowed (switched off in Health), Not connected (never asked), Saving…, Not saved.
@@ -649,13 +652,18 @@ struct WorkoutSummaryView: View {
                     // and Save / Delete workout sit at the bottom.
                     ScreenHeader(leading: {
                         if fixing {
-                            IconButton(.arrowLeft, label: "Done") { withAnimation(CardMotion.open) { fixing = false } }
+                            IconButton(.arrowLeft, label: "Back") {
+                                if before?.differs(from: workout) == true { asking = true } else { stopFixing() }
+                            }
                         } else {
                             BackButton()
                         }
                     }, trailing: {
                         if !fixing {
-                            IconButton(.edit, label: "Edit workout") { withAnimation(CardMotion.open) { fixing = true } }
+                            IconButton(.edit, label: "Edit workout") {
+                                before = WorkoutSnapshot(workout)
+                                withAnimation(CardMotion.open) { fixing = true }
+                            }
                         }
                     })
                 }
@@ -787,7 +795,10 @@ struct WorkoutSummaryView: View {
             if fixing {
                 // Floating pills: the page fades out behind them (BottomFade), never shows through.
                 VStack(spacing: 8) {
-                    Button("Save") { withAnimation(CardMotion.open) { fixing = false } }
+                    Button("Save") {
+                        try? context.save()
+                        stopFixing()
+                    }
                         .buttonStyle(PillButtonStyle())
                     Button("Delete workout") { confirmDelete = true }
                         .buttonStyle(PillButtonStyle.secondary)
@@ -820,6 +831,17 @@ struct WorkoutSummaryView: View {
             if editingNote {
                 NotesCard(text: workout.notes) { workout.notes = $0 } onClosed: { editingNote = false }
             }
+            if asking {
+                SaveChangesCard(message: "The changes to this workout aren’t saved yet.") {
+                    asking = false
+                    try? context.save()
+                    stopFixing()
+                } onDrop: {
+                    asking = false
+                    before?.restore(workout, in: context)
+                    stopFixing()
+                } onStay: { asking = false }
+            }
             if confirmDelete {
                 let count = workout.sets.filter(\.isDone).count
                 ConfirmCard(title: "Delete workout",
@@ -838,6 +860,11 @@ struct WorkoutSummaryView: View {
     }
 
     /// Rounded 16 label, Mono 16 value ending at x 345; rows 24 pt apart.
+    private func stopFixing() {
+        before = nil
+        withAnimation(CardMotion.open) { fixing = false }
+    }
+
     private func totalRow(_ label: String, _ value: String) -> some View {
         HStack(spacing: 0) {
             Text(label).type(.rounded(16))
@@ -950,7 +977,8 @@ struct NotesCard: View {
         ZStack(alignment: .top) {
             Theme.background.opacity(shown ? 0.7 : 0)
                 .ignoresSafeArea()
-                .onTapGesture { close() }
+                // A stray tap doesn't throw away what was written.
+                .onTapGesture { if draft == text { close() } else { focused = false } }
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {
