@@ -47,8 +47,17 @@ struct MeasurementDetailView: View {
 
     @Query(sort: \BodyMeasurement.date, order: .reverse) private var all: [BodyMeasurement]
     @State private var span: Span = .year
-    @State private var adding = false
-    @State private var editing: BodyMeasurement?
+    /// Gorm (29 Dec): the entry form opens in place instead of sliding in as a new page: the
+    /// value glides to the middle between - and +, the rest of the page fades into the form.
+    @State private var form: Form?
+    @State private var formShown = false
+
+    private struct Form: Identifiable {
+        let id = UUID()
+        var entry: BodyMeasurement? = nil
+        /// Opened from the big value (it travels); from a logged row it fades in.
+        var fromValue = false
+    }
 
     private var entries: [BodyMeasurement] { all.filter { matches($0, kind) } }
 
@@ -62,11 +71,29 @@ struct MeasurementDetailView: View {
     }
 
     var body: some View {
+        ZStack(alignment: .top) {
+            page
+                .allowsHitTesting(form == nil)
+            if let form {
+                MeasurementEntryView(kind: kind, unit: unit, entry: form.entry,
+                                     fromValue: form.fromValue, shown: $formShown) {
+                    self.form = nil
+                }
+                .id(form.id)
+            }
+        }
+        .foregroundStyle(Theme.ink)
+        .background(Theme.background.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private var page: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+                .opacity(form == nil ? 1 : 0)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Button { adding = true } label: {
+                    Button { form = Form(fromValue: true) } label: {
                         VStack(alignment: .leading, spacing: 0) {
                             Text("Current \(kind.lowercased())").type(.mono(16))
                             Text(entries.first.map { dayText($0.date) } ?? "Nothing logged yet")
@@ -81,6 +108,8 @@ struct MeasurementDetailView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("Log a new entry")
+                    // The form draws these itself, in the same place, while it's open.
+                    .opacity(form?.fromValue == true ? 0 : 1)
                     .padding(.top, 28)
 
                     HStack(spacing: 0) {
@@ -92,7 +121,11 @@ struct MeasurementDetailView: View {
                             }
                         } label: {
                             IconView(.adjust, size: 24)
+                                // 40 pt to tap, 24 pt drawn, still ending at the margin.
+                                .frame(width: 40, height: 40)
+                                .contentShape(Rectangle())
                         }
+                        .padding(-8)
                         .accessibilityLabel("Change span")
                     }
                     .padding(.top, 52)
@@ -118,7 +151,7 @@ struct MeasurementDetailView: View {
                         Text("Logged data").type(.rounded(12)).padding(.top, 34)
                         LazyVStack(alignment: .leading, spacing: 20) {
                             ForEach(entries) { entry in
-                                Button { editing = entry } label: { row(entry) }
+                                Button { form = Form(entry: entry) } label: { row(entry) }
                                     .buttonStyle(.plain)
                             }
                         }
@@ -128,13 +161,9 @@ struct MeasurementDetailView: View {
                 .padding(.bottom, 40)
             }
             .scrollFade()
+            .opacity(formShown ? 0 : 1)
         }
         .padding(.horizontal, Theme.margin)
-        .foregroundStyle(Theme.ink)
-        .background(Theme.background.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-        .navigationDestination(isPresented: $adding) { MeasurementEntryView(kind: kind, unit: unit) }
-        .navigationDestination(item: $editing) { MeasurementEntryView(kind: kind, unit: unit, entry: $0) }
     }
 
     private func row(_ entry: BodyMeasurement) -> some View {
@@ -146,7 +175,7 @@ struct MeasurementDetailView: View {
             }
             Spacer(minLength: 8)
             HStack(spacing: 16) {
-                if !entry.notes.isEmpty { IconView(.attachment, size: 24) }
+                if !entry.notes.isEmpty { IconView(.comment, size: 24) }
                 if !entry.progressPhotos.isEmpty { IconView(.image, size: 24) }
             }
         }
@@ -219,9 +248,13 @@ struct MeasurementEntryView: View {
     let kind: String
     let unit: String
     var entry: BodyMeasurement? = nil
+    /// The value starts where the page showed it and glides to the middle.
+    var fromValue = false
+    /// Owned by the page, which fades out as this fades in.
+    @Binding var shown: Bool
+    var onClosed: () -> Void
 
     @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
     @Query(sort: \BodyMeasurement.date, order: .reverse) private var all: [BodyMeasurement]
     @State private var value: Double = 0
     @State private var notes = ""
@@ -250,24 +283,17 @@ struct MeasurementEntryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+            ScreenHeader(leading: { IconButton(.arrowLeft, label: "Back") { close() } }, trailing: { EmptyView() })
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Current \(kind.lowercased())").type(.mono(16)).padding(.top, 28)
+                        .opacity(shown || fromValue ? 1 : 0)
                     Text(dayText(entry?.date ?? .now) + (entry?.healthTag ?? "")).type(.rounded(12)).padding(.top, 8)
+                        .opacity(shown ? 1 : 0)
 
-                    HStack(spacing: 0) {
-                        IconButton(.minus, size: 56, label: "Less") { change(-1) }
-                        Spacer(minLength: 0)
-                        Text(measureText(value, unit: unit))
-                            .type(.mono(64))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                        Spacer(minLength: 0)
-                        IconButton(.plus, size: 56, label: "More") { change(1) }
-                    }
-                    .padding(.top, 28)
+                    valueRow
 
+                    VStack(alignment: .leading, spacing: 0) {
                     Text("Notes").type(.rounded(12)).padding(.top, 52)
                     HStack(alignment: .top, spacing: 8) {
                         TextField("", text: $notes,
@@ -287,6 +313,9 @@ struct MeasurementEntryView: View {
                         }
                         .padding(.top, 16)
                     }
+                    }
+                    .opacity(shown ? 1 : 0)
+                    .offset(y: shown ? 0 : 12)
                 }
                 .padding(.bottom, 32)
             }
@@ -301,18 +330,18 @@ struct MeasurementEntryView: View {
                     Button("Delete entry") { deleting = true }
                         .buttonStyle(PillButtonStyle.secondary)
                 } else {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { close() }
                         .buttonStyle(PillButtonStyle.secondary)
                 }
             }
             .padding(.bottom, Theme.bottomInset)
             .hiddenWhileTyping()
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 16)
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)
-        .background(Theme.background.ignoresSafeArea())
         .ignoresSafeArea(.container, edges: .bottom)
-        .toolbar(.hidden, for: .navigationBar)
         .overlay {
             if let pose = choosing {
                 PictureSourceCard(title: "\(pose.title) picture", hasPicture: thumbnail(pose) != nil) {
@@ -335,10 +364,15 @@ struct MeasurementEntryView: View {
                                 : "\(kind) from \(entry.date.werksDay) is deleted, with its note and pictures.",
                             action: "Delete", fromPill: true, accent: true) {
                     deleting = false
-                    BodySync.shared.forget(entry)
-                    context.delete(entry)
-                    try? context.save()
-                    dismiss()
+                    let store = context
+                    // Gone only once the form has closed: it still reads the entry until then.
+                    close {
+                        DispatchQueue.main.async {
+                            BodySync.shared.forget(entry)
+                            store.delete(entry)
+                            try? store.save()
+                        }
+                    }
                 } onCancel: { deleting = false }
             }
         }
@@ -364,6 +398,47 @@ struct MeasurementEntryView: View {
             // A new entry counts as changed only once the value, note or a picture changes
             // (export "Clicked Unchanged": Save dimmed).
             original = (value, notes)
+            withAnimation(CardMotion.open) { shown = true }
+        }
+    }
+
+    /// The value between 56 pt − / +. Closed, it stands where the page has it: at the margin,
+    /// 2 pt higher, with its unit.
+    private var valueRow: some View {
+        ZStack {
+            HStack(spacing: 0) {
+                IconButton(.minus, size: 56, label: "Less") { change(-1) }
+                Spacer(minLength: 0)
+                IconButton(.plus, size: 56, label: "More") { change(1) }
+            }
+            .scaleEffect(x: shown ? 1 : 0.9, y: shown ? 1 : 0.6)
+            .opacity(shown ? 1 : 0)
+            Text(measureText(value, unit: unit))
+                .type(.mono(64))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .overlay(alignment: .trailing) {
+                    Text(unit).type(.mono(64))
+                        .fixedSize()
+                        .alignmentGuide(.trailing) { $0[.leading] }
+                        .opacity(shown ? 0 : 1)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, alignment: shown || !fromValue ? .center : .leading)
+                .opacity(shown || fromValue ? 1 : 0)
+                .allowsHitTesting(false)
+        }
+        .frame(height: 56)
+        .padding(.top, shown || !fromValue ? 28 : 26)
+        .padding(.bottom, shown || !fromValue ? 0 : 2)
+    }
+
+    /// Back to the page in place, then `then`.
+    private func close(then: @escaping () -> Void = {}) {
+        notesFocused = false
+        withAnimation(CardMotion.shrink) { shown = false } completion: {
+            onClosed()
+            then()
         }
     }
 
@@ -449,7 +524,7 @@ struct MeasurementEntryView: View {
         }
         try? context.save()
         if newValue { BodySync.shared.push(target, in: context) }
-        dismiss()
+        close()
     }
 }
 

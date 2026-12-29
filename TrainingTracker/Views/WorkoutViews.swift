@@ -260,9 +260,14 @@ struct WorkoutGroupBlock: View {
                     ForEach(Array(done.enumerated()), id: \.element.persistentModelID) { index, set in
                         SetLine(number: workingSetNumber(index, in: done), set: set, columns: .workout,
                                 isRecord: set.persistentModelID == record?.persistentModelID) {
-                            // Sketch "02 Workout 3 - Comment Added": a set with a note shows the comment icon.
-                            if set.hasNote {
-                                IconView(.comment, size: 24).accessibilityLabel("Has a note")
+                            // Speech bubble = comment, picture icon = images (Gorm, 29 Dec).
+                            HStack(spacing: 8) {
+                                if set.notePhoto != nil {
+                                    IconView(.image, size: 24).accessibilityLabel("Has a picture")
+                                }
+                                if !set.notes.isEmpty {
+                                    IconView(.comment, size: 24).accessibilityLabel("Has a note")
+                                }
                             }
                         }
                     }
@@ -534,7 +539,7 @@ struct ExerciseLogView: View {
     @State private var showAllDone = false
     @MainActor static var askedToEnd: Set<PersistentIdentifier> = []
     @State private var noteSet: SetEntry?
-    /// The machine setting banner opened into its card, and the card behind Update.
+    /// The machine setting banner opened into its card, and the card behind Edit.
     @State private var showSetting = false
     @State private var editSetting = false
 
@@ -547,6 +552,9 @@ struct ExerciseLogView: View {
         let aim = exercise.suggestion(variant: variant, before: workout)
         let kind = exercise.kind
         let previous = exercise.previousSets(variant: variant, before: workout).filter { !$0.isWarmup }
+        let compact = isCompact(group)
+        // On a short screen the plates icon under the crosshair would touch the first compact row.
+        let rowsTop: CGFloat = compact && aim != nil && usesPlates && !stackOn ? 64 : 52
 
         // Figma "02 Today - Workout 1 - Exercis".
         VStack(alignment: .leading, spacing: 0) {
@@ -605,8 +613,8 @@ struct ExerciseLogView: View {
                     .typingDim(typingField != nil)
             }
 
-            // Labels at y 212 and 324, line at 436.
-            VStack(spacing: 28) {
+            // Labels at y 212 and 324, line at 436. Compact: 40 pt rows at 212 and 260, line at 316.
+            VStack(spacing: compact ? 8 : 28) {
                 if kind.usesWeight {
                     // Gorm (27 Dec): lb stacks carry kg and lb labels, but the steps are lb
                     // (20, 23, 27, 30 kg). So kg stays the number, rounded like the stack's label,
@@ -631,6 +639,7 @@ struct ExerciseLogView: View {
                                              * GymSettings.lbStep * GymSettings.kgPerLb : value
                                      }
                                  },
+                                 compact: compact, compactLabel: perSide ? "Per side" : nil,
                                  unit: "kg",
                                  note: lb ? pounds.clean + " lb" : nil,
                                  onUnit: lb || GymSettings.equipment(for: exercise.name) == .machine
@@ -644,21 +653,24 @@ struct ExerciseLogView: View {
                                  active: $typingField,
                                  onCommit: { text in
                                      if let value = Int(text), value >= 0 { reps = value }
-                                 })
+                                 },
+                                 compact: compact)
                 }
                 if kind.usesDistance {
                     StepperField(label: "Distance (m)", value: distance.clean,
                                  onMinus: { distance = max(0, distance - 100) },
-                                 onPlus: { distance += 100 })
+                                 onPlus: { distance += 100 },
+                                 compact: compact, compactLabel: "Metres")
                 }
                 if kind.usesTime {
                     StepperField(label: "Time", value: seconds.minutesSeconds,
                                  onMinus: { seconds = max(0, seconds - 15) },
-                                 onPlus: { seconds += 15 })
+                                 onPlus: { seconds += 15 },
+                                 compact: compact)
                 }
             }
-            .padding(.top, 52)
-            .padding(.bottom, 28)
+            .padding(.top, rowsTop)
+            .padding(.bottom, compact ? 16 : 28)
             }
 
             Hairline()
@@ -728,6 +740,7 @@ struct ExerciseLogView: View {
                     .typingDim(typingField != nil)
             }
         }
+        .animation(.spring(response: 0.5, dampingFraction: 0.86), value: compact)
         .padding(.horizontal, Theme.margin)
         // Tapping anywhere outside the number ends typing (keeps what was typed).
         .background {
@@ -784,10 +797,24 @@ struct ExerciseLogView: View {
 
     private var perSide: Bool { variant?.isPerSide ?? false }
 
+    /// Gorm (29 Dec): with the plates, the machine setting and the extra pill on, the set list
+    /// had no room left. When fewer than three rows would fit, weight and reps shrink to 40 pt
+    /// rows and the banner to one line.
+    private func isCompact(_ group: ExerciseGroup) -> Bool {
+        let kind = exercise.kind
+        let steppers = [kind.usesWeight, kind.usesReps, kind.usesDistance, kind.usesTime].filter { $0 }.count
+        // The list is 311 pt high with two steppers on the 852 pt frame.
+        var list = 311 + UIScreen.main.bounds.height - 852 + CGFloat(2 - steppers) * 112
+        if usesPlates && stackOn { list -= 128 }
+        if bannerSetting(group) != nil { list -= 88 }
+        if plannedDone(group) { list -= 88 }
+        return list < 160
+    }
+
     /// Their own functions: the body is about as much as the type checker takes.
     @ViewBuilder private func settingBanner(_ group: ExerciseGroup) -> some View {
         if let setting = bannerSetting(group) {
-            MachineSettingBanner(setting: setting) {
+            MachineSettingBanner(setting: setting, slim: isCompact(group)) {
                 typingField = nil
                 showSetting = true
             }
@@ -812,13 +839,13 @@ struct ExerciseLogView: View {
             } onClosed: { noteSet = nil }
         }
         if showSetting, let setting = bannerSetting(group) {
-            MachineSettingCard(setting: setting) {
+            MachineSettingCard(setting: setting, slim: isCompact(group)) {
                 showSetting = false
                 editSetting = true
             } onHide: {
                 withAnimation(CardMotion.shrink) {
                     showSetting = false
-                    setting.showInLogger = false
+                    exercise.showsMachineSetting = false
                 }
                 try? context.save()
             } onClosed: { showSetting = false }
@@ -831,8 +858,8 @@ struct ExerciseLogView: View {
     /// The banner under the header. It steps away once the planned sets are logged: the two big
     /// pills need the room.
     private func bannerSetting(_ group: ExerciseGroup) -> MachineSetting? {
-        guard !isPast, !plannedDone(group),
-              let setting = exercise.machineSetting(gymID: workout.gymID), setting.showInLogger else { return nil }
+        guard !isPast, !plannedDone(group), exercise.showsMachineSetting,
+              let setting = exercise.machineSetting(gymID: workout.gymID) else { return nil }
         return setting
     }
 
@@ -925,11 +952,17 @@ struct ExerciseLogView: View {
     private func setRow(_ set: SetEntry, index: Int, group: ExerciseGroup, record: SetEntry?) -> some View {
         SetLine(number: workingSetNumber(index, in: group.sets), set: set, columns: .logger,
                 isRecord: set.persistentModelID == record?.persistentModelID) {
-            // A set with a note shows the filled comment icon in Accent.
-            IconButton(set.hasNote ? .comment : .commentAdd, size: 24, label: "Note") {
-                noteSet = set
+            // Gorm (29 Dec): speech bubble = comment, picture icon = images. Both open the note.
+            HStack(spacing: 8) {
+                if set.notePhoto != nil {
+                    IconButton(.image, size: 24, label: "Picture") { noteSet = set }
+                        .foregroundStyle(Theme.accent)
+                }
+                IconButton(set.notes.isEmpty ? .commentAdd : .comment, size: 24, label: "Note") {
+                    noteSet = set
+                }
+                .foregroundStyle(set.notes.isEmpty ? Theme.ink : Theme.accent)
             }
-            .foregroundStyle(set.hasNote ? Theme.accent : Theme.ink)
         }
         // Gorm (28 Dec): the set being edited sits on a sage plate with 8 pt of room around it.
         .background {
@@ -1135,6 +1168,10 @@ struct StepperField: View {
     /// Gorm (21 Dec): tap the number to type a new one in place: the number stays, with an
     /// Accent cursor at its end, and the rest of the page dims.
     var onCommit: ((String) -> Void)? = nil
+    /// One 40 pt row (label, minus, Mono 32, plus) when the set list needs the height.
+    var compact = false
+    /// Shorter label for the compact row.
+    var compactLabel: String? = nil
     /// Weight only (Gorm, 27 Dec: some stacks step in pounds). The unit of the big number.
     var unit: String? = nil
     /// Small text after the label: the lb on a pound stack ("50 lb"). Tapping it calls onUnit.
@@ -1148,8 +1185,8 @@ struct StepperField: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            HStack(spacing: 8) {
-                Text(label).type(.rounded(16))
+            labelLayout {
+                Text(compact ? compactLabel ?? label : label).type(.rounded(16))
                 if let onUnit {
                     // Tap to switch the stack between kg steps and lb steps for this exercise.
                     Button(action: onUnit) {
@@ -1160,15 +1197,15 @@ struct StepperField: View {
                     .accessibilityHint("Switches between kilogram and pound steps for this exercise")
                 }
             }
-            .at(1)
-            IconButton(.minus, size: 56, label: "Less", action: onMinus)
-                .at(1, 28)
+            .at(1, compact ? (onUnit == nil ? 12 : 4) : 0)
+            IconButton(.minus, size: compact ? 40 : 56, label: "Less", action: onMinus)
+                .at(compact ? 97 : 1, compact ? 0 : 28)
             number
-                .endingAt(269, 24)
-            IconButton(.plus, size: 56, label: "More", action: onPlus)
-                .trailing(0, 28)
+                .endingAt(269, compact ? 4 : 24)
+            IconButton(.plus, size: compact ? 40 : 56, label: "More", action: onPlus)
+                .trailing(0, compact ? 0 : 28)
         }
-        .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: compact ? 40 : 84, maxHeight: compact ? 40 : 84, alignment: .topLeading)
         .typingDim((active?.wrappedValue).map { $0 != label } ?? false)
         .onChange(of: focused) { _, isFocused in
             if !isFocused && editing { commit() }
@@ -1178,16 +1215,23 @@ struct StepperField: View {
         }
     }
 
+    /// The kg / lb switch sits beside the label, or under it in the compact row.
+    private var labelLayout: AnyLayout {
+        compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+    }
+
+    private var numberSize: CGFloat { compact ? 32 : 64 }
+
     @ViewBuilder private var number: some View {
         if editing {
             TextField(value, text: $draft, selection: $selection)
-                .type(.mono(64))
+                .type(.mono(numberSize))
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
                 .keyboardType(keyboard)
                 .tint(Theme.accent)
                 .focused($focused)
-                .frame(width: 220)
+                .frame(width: compact ? 128 : 220)
                 .onSubmit { focused = false }
                 .onAppear { focused = true }
                 .toolbar {
@@ -1198,7 +1242,7 @@ struct StepperField: View {
                 }
         } else {
             Text(value)
-                .type(.mono(64))
+                .type(.mono(numberSize))
                 .monospacedDigit()
                 .minimumScaleFactor(0.5)
                 .contentShape(Rectangle())
@@ -1207,7 +1251,7 @@ struct StepperField: View {
                     draft = value
                     // The cursor goes where the number was tapped (Mono: every character is
                     // the same width, so the tap's x gives the gap between characters).
-                    let width = Self.characterWidth
+                    let width = characterWidth
                     let index = min(value.count, max(0, Int((point.x / width).rounded())))
                     let at = value.index(value.startIndex, offsetBy: index)
                     selection = TextSelection(insertionPoint: at)
@@ -1220,7 +1264,7 @@ struct StepperField: View {
     }
 
     /// SF Mono's advance is 0.6 em, less the style's 2 % tracking: 37.12 pt at 64.
-    static let characterWidth: CGFloat = 64 * 0.6 - 64 * 0.02
+    private var characterWidth: CGFloat { numberSize * 0.58 }
 
     private func commit() {
         let text = draft.trimmingCharacters(in: .whitespaces)

@@ -11,8 +11,6 @@ final class MachineSetting {
     /// Gym.id as text and its name then; nil when saved without a gym.
     var gymID: String?
     var gymName: String?
-    /// Off after "Don't show again"; back on from the exercise page.
-    var showInLogger: Bool = true
     var exercise: Exercise?
     @Relationship(deleteRule: .cascade, inverse: \Photo.machineSetting)
     var photo: Photo?
@@ -123,10 +121,13 @@ extension SetEntry {
             }
             setting.text = text
             setting.updatedAt = .now
-            setting.showInLogger = true
             setting.setPicture(prepared, in: context)
-        } else if wasSetting {
-            own?.showInLogger = false
+            // Ticking it asks for the banner, so it comes back if it was switched off.
+            if !wasSetting { exercise.showsMachineSetting = true }
+        } else if wasSetting, let own {
+            // Unticked: the note stays on the set, the machine setting goes.
+            own.exercise = nil
+            context.delete(own)
         }
     }
 
@@ -139,6 +140,6 @@ extension SetEntry {
     /// This note is what the banner shows (the radio starts ticked).
     var isMachineSetting: Bool {
         guard hasNote, let setting = exercise?.machineSettings.first(where: { $0.gymID == workout?.gymID }) else { return false }
-        return setting.showInLogger && setting.text == notes
+        return setting.text == notes
     }
 }

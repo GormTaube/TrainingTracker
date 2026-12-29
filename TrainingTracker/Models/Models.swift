@@ -64,6 +64,9 @@ final class Exercise {
     /// One per gym (see MachineSetting).
     @Relationship(deleteRule: .cascade, inverse: \MachineSetting.exercise)
     var machineSettings: [MachineSetting] = []
+    /// The logger's banner, for every gym. Off after "Don't show again"; the switch is on the
+    /// exercise's Machine settings page (Gorm, 29 Dec).
+    var showsMachineSetting: Bool = true
     @Relationship(deleteRule: .cascade, inverse: \PlanItem.exercise)
     var planItems: [PlanItem] = []
 

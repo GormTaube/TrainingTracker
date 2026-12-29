@@ -252,16 +252,13 @@ struct ExerciseDetailView: View {
         exercise.sets.filter { $0.workout?.isActive == false && $0.isDone && $0.variant?.name == variantName }
     }
 
-    /// "1 setting saved" and the latest one's gym and day; one opens straight away, several
-    /// open the list.
+    /// "1 setting saved" and the latest one's gym and day; opens the list, where the
+    /// logger switch is.
     private var machineSettingsRow: some View {
         let saved = exercise.savedSettings
         return VStack(alignment: .leading, spacing: 0) {
             Text("Machine settings").type(.rounded(12)).padding(.top, 32)
-            NavigationLink {
-                if saved.count == 1, let only = saved.first { MachineSettingView(setting: only) }
-                else { MachineSettingsView(exercise: exercise) }
-            } label: {
+            NavigationLink { MachineSettingsView(exercise: exercise) } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 0) {
                         Text(saved.count == 1 ? "1 setting saved" : "\(saved.count) settings saved").type(.mono(16))
@@ -333,7 +330,11 @@ struct ExerciseDetailView: View {
                                 }
                             } label: {
                                 IconView(.adjust, size: 24)
+                                    // 40 pt to tap, 24 pt drawn, still ending at the margin.
+                                    .frame(width: 40, height: 40)
+                                    .contentShape(Rectangle())
                             }
+                            .padding(-8)
                             .accessibilityLabel("Change span")
                         }
                         .frame(height: 24)

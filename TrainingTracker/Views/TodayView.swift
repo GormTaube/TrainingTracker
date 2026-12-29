@@ -647,11 +647,16 @@ struct WorkoutSummaryView: View {
             // Set notes (sketch "04 Workout done 4"): "1. Pain in left shoulder",
             // numbered by the set they were added on.
             ForEach(Array(done.enumerated()), id: \.element.persistentModelID) { index, set in
-                if !set.notes.isEmpty {
-                    Text("\(index + 1). \(set.notes)")
-                        .type(.rounded(12))
-                        .padding(.leading, 25)
-                        .padding(.top, 3)
+                if set.hasNote {
+                    HStack(spacing: 8) {
+                        Text(set.notes.isEmpty ? "\(index + 1)." : "\(index + 1). \(set.notes)")
+                            .type(.rounded(12))
+                        if set.notePhoto != nil {
+                            IconView(.image, size: 16).accessibilityLabel("Has a picture")
+                        }
+                    }
+                    .padding(.leading, 25)
+                    .padding(.top, 3)
                 }
             }
         }

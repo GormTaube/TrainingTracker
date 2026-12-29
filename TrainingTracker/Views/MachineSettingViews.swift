@@ -270,11 +270,13 @@ struct SystemCamera: UIViewControllerRepresentable {
 /// page down. Tap to open.
 struct MachineSettingBanner: View {
     let setting: MachineSetting
+    /// One line, 56 pt, when the logger is short of room.
+    var slim = false
     var onOpen: () -> Void
 
     var body: some View {
         Button(action: onOpen) {
-            MachineSettingStrip(setting: setting)
+            MachineSettingStrip(setting: setting, slim: slim)
                 .background(Theme.sage, in: RoundedRectangle(cornerRadius: 16))
                 .contentShape(RoundedRectangle(cornerRadius: 16))
         }
@@ -286,35 +288,42 @@ struct MachineSettingBanner: View {
 /// The closed strip's content (also the first frame of the open card).
 private struct MachineSettingStrip: View {
     let setting: MachineSetting
+    var slim = false
     var showsChevron = true
+    private var height: CGFloat { slim ? 56 : 80 }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: slim ? 8 : 12) {
             if let image = setting.thumbnail {
                 Image(uiImage: image).resizable().scaledToFill()
-                    .frame(width: 48, height: 48)
+                    .frame(width: slim ? 40 : 48, height: slim ? 40 : 48)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.paper, lineWidth: 1))
             }
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: slim ? 4 : 8) {
                 Text(setting.title).type(.rounded(12))
-                Text(setting.shownText).type(.mono(16)).lineLimit(2)
+                Text(setting.shownText).type(.mono(16)).lineLimit(slim ? 1 : 2).truncationMode(.tail)
             }
+            .padding(.top, slim ? 4 : 0)
             Spacer(minLength: 0)
             IconView(.chevronDown, size: 24)
-                .padding(.top, 4)
+                .padding(.top, slim ? 8 : 4)
                 .opacity(showsChevron ? 1 : 0)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 80, maxHeight: 80, alignment: .topLeading)
+        .padding(.vertical, slim ? 8 : 16)
+        .padding(.leading, slim && setting.photo != nil ? 8 : 16)
+        .padding(.trailing, 16)
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
     }
 }
 
 /// "Machine Setting - Image Clicked": the strip opens downwards into a card with the whole text,
-/// the picture, Update and Don't show again. The picture grows out of its thumbnail.
+/// the picture, Edit and Don't show again. The picture grows out of its thumbnail.
 struct MachineSettingCard: View {
     let setting: MachineSetting
-    var onUpdate: () -> Void
+    /// The banner it opens from is the slim one.
+    var slim = false
+    var onEdit: () -> Void
     var onHide: () -> Void
     var onClosed: () -> Void
 
@@ -344,7 +353,7 @@ struct MachineSettingCard: View {
                         .padding(.top, 24)
                 }
 
-                Button("Update") { close(then: onUpdate) }
+                Button("Edit") { close(then: onEdit) }
                     .buttonStyle(CardPillStyle())
                     .padding(.top, setting.photo == nil ? 24 : 16)
                     .buildIn(1, shown: shown)
@@ -356,7 +365,7 @@ struct MachineSettingCard: View {
             .padding(32)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .topLeading) {
-                MachineSettingStrip(setting: setting, showsChevron: false)
+                MachineSettingStrip(setting: setting, slim: slim, showsChevron: false)
                     .opacity(shown ? 0 : 1)
                     .allowsHitTesting(false)
             }
@@ -370,14 +379,14 @@ struct MachineSettingCard: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close")
                 .padding(.trailing, 8)
-                .padding(.top, 12)
+                .padding(.top, slim && !shown ? 8 : 12)
             }
             .background(Theme.sage)
             .coordinateSpace(name: "machineCard")
             .mask(alignment: .top) {
                 GeometryReader { g in
                     RoundedRectangle(cornerRadius: 16)
-                        .frame(height: shown ? g.size.height : 80)
+                        .frame(height: shown ? g.size.height : (slim ? 56 : 80))
                 }
             }
             .cardOutline(cornerRadius: 16, shown: shown)
@@ -389,15 +398,16 @@ struct MachineSettingCard: View {
         .onAppear { withAnimation(CardMotion.grow) { shown = true } }
     }
 
-    /// Full size in its place; closed, it sits exactly on the strip's 48 pt thumbnail.
+    /// Full size in its place; closed, it sits exactly on the strip's thumbnail.
     private func picture(_ image: UIImage, _ g: GeometryProxy) -> some View {
         let place = g.frame(in: .named("machineCard"))
-        let side = shown ? g.size.width : 48
+        let side = shown ? g.size.width : (slim ? 40 : 48)
+        let inset: CGFloat = slim ? 8 : 16
         return Image(uiImage: image).resizable().scaledToFill()
             .frame(width: side, height: side)
             .clipShape(RoundedRectangle(cornerRadius: shown ? 16 : 8))
             .overlay(RoundedRectangle(cornerRadius: shown ? 16 : 8).strokeBorder(Theme.paper, lineWidth: 1))
-            .offset(x: shown ? 0 : 16 - place.minX, y: shown ? 0 : 16 - place.minY)
+            .offset(x: shown ? 0 : inset - place.minX, y: shown ? 0 : inset - place.minY)
     }
 
     private func close(then next: @escaping () -> Void) {
@@ -405,7 +415,7 @@ struct MachineSettingCard: View {
     }
 }
 
-/// The card behind Update: same text box and picture tile, "MACHINE SETTING, CITY GYM".
+/// The card behind Edit: same text box and picture tile, "MACHINE SETTING, CITY GYM".
 struct MachineSettingEditCard: View {
     let setting: MachineSetting
     var onClosed: () -> Void
@@ -413,7 +423,7 @@ struct MachineSettingEditCard: View {
 
     var body: some View {
         NotePictureCard(title: setting.title, placeholder: "Seat, pin, pads, grip",
-                        action: "Update", showsCancel: true,
+                        showsCancel: true,
                         text: setting.text, thumbnail: setting.photo?.thumbnailData) { text, change, _ in
             setting.update(text: text, picture: change, in: context)
             try? context.save()
@@ -423,9 +433,12 @@ struct MachineSettingEditCard: View {
 
 // MARK: - Exercise page
 
-/// "Machine Settings - If Multiple": every gym's setting for the exercise.
+/// "Machine Settings - If Multiple": every gym's setting for the exercise, under one switch for
+/// the logger's banner (Gorm, 29 Dec: here, not on each setting).
 struct MachineSettingsView: View {
-    let exercise: Exercise
+    @Bindable var exercise: Exercise
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -433,6 +446,11 @@ struct MachineSettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Machine settings").type(.mono(32)).padding(.top, 23)
+                    Toggle(isOn: $exercise.showsMachineSetting) {
+                        Text("Show in logger").type(.rounded(16))
+                    }
+                    .toggleStyle(WerksToggleStyle())
+                    .padding(.top, 32)
                     Text("Saved settings").type(.rounded(12)).padding(.top, 32)
                     VStack(spacing: 16) {
                         ForEach(exercise.savedSettings) { setting in
@@ -450,6 +468,9 @@ struct MachineSettingsView: View {
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: exercise.showsMachineSetting) { try? context.save() }
+        // The last one was deleted: back to the exercise.
+        .onChange(of: exercise.machineSettings.isEmpty) { _, empty in if empty { dismiss() } }
     }
 
     private func row(_ setting: MachineSetting) -> some View {
@@ -468,9 +489,10 @@ struct MachineSettingsView: View {
 }
 
 /// "Exercise detail 3 - Machine Settings": the text large, day and gym, the picture, then
-/// Update and Delete. "Show in logger" brings back a banner that was hidden.
+/// Delete. The pen opens the edit card, as on the exercise page (Gorm, 29 Dec: a big "Update"
+/// read as an OK button).
 struct MachineSettingView: View {
-    @Bindable var setting: MachineSetting
+    let setting: MachineSetting
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var editing = false
@@ -478,7 +500,9 @@ struct MachineSettingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ScreenHeader(leading: { BackButton() }, trailing: { EmptyView() })
+            ScreenHeader(leading: { BackButton() }, trailing: {
+                IconButton(.edit, label: "Edit") { editing = true }
+            })
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(setting.shownText).type(.mono(32))
@@ -492,24 +516,15 @@ struct MachineSettingView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 16))
                             .padding(.top, 32)
                     }
-                    Toggle(isOn: $setting.showInLogger) {
-                        Text("Show in logger").type(.rounded(16))
-                    }
-                    .toggleStyle(WerksToggleStyle())
-                    .padding(.top, setting.photo == nil ? 32 : 24)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, 32)
             }
             .scrollFade()
 
-            VStack(spacing: 8) {
-                Button("Update") { editing = true }
-                    .buttonStyle(PillButtonStyle())
-                Button("Delete") { deleting = true }
-                    .buttonStyle(PillButtonStyle.secondary)
-            }
-            .padding(.bottom, Theme.bottomInset)
+            Button("Delete") { deleting = true }
+                .buttonStyle(PillButtonStyle.secondary)
+                .padding(.bottom, Theme.bottomInset)
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)
@@ -517,7 +532,6 @@ struct MachineSettingView: View {
         .ignoresSafeArea(.container, edges: .bottom)
         .ignoresSafeArea(.keyboard)
         .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: setting.showInLogger) { try? context.save() }
         .overlay {
             if editing {
                 MachineSettingEditCard(setting: setting) { editing = false }

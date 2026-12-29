@@ -18,13 +18,6 @@ struct HistoryView: View {
         case year = "Last 12 months"
         case all = "All time"
         var id: String { rawValue }
-        var short: String {
-            switch self {
-            case .month: "30 D"
-            case .year: "12 M"
-            case .all: "ALL"
-            }
-        }
 
         var start: Date? {
             switch self {
@@ -248,22 +241,18 @@ struct HistoryView: View {
             HStack(spacing: 0) {
                 Text(period.rawValue).type(.rounded(12))
                 Spacer(minLength: 0)
-                // Gorm (28 Dec, A): the three periods side by side in Mono, picked one in ink,
-                // the others dimmed; tap one to pick it (no menu).
-                HStack(spacing: 16) {
-                    ForEach(Period.allCases) { p in
-                        Button(p.short) { period = p }
-                            .buttonStyle(.plain)
-                            .type(.mono(16))
-                            .opacity(period == p ? 1 : 0.3)
-                            .frame(height: 44)
-                            .contentShape(Rectangle())
-                            .accessibilityLabel(p.rawValue)
-                            .accessibilityAddTraits(period == p ? .isSelected : [])
+                // Gorm (29 Dec): the sliders menu, as on the exercise page, not three small texts.
+                Menu {
+                    Picker("Period", selection: $period) {
+                        ForEach(Period.allCases) { Text($0.rawValue).tag($0) }
                     }
+                } label: {
+                    IconView(.adjust, size: 24)
+                        .frame(width: 40, height: 40)
+                        .contentShape(Rectangle())
                 }
-                .frame(height: 16)
-                .animation(.easeOut(duration: 0.15), value: period)
+                .padding(-8)
+                .accessibilityLabel("Change period")
             }
             .frame(height: 12)
             // 35 pt under the Exercises row (sketch "07 History 6": label at y 385).
