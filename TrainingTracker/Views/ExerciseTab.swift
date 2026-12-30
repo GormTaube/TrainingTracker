@@ -94,16 +94,20 @@ struct ExercisesView: View {
                 if searching {
                     searchResults
                 } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(groups) { group in
-                                groupRow(group)
-                                Hairline()
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 0) {
+                                ForEach(groups) { group in
+                                    groupRow(group, proxy)
+                                        .id(group.name)
+                                    Hairline()
+                                }
                             }
+                            .padding(.bottom, 40)
                         }
-                        .padding(.bottom, 40)
+                        // As high as the room above a name, so an opened group's name stays clear.
+                        .modifier(ScrollFade(height: 22))
                     }
-                    .scrollFade()
                     .overlay {
                         if all.isEmpty {
                             VStack(spacing: 16) {
@@ -190,13 +194,32 @@ struct ExercisesView: View {
         return before + hit + after
     }
 
+    /// Opens a group and brings it to the top of the list (Gorm, 30 Dec); a tap on the open one
+    /// closes it where it stands.
+    private func toggle(_ name: String, _ proxy: ScrollViewProxy) {
+        guard openGroup != name else {
+            withAnimation(CardMotion.open) { openGroup = nil }
+            return
+        }
+        withAnimation(CardMotion.open) {
+            openGroup = name
+        } completion: {
+            // Settles it when the group closing above moved the list on the way.
+            guard openGroup == name else { return }
+            withAnimation(CardMotion.push) { proxy.scrollTo(name, anchor: .top) }
+        }
+        DispatchQueue.main.async {
+            withAnimation(CardMotion.open) { proxy.scrollTo(name, anchor: .top) }
+        }
+    }
+
     /// Same measures as the add-exercise list: Mono 32 name 22 pt under the line, Rounded 12
     /// count under it, 24 pt dot that slides to the edge when the group opens.
-    private func groupRow(_ group: MuscleGroup) -> some View {
+    private func groupRow(_ group: MuscleGroup, _ proxy: ScrollViewProxy) -> some View {
         let isOpen = openGroup == group.name
         return VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(CardMotion.open) { openGroup = isOpen ? nil : group.name }
+                toggle(group.name, proxy)
             } label: {
                 ZStack(alignment: .topLeading) {
                     Text(group.name).type(.mono(32)).at(1)

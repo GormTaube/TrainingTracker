@@ -426,6 +426,7 @@ struct ScrollFade: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .scrollIndicators(.hidden)
             .onScrollGeometryChange(for: Edges.self) { geo in
                 let top = geo.contentOffset.y + geo.contentInsets.top
                 let visible = geo.containerSize.height - geo.contentInsets.top - geo.contentInsets.bottom

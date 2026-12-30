@@ -281,7 +281,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.hp{top:780px;height:56px;border-radius:28px}.pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v122 · 30 Dec 10:56).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v123 · 30 Dec 15:39).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>addEventListener('error',e=>{if(document.querySelector('#phone .scr')||document.getElementById('perr'))return;const d=document.createElement('div');d.id='perr';d.style.cssText='position:fixed;left:16px;right:16px;top:80px;z-index:99;font:14px/20px monospace;color:#2b2d2c;background:#e6e5e3;padding:16px';d.textContent='The prototype did not start. Send Claude this line: '+e.message+' ('+e.lineno+')';document.body.appendChild(d);});</script>
@@ -1309,7 +1309,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash"><div class="sh">${HARES}</div>${t('m16',64,224,'<div class="st">WERKS</div>')}${t('r12',64,244,'<div class="st">Labor omnia vincit</div>')}</div>`;
- h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v122 · 30 Dec 10:56${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v123 · 30 Dec 15:39${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1337,7 +1337,7 @@ function grpToggle(v,key='open'){
  const snap=()=>{const m={};const r=rel();if(!r)return m;r.querySelectorAll(':scope>[data-act*="grp:"]').forEach(b=>{const d=b.querySelector('.dot');m[b.dataset.act]={y:b.getBoundingClientRect().top,dx:d.getBoundingClientRect().left,dy:d.getBoundingClientRect().top};});
   r.querySelectorAll(':scope>.line').forEach((l,i)=>{m['line'+i]={y:l.getBoundingClientRect().top};});return m;};
  const go=()=>{const box=ph.querySelector('.scroll');const st=box?box.scrollTop:0;const before=snap();S[key]=S[key]===v?null:v;render();
-  const b2=ph.querySelector('.scroll');if(b2)b2.scrollTop=st;const r=rel();if(!r)return;
+  const b2=ph.querySelector('.scroll');if(b2)b2.scrollTop=st;const r=rel();if(!r)return;if(key==='xopen'&&S[key]===v){const g=r.querySelector(`:scope>[data-act="xgrp:${v}"]`);if(g)b2.scrollTop+=(g.getBoundingClientRect().top-b2.getBoundingClientRect().top)/sc;}
   r.querySelectorAll(':scope>[data-act*="grp:"]').forEach(b=>{const o=before[b.dataset.act];if(!o)return;const d=b.querySelector('.dot');const dy=(o.y-b.getBoundingClientRect().top)/sc;const rd=d.getBoundingClientRect();
    if(Math.abs(dy)>.5)b.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:620,easing:EASE});const ddx=(o.dx-rd.left)/sc,ddy=(o.dy-rd.top)/sc-dy;
    if(Math.abs(ddx)+Math.abs(ddy)>.5)d.animate([{transform:`translate(${ddx}px,${ddy}px)`},{transform:'none'}],{duration:620,easing:EASE});});

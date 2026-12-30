@@ -31,6 +31,8 @@ struct TrainingTrackerApp: App {
                 }
             }
             .environment(restTimer)
+            // No scrollbars anywhere (Gorm, 30 Dec): the fades show there is more.
+            .scrollIndicators(.hidden)
             .modelContainer(DemoData.container(demo: demo))
             .onPreferenceChange(MenuOpenKey.self) { menuOpen = $0 }
             // The status bar follows the window's colour scheme, so the window goes dark while
