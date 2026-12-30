@@ -32,6 +32,7 @@ enum StartingWeights {
             .filter { $0.isDone && !$0.isWarmup && $0.variant?.persistentModelID == variant?.persistentModelID }
             .max { ($0.completedAt ?? $0.workout?.date ?? .distantPast) < ($1.completedAt ?? $1.workout?.date ?? .distantPast) }
         if let last, last.weightKg > 0 { return last.weightKg }
+        if exercise.kind == .bodyweightReps { return 0 }
         let halved = (variant?.isPerSide ?? false) && exercise.equipment == .machine
         let light = light(for: exercise.name) * (halved ? 0.5 : 1)
         guard let (max, share) = estimate(exercise.name.lowercased()), max > 0 else { return light }
@@ -46,6 +47,8 @@ enum StartingWeights {
     static func light(for name: String) -> Double {
         let n = name.lowercased()
         if n.contains("ez bar") || n.contains("ez-bar") { return 10 }
+        // A 20 kg curl is a lot for a beginner: a light fixed bar.
+        if n.contains("curl"), n.contains("barbell") { return 10 }
         return switch GymSettings.equipment(for: name) {
         case .barbell: GymSettings.barKg(for: name)
         case .dumbbell: 5
@@ -60,7 +63,8 @@ enum StartingWeights {
         let last = exercise.previousSets(variant: item.variant, before: workout)
             .filter { $0.isDone && !$0.isWarmup }
         let step = (item.variant?.isPerSide ?? false) ? exercise.step / 2 : exercise.step
-        if exercise.kind.usesWeight,
+        let addsWeight = exercise.kind == .bodyweightReps ? last.contains { $0.weightKg > 0 } : exercise.kind.usesWeight
+        if addsWeight,
            let next = Progression.planned(last: last.map { (weightKg: $0.weightKg, reps: $0.reps) },
                                           minReps: item.reps, maxReps: item.repsMax, step: step) {
             return (next.weightKg, next.reps)

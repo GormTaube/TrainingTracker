@@ -24,6 +24,10 @@ struct AddExerciseSheet: View {
     @State private var filter: String?
     @State private var open: PersistentIdentifier?
     @State private var showNew = false
+    /// Search takes over the title row (Gorm, 30 Dec), as on the Exercises page.
+    @State private var searching = false
+    @State private var query = ""
+    @FocusState private var searchFocused: Bool
 
     /// Figma: the sheet's top edge at y 132.
     private static let top: CGFloat = 132
@@ -64,23 +68,66 @@ struct AddExerciseSheet: View {
     private var sheet: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
-                Text(title).type(.mono(16))
+                if searching {
+                    IconView(.search, size: 40).padding(.leading, -8)
+                    TextField("", text: $query,
+                              prompt: Text("Search for an exercise").foregroundStyle(Theme.paper.opacity(0.5)))
+                        .font(Theme.mono(16))
+                        .tint(Theme.accent)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .focused($searchFocused)
+                        .onAppear { searchFocused = true }
+                        .padding(.leading, 8)
+                } else {
+                    Text(title).type(.mono(16))
+                }
                 Spacer(minLength: 8)
-                IconButton(.close, label: "Close") { close() }
-                    .padding(.trailing, -12)
+                if !searching {
+                    IconButton(.search, label: "Search") {
+                        withAnimation(CardMotion.open) { searching = true; open = nil }
+                    }
+                    .padding(.trailing, 8)
+                }
+                IconButton(.close, label: searching ? "Close search" : "Close") {
+                    if searching {
+                        searchFocused = false
+                        withAnimation(CardMotion.open) { searching = false; open = nil }
+                        query = ""
+                    } else {
+                        close()
+                    }
+                }
+                .padding(.trailing, -12)
             }
             .frame(height: 16)
             .padding(.top, 32)
             .buildIn(0, shown: shown)
 
-            chips
-                .padding(.top, 45)
-                .buildIn(1, shown: shown)
+            if !searching {
+                chips
+                    .padding(.top, 45)
+                    .buildIn(1, shown: shown)
+            }
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(exercises) { exercise in
-                        row(exercise)
+                    if searching {
+                        ForEach(hits) { row($0) }
+                        if hits.isEmpty {
+                            Text("No exercise matches \u{201C}\(trimmed)\u{201D}.")
+                                .paragraph(.rounded(16))
+                                .opacity(0.6)
+                                .padding(.vertical, 12)
+                        }
+                    } else if filter == nil && !yours.isEmpty {
+                        label("Used before")
+                        ForEach(yours) { row($0) }
+                        label("All others").padding(.top, 24)
+                        ForEach(others) { row($0) }
+                    } else {
+                        ForEach(exercises) { row($0) }
                     }
                     Button { showNew = true } label: {
                         HStack(spacing: 8) {
@@ -158,6 +205,36 @@ struct AddExerciseSheet: View {
             .map(\.exercise)
     }
 
+    /// Unfiltered, the exercises already trained lead, most used first (Gorm, 30 Dec).
+    private var yours: [Exercise] {
+        exercises.map { (exercise: $0, used: $0.sets.count) }
+            .filter { $0.used > 0 }
+            .sorted { $0.used != $1.used ? $0.used > $1.used : $0.exercise.name < $1.exercise.name }
+            .map(\.exercise)
+    }
+
+    private var others: [Exercise] { exercises.filter { $0.sets.isEmpty } }
+
+    private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
+
+    /// Every word typed has to be in the name or one of its other names ("skull crusher" finds
+    /// Lying Triceps Extension); names that start with the text come first.
+    private var hits: [Exercise] {
+        let pool = all.filter { $0.persistentModelID != replacing?.persistentModelID }
+        guard !trimmed.isEmpty else { return yours + others }
+        let words = trimmed.lowercased().split(separator: " ").map(String.init)
+        let found = pool.filter { exercise in
+            let names = [exercise.name] + (ExerciseLibrary.entry(for: exercise.name)?.aliases ?? [])
+            return names.contains { name in words.allSatisfy { name.localizedCaseInsensitiveContains($0) } }
+        }
+        let first = found.filter { $0.name.lowercased().hasPrefix(trimmed.lowercased()) }
+        return first + found.filter { hit in !first.contains { $0 === hit } }
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text).type(.rounded(12)).opacity(0.6).padding(.bottom, 10)
+    }
+
     /// 40 pt rows: 12 pt dot at x 32, Mono 16 name in capitals at x 52. Variants open below.
     @ViewBuilder private func row(_ exercise: Exercise) -> some View {
         let id = exercise.persistentModelID
@@ -171,10 +248,10 @@ struct AddExerciseSheet: View {
         } label: {
             HStack(spacing: 9) {
                 GroupDot(group: exercise.category?.name)
-                Text(exercise.name.uppercased()).type(.mono(16)).lineLimit(1)
+                TwoLineName(exercise.shown)
                 Spacer(minLength: 0)
             }
-            .frame(height: 40)
+            .frame(height: exercise.shown.detail == nil ? 40 : 52)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

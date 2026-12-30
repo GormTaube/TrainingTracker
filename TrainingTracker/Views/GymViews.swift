@@ -401,7 +401,7 @@ struct GymExercisesView: View {
                             HStack(spacing: 12) {
                                 GroupDot(group: exercise.category?.name)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(exercise.name.uppercased()).type(.mono(16)).lineLimit(1)
+                                    TwoLineName(exercise.shown)
                                         .opacity(gone ? 0.35 : 1)
                                     if byHand {
                                         Text(gone ? "Not here (set by hand)" : "Here (set by hand)").type(.rounded(12))

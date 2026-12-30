@@ -5,6 +5,8 @@ import SwiftData
 enum TrackingKind: String, Codable, CaseIterable, Identifiable {
     case weightReps
     case reps
+    /// Pull-ups and dips (Gorm, 30 Dec): reps with added weight, 0 for bodyweight only.
+    case bodyweightReps
     case weightTime
     case time
     case distanceTime
@@ -15,14 +17,15 @@ enum TrackingKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .weightReps: "Weight and reps"
         case .reps: "Reps only"
+        case .bodyweightReps: "Added weight and reps"
         case .weightTime: "Weight and time"
         case .time: "Time only"
         case .distanceTime: "Distance and time"
         }
     }
 
-    var usesWeight: Bool { self == .weightReps || self == .weightTime }
-    var usesReps: Bool { self == .weightReps || self == .reps }
+    var usesWeight: Bool { self == .weightReps || self == .bodyweightReps || self == .weightTime }
+    var usesReps: Bool { self == .weightReps || self == .bodyweightReps || self == .reps }
     var usesTime: Bool { self == .weightTime || self == .time || self == .distanceTime }
     var usesDistance: Bool { self == .distanceTime }
 }
@@ -287,6 +290,9 @@ struct ExerciseGroup: Identifiable {
     let variant: Variant?
     let sets: [SetEntry]
 
+    /// Name and, for the line under it, equipment and variant.
+    var shown: ExerciseName { ExerciseName(exercise.name, variant: variant?.name) }
+
     var title: String {
         if let variant { return "\(exercise.name) · \(variant.name)" }
         return exercise.name
@@ -366,6 +372,24 @@ extension Workout {
         entry.workout = self
     }
 
+    /// The live workout's exercises in a new order (long press and drag; Gorm, 30 Dec). The plan
+    /// keeps its own order. Sets follow, so the finished workout keeps it too.
+    func reorder(_ keys: [ExerciseGroup.Key], in context: ModelContext) {
+        let byKey = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var place = 0
+        for (order, key) in keys.enumerated() {
+            guard let group = byKey[key] else { continue }
+            add(group.exercise, variant: group.variant, in: context)
+            for entry in entries where entry.exercise?.persistentModelID == key.exercise
+                && entry.variant?.persistentModelID == key.variant { entry.order = order }
+            for set in group.sets {
+                set.order = place
+                place += 1
+            }
+        }
+        try? context.save()
+    }
+
     /// Swaps an exercise for today only (the plan stays as it is): the new one takes the old
     /// one's place in the list and its unlogged sets, with weights worked out again. Sets
     /// already logged stay with the old exercise, which then stays in the list too.
@@ -437,9 +461,11 @@ extension Exercise {
         guard kind.usesReps else { return nil }
         let last = previousSets(variant: variant, before: workout).filter { !$0.isWarmup }
         let step = (variant?.isPerSide ?? false) ? self.step / 2 : self.step
+        // Pull-ups done without added weight go up in reps, not from 0 to 2.5 kg.
+        let weighted = kind == .bodyweightReps ? last.contains { $0.weightKg > 0 } : kind.usesWeight
         return Progression.suggest(last: last.map { (weightKg: $0.weightKg, reps: $0.reps) },
                                    step: step,
-                                   usesWeight: kind.usesWeight)
+                                   usesWeight: weighted)
     }
 
     /// Best estimated 1RM for this exercise + variant before the given date.

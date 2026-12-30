@@ -323,6 +323,14 @@ struct ImportProgressView: View {
                 ])
                 .buildIn(1, shown: shown)
 
+                if let first = summary.renamed.first {
+                    let count = summary.renamed.count
+                    Text("\(count) \(count == 1 ? "exercise has" : "exercises have") a new name here, the same for everyone. \(first.from) is now \(first.to).")
+                        .paragraph(.rounded(12))
+                        .padding(.top, 16)
+                        .buildIn(1, shown: shown)
+                }
+
                 if summary.bodyEntries > 0 {
                     group("Body tracker", top: 24, rows: [("Entries", summary.bodyEntries.grouped)]
                           + summary.bodyKinds.enumerated().map { ($0.offset == 0 ? "Categories" : "", $0.element) })

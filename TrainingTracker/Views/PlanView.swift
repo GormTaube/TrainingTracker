@@ -49,21 +49,30 @@ struct PlanView: View {
                         // Splits only while no plan is in use (Gorm, 20 Dec): stop the plan to pick another.
                         if current.isEmpty {
                             // Label 44 pt under the block above, splits in Mono 16 32 pt apart.
-                            if !mine.isEmpty {
-                                Text("My splits").type(.rounded(12))
-                                    .padding(.top, 44)
-                                VStack(alignment: .leading, spacing: 24) {
-                                    ForEach(mine) { plan in
-                                        NavigationLink {
-                                            SplitPreviewView(source: .saved(plan))
-                                        } label: {
-                                            splitRow(plan.name, workouts: plan.workouts.count, cadence: plan.cadence)
-                                        }
-                                        .buttonStyle(.plain)
+                            Text("My splits").type(.rounded(12))
+                                .padding(.top, 44)
+                            VStack(alignment: .leading, spacing: 24) {
+                                ForEach(mine) { plan in
+                                    NavigationLink {
+                                        SplitPreviewView(source: .saved(plan))
+                                    } label: {
+                                        splitRow(plan.name, workouts: plan.workouts.count, cadence: plan.cadence)
                                     }
+                                    .buttonStyle(.plain)
                                 }
-                                .padding(.top, 19)
+                                NavigationLink {
+                                    SplitPreviewView(source: .blank)
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        IconView(.plus, size: 16)
+                                        Text("Make your own").type(.rounded(12))
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
                             }
+                            .padding(.top, 19)
                             Text("Pre-made plans").type(.rounded(12))
                                 .padding(.top, 44)
                             VStack(alignment: .leading, spacing: 24) {
@@ -356,6 +365,8 @@ struct SplitPreviewView: View {
     enum Source {
         case template(SplitTemplate)
         case saved(Plan)
+        /// "Make your own" (Gorm, 30 Dec): an empty plan, one workout at a time.
+        case blank
     }
 
     let source: Source
@@ -385,7 +396,14 @@ struct SplitPreviewView: View {
         return nil
     }
 
-    private var edited: Bool { draft.map { $0.signature != original } ?? false }
+    private var isBlank: Bool { if case .blank = source { return true } else { return false } }
+
+    /// Changed since it was opened. Your own plan counts once it has an exercise.
+    private var edited: Bool {
+        guard let draft else { return false }
+        if isBlank, !draft.workouts.contains(where: { !$0.items.isEmpty }) { return false }
+        return draft.signature != original
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -405,7 +423,7 @@ struct SplitPreviewView: View {
                     .buttonStyle(PillButtonStyle.secondary)
                     .padding(.top, 8)
                     .padding(.bottom, Theme.bottomInset)
-            } else {
+            } else if draft?.workouts.contains(where: { !$0.items.isEmpty }) == true {
                 Button("Use this split") { tryUse(fromPill: true) }
                     .buttonStyle(PillButtonStyle())
                     .padding(.bottom, saved == nil ? Theme.bottomInset : 0)
@@ -429,7 +447,7 @@ struct SplitPreviewView: View {
         .overlay {
             if let thenUse = naming {
                 NotesCard(title: "Name your split", placeholder: "Name",
-                          text: saved?.name ?? "My \(draft?.name ?? "split")",
+                          text: isBlank ? draft?.name ?? "My plan" : saved?.name ?? "My \(draft?.name ?? "split")",
                           action: "Save", singleLine: true) { name in
                     save(as: name)
                     savedAndLeaving = leaving
@@ -531,6 +549,9 @@ struct SplitPreviewView: View {
         switch source {
         case .template(let template): made = Plan.make(from: template, in: context, current: false)
         case .saved(let plan): made = plan.duplicate(in: context)
+        case .blank:
+            made = Plan(name: "My plan", split: "My plan", cadence: .everyOtherDay, isCurrent: false)
+            context.insert(made)
         }
         try? context.save()
         draft = made
@@ -1180,7 +1201,8 @@ struct PlanWorkoutView: View {
         }
         .onDisappear {
             // Add workout, then straight back: an empty workout would only be in the way on Home.
-            if isNew, workout.items.isEmpty, (workout.plan?.workouts.count ?? 0) > 1,
+            if isNew, workout.items.isEmpty,
+               (workout.plan?.workouts.count ?? 0) > 1 || workout.plan?.isCurrent == false,
                workout.name.trimmingCharacters(in: .whitespaces).isEmpty {
                 let store = context, empty = workout
                 empty.plan = nil
@@ -1328,8 +1350,7 @@ struct PlanWorkoutView: View {
     private func itemLabel(_ item: PlanItem, counts: Bool) -> some View {
         HStack(spacing: 0) {
             GroupDot(group: item.exercise?.category?.name)
-            Text(item.title.uppercased()).type(.mono(16))
-                .lineLimit(1)
+            TwoLineName(ExerciseName(item.exercise?.name ?? item.title, variant: item.variant?.name))
                 .padding(.leading, 12)
             Spacer(minLength: 8)
             if counts {

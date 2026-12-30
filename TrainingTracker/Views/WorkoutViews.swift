@@ -30,6 +30,14 @@ struct ActiveWorkoutView: View {
     /// The exercise being swapped for today, while the add-exercise sheet picks its stand-in.
     @State private var swapping: ExerciseGroup?
     @State private var pickingGym = false
+    /// The exercise lifted with a long press, and where the finger is (Gorm, 30 Dec).
+    @State private var dragging: ExerciseGroup.Key?
+    @State private var dragPoint: CGPoint = .zero
+    @State private var dragOrder: [ExerciseGroup.Key] = []
+    @State private var listTop: CGFloat = 0
+    /// Letting go of a lifted row isn't a tap on it.
+    @State private var justDropped = false
+    private let liftHeight: CGFloat = 64
     @AppStorage(GymStore.listKey) private var gymsData = Data()
     @Query(filter: #Predicate<Plan> { $0.isCurrent }) private var plans: [Plan]
 
@@ -107,31 +115,23 @@ struct ActiveWorkoutView: View {
                                 .foregroundStyle(Theme.secondaryInk)
                                 .padding(.vertical, 24)
                         }
-                        ForEach(groups) { group in
-                            Button {
-                                if swipedGroup != nil {
-                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { swipedGroup = nil }
-                                    return
-                                }
-                                withAnimation(CardMotion.push) {
-                                    logging = LogTarget(exercise: group.exercise, variant: group.variant)
-                                }
-                            } label: {
-                                // Swipe the title row left: Swap it for today (the plan stays), or take
-                                // it (and its sets) out of the workout (sketch "14 Workout - Swipe").
-                                WorkoutGroupBlock(group: group, workout: workout,
-                                                  swipe: .init(open: $swipedGroup, onSwap: { swapping = group },
-                                                               onDelete: { withAnimation(.snappy(duration: 0.3)) { remove(group) } }))
-                            }
-                            .buttonStyle(.plain)
+                        VStack(alignment: .leading, spacing: 0) {
+                        ForEach(inOrder(groups)) { group in
+                            exerciseRow(group, all: groups)
                             Hairline()
                         }
+                        }
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("workoutList")).minY } action: { listTop = $0 }
                     }
                     .padding(.bottom, 120)
                 }
                 .scrollFade()
+                .scrollDisabled(dragging != nil)
             }
             .padding(.horizontal, Theme.margin)
+            .coordinateSpace(name: "workoutList")
+            .overlay(alignment: .topLeading) { liftedRow }
+            .sensoryFeedback(.impact, trigger: dragging) { _, new in new != nil }
 
             // Figma: 80 pt circle at x 297, y 756 with a 40 pt plus.
             Button { showPicker = true } label: {
@@ -253,6 +253,93 @@ struct ActiveWorkoutView: View {
         }
     }
 
+    /// One exercise: tap to open, swipe for Swap and Delete, long press to move.
+    private func exerciseRow(_ group: ExerciseGroup, all groups: [ExerciseGroup]) -> some View {
+        Button {
+            if dragging != nil || justDropped { return }
+            if swipedGroup != nil {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { swipedGroup = nil }
+                return
+            }
+            withAnimation(CardMotion.push) {
+                logging = LogTarget(exercise: group.exercise, variant: group.variant)
+            }
+        } label: {
+            // Swipe the title row left: Swap it for today (the plan stays), or take
+            // it (and its sets) out of the workout (sketch "14 Workout - Swipe").
+            WorkoutGroupBlock(group: group, workout: workout,
+                              swipe: .init(open: $swipedGroup, onSwap: { swapping = group },
+                                           onDelete: { withAnimation(.snappy(duration: 0.3)) { remove(group) } }),
+                              titleOnly: dragging != nil)
+                .frame(height: dragging == nil ? nil : liftHeight - 1, alignment: .top)
+                .clipped()
+        }
+        .buttonStyle(.plain)
+        .opacity(dragging == group.id ? 0 : 1)
+        .simultaneousGesture(lift(group.id, all: groups.map(\.id)))
+    }
+
+    /// The list as it stands under the finger while a row is lifted.
+    private func inOrder(_ groups: [ExerciseGroup]) -> [ExerciseGroup] {
+        guard dragging != nil else { return groups }
+        return dragOrder.compactMap { key in groups.first { $0.id == key } }
+    }
+
+    /// Long press lifts an exercise: every row folds to its name, and the others make room as it
+    /// moves. The plan's own order stays.
+    private func lift(_ id: ExerciseGroup.Key, all: [ExerciseGroup.Key]) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.45)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("workoutList")))
+            .onChanged { value in
+                guard case .second(true, let drag) = value, all.count > 1 else { return }
+                if let drag { dragPoint = drag.location }
+                if dragging == nil {
+                    guard drag != nil else { return }
+                    withAnimation(CardMotion.open) {
+                        swipedGroup = nil
+                        dragOrder = all
+                        dragging = id
+                    }
+                }
+                guard dragging == id, let from = dragOrder.firstIndex(of: id) else { return }
+                let to = min(max(Int((dragPoint.y - listTop) / liftHeight), 0), dragOrder.count - 1)
+                if to != from {
+                    withAnimation(CardMotion.open) { dragOrder.insert(dragOrder.remove(at: from), at: to) }
+                }
+            }
+            .onEnded { _ in
+                guard dragging == id else { return }
+                justDropped = true
+                withAnimation(CardMotion.open) {
+                    workout.reorder(dragOrder, in: context)
+                    dragging = nil
+                }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(300))
+                    justDropped = false
+                }
+            }
+    }
+
+    /// The lifted exercise as a pill under the finger, as in the plan.
+    @ViewBuilder private var liftedRow: some View {
+        if let id = dragging, let group = workout.groups.first(where: { $0.id == id }) {
+            HStack(spacing: 12) {
+                GroupDot(group: group.exercise.category?.name)
+                Text(group.shown.base.uppercased()).type(.mono(16)).truncationMode(.tail)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 44)
+            .background(Capsule().fill(Theme.background))
+            .cardOutline(cornerRadius: 22)
+            .shadow(color: .black.opacity(0.16), radius: 16, y: 10)
+            .padding(.horizontal, Theme.margin)
+            .offset(y: dragPoint.y - 22)
+            .allowsHitTesting(false)
+        }
+    }
+
     private var gyms: [Gym] { (try? JSONDecoder().decode([Gym].self, from: gymsData)) ?? [] }
 
     private func pick(_ gym: Gym?) {
@@ -272,6 +359,8 @@ struct WorkoutGroupBlock: View {
     var isSource = true
     /// Swap and Delete behind the title row (workout list only).
     var swipe: GroupSwipe? = nil
+    /// Just the name, while the exercises are being moved.
+    var titleOnly = false
 
     struct GroupSwipe {
         var open: Binding<ExerciseGroup.ID?>
@@ -289,7 +378,7 @@ struct WorkoutGroupBlock: View {
             // Planned sets (aim or last time) stay in the logger until they're logged; an exercise
             // with nothing logged yet shows its title only.
             let done = group.sets.filter(\.isDone)
-            if !done.isEmpty {
+            if !done.isEmpty && !titleOnly {
                 VStack(alignment: .leading, spacing: 24) {
                     ForEach(Array(done.enumerated()), id: \.element.persistentModelID) { index, set in
                         SetLine(number: workingSetNumber(index, in: done), set: set, columns: .workout,
@@ -316,7 +405,8 @@ struct WorkoutGroupBlock: View {
 
     private var plainTitleRow: some View {
         let note = workout.note(for: group.exercise, variant: group.variant)
-        return ExerciseTitleRow(title: group.title, category: group.exercise.category?.name) {
+        return ExerciseTitleRow(title: group.shown.base, category: group.exercise.category?.name,
+                                lines: group.shown.detail.map { [$0] } ?? []) {
             HStack(spacing: 8) {
                 if note?.photo != nil { IconView(.image, size: 24).accessibilityLabel("Has a picture") }
                 if note?.text.isEmpty == false { IconView(.comment, size: 24).accessibilityLabel("Has a note") }
@@ -334,23 +424,59 @@ struct WorkoutGroupBlock: View {
     }
 }
 
-/// Colour dot at x 18 and the exercise name in Mono 16 capitals at x 42; trailing icon on the right.
+/// Exercise name in Mono 16 capitals, equipment and variant in Rounded 12 under it (Gorm, 30 Dec).
+struct TwoLineName: View {
+    let name: ExerciseName
+    init(_ name: ExerciseName) { self.name = name }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name.base.uppercased()).type(.mono(16)).truncationMode(.tail)
+            if let detail = name.detail { Text(detail).type(.rounded(12)).truncationMode(.tail) }
+        }
+    }
+}
+
+/// Colour dot at x 18 and the exercise name in Mono 16 capitals at x 42; trailing icon on the
+/// right. Lines in Rounded 12 under the name, 8 pt apart. `floats`: they take no room of their own
+/// (the logger keeps its rows where they are).
 struct ExerciseTitleRow<Trailing: View>: View {
     let title: String
     let category: String?
+    var lines: [String] = []
+    var floats = false
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack(spacing: 0) {
-            GroupDot(group: category)
-                .padding(.leading, 2)
-            Text(title.uppercased())
-                .type(.mono(16))
-                .padding(.leading, 12)
-            Spacer(minLength: 8)
-            trailing
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                GroupDot(group: category)
+                    .padding(.leading, 2)
+                Text(title.uppercased())
+                    .type(.mono(16))
+                    .padding(.leading, 12)
+                Spacer(minLength: 8)
+                trailing
+            }
+            if !floats { under }
         }
-        .frame(height: 16)
+        .overlay(alignment: .bottomLeading) {
+            if floats {
+                Color.clear.frame(height: 0).overlay(alignment: .topLeading) { under.padding(.top, 6) }
+            }
+        }
+    }
+
+    @ViewBuilder private var under: some View {
+        if !lines.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    Text(line).type(.rounded(12)).truncationMode(.tail)
+                }
+            }
+            .padding(.leading, 26)
+            .padding(.trailing, 48)
+        }
     }
 }
 
@@ -626,7 +752,8 @@ struct ExerciseLogView: View {
             // divider above Sets (with the shared top fade). The last logged set is always in
             // view: on open and after each log the list scrolls so it sits just above the pills.
             VStack(alignment: .leading, spacing: 0) {
-            ExerciseTitleRow(title: group.title, category: exercise.category?.name) {
+            ExerciseTitleRow(title: group.shown.base, category: exercise.category?.name,
+                             lines: underName(group, previous: previous), floats: true) {
                 if aim != nil {
                     IconButton(.target, label: "Aim") { showAim = true }
                 } else if usesPlates {
@@ -673,7 +800,7 @@ struct ExerciseLogView: View {
                     // − / + move in lb, and the exact kg is saved (same pin next time).
                     let lb = GymSettings.usesLb(for: exercise.name)
                     let pounds = (weight / GymSettings.kgPerLb * 2).rounded() / 2
-                    StepperField(label: perSide ? "Weight per side" : "Weight",
+                    StepperField(label: kind == .bodyweightReps ? "Added weight" : perSide ? "Weight per side" : "Weight",
                                  value: lb ? weight.rounded().oneDecimal : weight.oneDecimal,
                                  onMinus: {
                                      if lb { weight = max(0, pounds - GymSettings.lbStep) * GymSettings.kgPerLb }
@@ -691,7 +818,7 @@ struct ExerciseLogView: View {
                                              * GymSettings.lbStep * GymSettings.kgPerLb : value
                                      }
                                  },
-                                 compact: compact, compactLabel: perSide ? "Per side" : nil,
+                                 compact: compact, compactLabel: kind == .bodyweightReps ? "Added" : perSide ? "Per side" : nil,
                                  unit: "kg",
                                  note: lb ? pounds.clean + " lb" : nil,
                                  onUnit: lb || GymSettings.equipment(for: exercise.name) == .machine
@@ -1050,6 +1177,19 @@ struct ExerciseLogView: View {
         distance = set.distanceMeters
     }
 
+    /// Under the name: equipment and variant, then last time's sets (Gorm, 30 Dec). With the
+    /// plates on they share one line, clear of the bar.
+    private func underName(_ group: ExerciseGroup, previous: [SetEntry]) -> [String] {
+        let lines = [group.shown.detail, Exercise.lastLine(previous)].compactMap { $0 }
+        return usesPlates && stackOn ? (lines.isEmpty ? [] : [lines.joined(separator: " · ")]) : lines
+    }
+
+    /// Tap the number: a working set becomes a warm-up (W) and back (Gorm, 30 Dec).
+    private func toggleWarmUp(_ set: SetEntry) {
+        withAnimation(.snappy(duration: 0.2)) { set.isWarmup.toggle() }
+        try? context.save()
+    }
+
     private func edit(_ set: SetEntry) {
         if editing?.persistentModelID == set.persistentModelID {
             editing = nil
@@ -1098,6 +1238,16 @@ struct ExerciseLogView: View {
                 edit(set)
             }
         }
+        // The number's own 40 pt target, left of the record star.
+        .overlay(alignment: .topLeading) {
+            Button { toggleWarmUp(set) } label: {
+                Color.clear.frame(width: 40, height: 40).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .offset(x: -12, y: -8)
+            .accessibilityLabel(set.isWarmup ? "Warm-up set" : "Set \(workingSetNumber(index, in: group.sets))")
+            .accessibilityHint("Switches between warm-up and working set")
+        }
         // The last set stays (Gorm, 20 Dec: no dead end with an empty exercise).
         .swipeToDelete(id: set.persistentModelID, open: $swipedSet, enabled: group.sets.count > 1 || isPast) {
             withAnimation(.snappy(duration: 0.3)) { delete(set) }
@@ -1124,7 +1274,9 @@ struct ExerciseLogView: View {
             editing = nil
             return
         }
+        var warmUp = false
         if let planned = group.sets.first(where: { !$0.isDone }) {
+            warmUp = planned.isWarmup
             let before = planned.weightKg
             store(into: planned)
             planned.isDone = true
@@ -1149,8 +1301,9 @@ struct ExerciseLogView: View {
             if let next = workout.group(exercise, variant).sets.first(where: { !$0.isDone }) { load(next) }
             return
         }
-        RestActivity.exercise = exercise.name.uppercased()
-        restTimer.start(seconds: exercise.defaultRestSeconds)
+        RestActivity.exercise = exercise.shown.base.uppercased()
+        // At most a minute after a warm-up (Gorm, 30 Dec).
+        restTimer.start(seconds: warmUp ? min(60, exercise.defaultRestSeconds) : exercise.defaultRestSeconds)
 
         Task {
             guard await RestSignal.needsExplaining() else { return }

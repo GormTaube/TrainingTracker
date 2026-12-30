@@ -64,9 +64,9 @@ enum ExerciseLibrary {
         e("Back", "Lat Pulldown (Cable)", side: "Single arm", "Lat Pulldown"),
         e("Back", "Close-Grip Lat Pulldown (Cable)", "Close Grip Lat Pulldown"),
         e("Back", "Straight-Arm Pulldown (Cable)", "Straight-Arm Cable Pushdown", "Straight Arm Pulldown"),
-        e("Back", "Pull-Up", kind: .reps, "Pull Up", "Pullup"),
-        e("Back", "Chin-Up", kind: .reps, "Chin Up", "Chinup"),
-        e("Back", "Neutral-Grip Pull-Up", kind: .reps, "Neutral Chin Up", "Neutral Grip Pull Up"),
+        e("Back", "Pull-Up", kind: .bodyweightReps, "Pull Up", "Pullup"),
+        e("Back", "Chin-Up", kind: .bodyweightReps, "Chin Up", "Chinup"),
+        e("Back", "Neutral-Grip Pull-Up", kind: .bodyweightReps, "Neutral Chin Up", "Neutral Grip Pull Up"),
         e("Back", "Back Extension", kind: .reps, "Hyperextension"),
         e("Back", "Good Morning (Barbell)", "Good Morning", "Barbell Good Morning"),
     ]
@@ -85,7 +85,7 @@ enum ExerciseLibrary {
         e("Chest", "Low-to-High Fly (Cable)", "Cable Flies Under Standing"),
         e("Chest", "Fly (Machine)", "Pec Deck", "Machine Fly"),
         e("Chest", "Push-Up", kind: .reps, "Push Up", "Pushup"),
-        e("Chest", "Chest Dip", kind: .reps, "Parallel Bar Chest Dip"),
+        e("Chest", "Chest Dip", kind: .bodyweightReps, "Parallel Bar Chest Dip"),
     ]
 
     static let shoulders: [Entry] = [
@@ -127,7 +127,7 @@ enum ExerciseLibrary {
         e("Triceps", "Lying Triceps Extension (EZ Bar)", "EZ-Bar Skullcrusher", "Skull Crusher", "Lying Triceps Extension"),
         e("Triceps", "Close-Grip Bench Press (Barbell)", "Close Grip Barbell Bench Press"),
         e("Triceps", "Triceps Kickback (Dumbbell)", side: "Single arm", "Dumbbell Triceps Kickback"),
-        e("Triceps", "Triceps Dip", kind: .reps, "Parallel Bar Triceps Dip", "Dip"),
+        e("Triceps", "Triceps Dip", kind: .bodyweightReps, "Parallel Bar Triceps Dip", "Dip"),
         e("Triceps", "Bench Dip", kind: .reps),
 
         e("Underarms", "Wrist Curl (Barbell)", "Barbell Wrist Curl"),
@@ -183,26 +183,46 @@ enum ExerciseLibrary {
     static func addIfEmpty(in context: ModelContext) {
         guard !UserDefaults.standard.bool(forKey: addedKey),
               let count = try? context.fetchCount(FetchDescriptor<Exercise>()), count == 0 else { return }
-        var made: [String: ExerciseCategory] = [:]
-        for category in (try? context.fetch(FetchDescriptor<ExerciseCategory>())) ?? [] {
-            made[category.name.lowercased()] = category
+        insert(all, in: context)
+        // Only remembered once it is really saved.
+        do {
+            try context.save()
+            UserDefaults.standard.set(true, forKey: addedKey)
+        } catch { context.rollback() }
+    }
+
+    /// Settings > Add common exercises (Gorm, 30 Dec): only the ones missing. An exercise saved
+    /// under one of the other names ("Flat Barbell Bench Press") counts as there. Returns how many.
+    static func addMissing(in context: ModelContext) -> Int {
+        let there = Set(((try? context.fetch(FetchDescriptor<Exercise>())) ?? []).map(\.name)
+            .map { (entry(for: $0)?.name ?? $0).lowercased() })
+        let missing = all.filter { !there.contains($0.name.lowercased()) }
+        insert(missing, in: context)
+        do { try context.save() } catch {
+            context.rollback()
+            return 0
         }
-        for (order, name) in groups.enumerated() where made[name.lowercased()] == nil {
+        return missing.count
+    }
+
+    private static func insert(_ entries: [Entry], in context: ModelContext) {
+        var made: [String: ExerciseCategory] = [:]
+        let old = (try? context.fetch(FetchDescriptor<ExerciseCategory>())) ?? []
+        for category in old { made[category.name.lowercased()] = category }
+        if made["underarms"] == nil { made["underarms"] = made["forearms"] }
+        var order = (old.map(\.sortOrder).max() ?? -1) + 1
+        for name in groups where made[name.lowercased()] == nil && entries.contains(where: { $0.group == name }) {
             let category = ExerciseCategory(name: name, sortOrder: order)
+            order += 1
             context.insert(category)
             made[name.lowercased()] = category
         }
-        for entry in all {
+        for entry in entries {
             let exercise = Exercise(name: entry.name, category: made[entry.group.lowercased()], kind: entry.kind)
             context.insert(exercise)
             if let side = entry.side {
                 context.insert(Variant(name: side, isPerSide: true, exercise: exercise))
             }
         }
-        // Only remembered once it is really saved.
-        do {
-            try context.save()
-            UserDefaults.standard.set(true, forKey: addedKey)
-        } catch { context.rollback() }
     }
 }

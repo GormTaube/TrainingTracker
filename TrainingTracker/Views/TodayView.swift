@@ -721,7 +721,9 @@ struct WorkoutSummaryView: View {
                             VStack(alignment: .leading, spacing: 24) {
                                 ForEach(records, id: \.name) { record in
                                     VStack(alignment: .leading, spacing: 8) {
-                                        Text(record.name.uppercased()).type(.mono(16))
+                                        let shown = ExerciseName(title: record.name)
+                                        Text(shown.base.uppercased()).type(.mono(16))
+                                        if let detail = shown.detail { Text(detail).type(.rounded(12)) }
                                         HStack(spacing: 0) {
                                             Text("EST. 1RM").type(.rounded(16))
                                             Spacer(minLength: 0)
@@ -882,12 +884,15 @@ struct WorkoutSummaryView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 0) {
                 GroupDot(group: group.exercise.category?.name)
-                Text(group.title.uppercased())
+                Text(group.shown.base.uppercased())
                     .type(.mono(16))
                     .padding(.leading, 12)
                 Spacer(minLength: 8)
                 // Opens the exercise's info page (Gorm, 20 Dec: no trend arrows).
                 IconView(.arrowRight, size: 16)
+            }
+            if let detail = group.shown.detail {
+                Text(detail).type(.rounded(12)).padding(.leading, 25)
             }
             let done = group.sets.filter(\.isDone)
             Text(done.map(\.summary).joined(separator: ", "))
@@ -943,6 +948,8 @@ struct WorkoutSummaryView: View {
         workout.groups.compactMap { group in
             let best = group.sets.filter(\.isDone).map(\.estimatedOneRepMax).max() ?? 0
             let before = group.exercise.bestOneRepMax(variant: group.variant, before: workout.date)
+            // An estimate from the added weight alone says nothing about a pull-up.
+            guard group.exercise.kind != .bodyweightReps else { return nil }
             guard best > 0, before > 0, best > before else { return nil }
             return Record(name: group.title, oneRepMax: best)
         }

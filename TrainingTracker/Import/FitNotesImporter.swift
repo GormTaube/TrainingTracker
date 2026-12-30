@@ -14,6 +14,8 @@ struct ImportSummary {
     /// Body tracker kinds brought in ("Weight", "Height", ...), in file order.
     var bodyKinds: [String] = []
     var date = Date()
+    /// Exercises that got the library's name ("Flat Barbell Bench Press" is "Bench Press (Barbell)").
+    var renamed: [(from: String, to: String)] = []
 
     var text: String {
         var lines = ["Imported \(sets) sets on \(workouts) days, \(exercises) new exercises and \(variants) variants."]
@@ -62,7 +64,8 @@ enum FitNotesImporter {
             /// An exercise nothing was logged on yet takes the way it was tracked in FitNotes.
             func use(_ e: Exercise, kind: TrackingKind) -> Exercise {
                 if e.sets.isEmpty, taken.insert(e.name.lowercased()).inserted {
-                    e.kind = kind
+                    // A weighted pull-up in FitNotes keeps the library's added weight.
+                    if e.kind != .bodyweightReps || (kind != .weightReps && kind != .reps) { e.kind = kind }
                     summary.exercises += 1
                 }
                 return e
@@ -74,6 +77,7 @@ enum FitNotesImporter {
                 if let entry = ExerciseLibrary.entry(for: name), let e = exercises[entry.name.lowercased()],
                    !taken.contains(entry.name.lowercased()), !inFile.contains(entry.name.lowercased()) {
                     exercises[name.lowercased()] = e
+                    if entry.name.lowercased() != name.lowercased() { summary.renamed.append((name, entry.name)) }
                     return use(e, kind: kind)
                 }
                 let e = Exercise(name: name, category: category(categoryName), kind: kind)

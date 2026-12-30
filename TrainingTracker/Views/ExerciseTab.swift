@@ -155,11 +155,14 @@ struct ExercisesView: View {
                     } label: {
                         HStack(spacing: 8) {
                             GroupDot(group: exercise.category?.name, size: 16)
-                            Self.marked(exercise.name.uppercased(), match: text).type(.mono(16))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Self.marked(exercise.shown.base.uppercased(), match: text).type(.mono(16))
+                                if let detail = exercise.shown.detail { Text(detail).type(.rounded(12)) }
+                            }
                             Spacer(minLength: 8)
                             IconView(.arrowRight, size: 24)
                         }
-                        .frame(height: 40)
+                        .frame(height: exercise.shown.detail == nil ? 40 : 52)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -217,7 +220,7 @@ struct ExercisesView: View {
                             withAnimation(CardMotion.push) { showing = exercise }
                         } label: {
                             HStack(spacing: 0) {
-                                Text(exercise.name.uppercased()).type(.mono(16)).padding(.leading, 1)
+                                TwoLineName(exercise.shown).padding(.leading, 1)
                                 Spacer(minLength: 8)
                                 if !exercise.variants.isEmpty {
                                     Text(exercise.variants.count == 1 ? "1 variant" : "\(exercise.variants.count) variants")
@@ -227,7 +230,7 @@ struct ExercisesView: View {
                                 }
                                 IconView(.arrowRight, size: 24)
                             }
-                            .frame(height: 16)
+                            .frame(height: exercise.shown.detail == nil ? 16 : 32)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -332,9 +335,13 @@ struct ExerciseDetailView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         // Title at y 144, variant tabs at y 200 with a 1 pt line under the chosen one.
-                        Text(exercise.name.uppercased())
-                            .type(.mono(32))
+                        Text(exercise.shown.base.uppercased())
+                            .type(.mono(titleSize(exercise.shown.base)))
+                            .frame(height: 32, alignment: .leading)
                             .padding(.top, 23)
+                        if let detail = exercise.shown.detail {
+                            Text(detail).type(.rounded(12)).padding(.top, 8)
+                        }
                         if !exercise.variants.isEmpty {
                             HStack(spacing: 32) {
                                 tab("Standard", nil)

@@ -14,6 +14,7 @@ struct SettingsView: View {
     /// Connected, but the weight sync was never asked for.
     @State private var healthMore = false
     @State private var editingRest = false
+    @State private var addedNote = "Adds the ones you're missing. Yours stay as they are."
     @State private var restSignal: RestSignal = .notAsked
     @State private var export: TrainingCSV?
     @State private var showExport = false
@@ -56,7 +57,13 @@ struct SettingsView: View {
                                     }
                                 }
                             }
+                            .padding(.bottom, 28)
                             .task(id: scenePhase) { restSignal = await RestSignal.status() }
+                        }
+                        SettingsRow("Add common exercises", icon: .plus, note: addedNote) {
+                            let count = ExerciseLibrary.addMissing(in: context)
+                            addedNote = count == 0 ? "You already have them all."
+                                : "\(count) \(count == 1 ? "exercise" : "exercises") added."
                         }
                         GymSection()
                         SettingsSection("Connections", top: 32) {
@@ -246,7 +253,7 @@ struct TrainingCSV: FileDocument {
             guard let exercise = set.exercise, let date = set.workout?.date else { continue }
             let name = set.variant.map { "\(exercise.name) · \($0.name)" } ?? exercise.name
             let kind: String = switch exercise.kind {
-            case .weightReps: "wr"
+            case .weightReps, .bodyweightReps: "wr"
             case .reps: "r"
             case .weightTime: "wt"
             case .time: "t"
