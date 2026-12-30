@@ -6,8 +6,12 @@ struct TrainingTrackerApp: App {
     @State private var restTimer = RestTimer()
     @State private var showSplash = true
     @AppStorage("appearance") private var appearance: Appearance = .system
+    /// Settings > Dummy data.
+    @AppStorage(DemoData.key) private var demo = false
     /// The menu is open: the status bar turns light on the charcoal menu.
     @State private var menuOpen = false
+
+    init() { DemoData.cleanUp() }
 
     /// What the app draws in: the Appearance setting, or the phone's own setting.
     private var drawnScheme: ColorScheme {
@@ -19,33 +23,21 @@ struct TrainingTrackerApp: App {
         WindowGroup {
             ZStack {
                 RootView()
+                    // Dummy data has a database of its own: switching starts over on Home.
+                    .id(demo)
                 if showSplash {
                     SplashView { showSplash = false }
                         .zIndex(1)
                 }
             }
             .environment(restTimer)
+            .modelContainer(DemoData.container(demo: demo))
             .onPreferenceChange(MenuOpenKey.self) { menuOpen = $0 }
             // The status bar follows the window's colour scheme, so the window goes dark while
             // the menu is open; the app itself keeps drawing in the scheme it was in.
             .modifier(PinColorScheme(scheme: menuOpen ? drawnScheme : nil))
             .preferredColorScheme(menuOpen ? .dark : appearance.effective.colorScheme)
         }
-        .modelContainer(for: [
-            ExerciseCategory.self,
-            Exercise.self,
-            Variant.self,
-            Workout.self,
-            SetEntry.self,
-            WorkoutExercise.self,
-            BodyMeasurement.self,
-            Plan.self,
-            PlanWorkout.self,
-            PlanItem.self,
-            Photo.self,
-            MachineSetting.self,
-            ExerciseNote.self,
-        ])
     }
 }
 

@@ -15,6 +15,11 @@ struct SettingsView: View {
     @State private var healthMore = false
     @State private var editingRest = false
     @State private var addedNote = "Adds the ones you're missing. Yours stay as they are."
+    @AppStorage(DemoData.key) private var demo = false
+    @Environment(RestTimer.self) private var restTimer
+    @State private var demoNote = DemoData.isOn
+        ? "Switch off to get your own data back. What you log now goes away with the dummy data."
+        : "Fills the app with 12 weeks of made-up training. Your own data is kept apart."
     @State private var restSignal: RestSignal = .notAsked
     @State private var export: TrainingCSV?
     @State private var showExport = false
@@ -101,6 +106,13 @@ struct SettingsView: View {
                                 SettingsRow("Export training data", icon: .upload, note: "CSV, readable by FitNotes 2 and spreadsheets") {
                                     makeExport()
                                 }
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Toggle(isOn: Binding(get: { demo }, set: { switchDemo($0) })) {
+                                        Text("Dummy data").type(.rounded(16))
+                                    }
+                                    .toggleStyle(WerksToggleStyle())
+                                    Text(demoNote).paragraph(.rounded(12))
+                                }
                             }
                         }
                         SettingsSection("App", top: 32) {
@@ -142,6 +154,22 @@ struct SettingsView: View {
                     } onCancel: { exportError = nil }
                 }
             }
+        }
+    }
+
+    /// Settings > Dummy data (Gorm, 30 Dec): the app starts over on Home with the other database.
+    private func switchDemo(_ on: Bool) {
+        if on {
+            var running = FetchDescriptor<Workout>(predicate: #Predicate { $0.isActive })
+            running.fetchLimit = 1
+            guard ((try? context.fetchCount(running)) ?? 0) == 0 else {
+                demoNote = "Finish your workout first."
+                return
+            }
+            if !DemoData.turnOn() { demoNote = "The dummy data couldn't be made. Your own data is fine." }
+        } else {
+            restTimer.stop()
+            DemoData.turnOff()
         }
     }
 

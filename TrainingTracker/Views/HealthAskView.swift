@@ -11,7 +11,7 @@ struct HealthAskView: View {
 
     /// Never asked, neither here nor from Settings.
     static var isDue: Bool {
-        !UserDefaults.standard.bool(forKey: askedKey) && HealthService.shared.status == .notDetermined
+        !DemoData.isOn && !UserDefaults.standard.bool(forKey: askedKey) && HealthService.shared.status == .notDetermined
     }
 
     @Environment(\.dismiss) private var dismiss

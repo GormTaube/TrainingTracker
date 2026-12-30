@@ -45,6 +45,8 @@ final class BodySync {
 
     /// Safe to call often: before Health has been asked it does nothing (it never shows the sheet).
     func sync(in context: ModelContext) async {
+        // Dummy data and Health stay apart.
+        guard !DemoData.isOn else { return }
         self.context = context
         guard HKHealthStore.isHealthDataAvailable() else { return }
         if syncing { again = true; return }
@@ -117,7 +119,7 @@ final class BodySync {
     /// Saves a new or changed WERKS entry. Health samples can't be edited, so a change replaces
     /// the old one. Entries that came from Health keep their change in WERKS only.
     func push(_ entry: BodyMeasurement, in context: ModelContext) {
-        guard !entry.fromHealth,
+        guard !DemoData.isOn, !entry.fromHealth,
               let kind = Self.kinds.first(where: { $0.name.caseInsensitiveCompare(entry.kind) == .orderedSame }),
               kind.unitText == entry.unit, entry.value > 0,
               HKHealthStore.isHealthDataAvailable(),
@@ -143,7 +145,7 @@ final class BodySync {
     /// Before an entry is deleted: its own sample goes from Health too. One from another app can't
     /// be deleted by us, so it is only kept from coming back.
     func forget(_ entry: BodyMeasurement) {
-        guard let id = entry.healthID else { return }
+        guard !DemoData.isOn, let id = entry.healthID else { return }
         hidden.insert(id)
         guard !entry.fromHealth,
               let kind = Self.kinds.first(where: { $0.name.caseInsensitiveCompare(entry.kind) == .orderedSame }) else { return }

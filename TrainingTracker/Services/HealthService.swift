@@ -53,7 +53,7 @@ final class HealthService {
 
     /// Saves a strength training workout from START to FINISH.
     func saveStrengthWorkout(start: Date, end: Date) async -> Bool {
-        guard isConnected else { return false }
+        guard isConnected, !DemoData.isOn else { return false }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
         let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())

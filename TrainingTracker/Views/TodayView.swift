@@ -361,6 +361,12 @@ struct HomeHeader: View {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { stage.title = $0 }
                 .opacity(stage.landed ? 1 : 0)
         }, trailing: { MenuButton() })
+        // So nobody logs a real workout in the dummy data by mistake.
+        .overlay(alignment: .bottom) {
+            if DemoData.isOn {
+                Text("Dummy data").type(.rounded(12)).offset(y: 28)
+            }
+        }
     }
 }
 
