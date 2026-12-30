@@ -13,13 +13,15 @@ struct TodayView: View {
     /// The workout whose summary was just closed: Apple Health is asked about once, after the first.
     @State private var finished: Workout?
     @State private var askHealth = false
+    /// Called off while it slides away; deleted once it's gone.
+    @State private var cancelled: PersistentIdentifier?
     @Environment(\.openMenu) private var openMenu
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Group {
-                    if let workout = active.first {
+                    if let workout = active.first, workout.persistentModelID != cancelled {
                         WorkoutHomeView(workout: workout) {
                             withAnimation(CardMotion.push) { workoutOpen = true }
                         }
@@ -30,7 +32,7 @@ struct TodayView: View {
                 .pushedBack(workoutOpen && !active.isEmpty)
 
                 if workoutOpen, let workout = active.first {
-                    ActiveWorkoutView(workout: workout) { finish(workout) }
+                    ActiveWorkoutView(workout: workout, onCancel: { cancel(workout) }, onFinish: { finish(workout) })
                         .pushedIn()
                         .zIndex(1)
                 }
@@ -76,6 +78,18 @@ struct TodayView: View {
         if let planned { workout.fill(from: planned, in: context) }
         try? context.save()
         withAnimation(CardMotion.push) { workoutOpen = true }
+    }
+
+    /// The X on the add-exercise sheet of a workout just started: Home slides back with the
+    /// Start button, and the empty workout is thrown away.
+    private func cancel(_ workout: Workout) {
+        withAnimation(CardMotion.push) {
+            cancelled = workout.persistentModelID
+            workoutOpen = false
+        } completion: {
+            context.delete(workout)
+            try? context.save()
+        }
     }
 
     private func finish(_ workout: Workout) {

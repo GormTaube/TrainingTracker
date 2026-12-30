@@ -13,6 +13,9 @@ struct AddExerciseSheet: View {
     var fromButton = false
     var onPick: (Exercise, Variant?) -> Void
     var onClosed: () -> Void
+    /// Set when the sheet opened by starting a workout: the X (or a tap beside it) calls the
+    /// workout off instead of closing onto an empty one (Gorm, 30 Dec).
+    var onCancel: (() -> Void)? = nil
     /// "Add exercise", or "Swap exercise" when picking a stand-in for today.
     var title = "Add exercise"
     /// The exercise being swapped out: the sheet opens on its muscle group, closest matches first.
@@ -41,7 +44,7 @@ struct AddExerciseSheet: View {
             let r = fromButton && !shown ? button : full
             ZStack(alignment: .top) {
                 Theme.background.opacity(shown ? 0.7 : 0)
-                    .onTapGesture { close() }
+                    .onTapGesture { dismiss() }
 
                 sheet
                     .frame(width: w, height: h - Self.top, alignment: .topLeading)
@@ -96,7 +99,7 @@ struct AddExerciseSheet: View {
                         withAnimation(CardMotion.open) { searching = false; open = nil }
                         query = ""
                     } else {
-                        close()
+                        dismiss()
                     }
                 }
                 .padding(.trailing, -12)
@@ -309,6 +312,10 @@ struct AddExerciseSheet: View {
         close()
     }
 
+    private func dismiss() {
+        if let onCancel { onCancel() } else { close() }
+    }
+
     private func close() {
         withAnimation(fromButton ? CardMotion.shrink : CardMotion.close) { shown = false } completion: {
             isPresented = false
@@ -371,6 +378,13 @@ extension AddExerciseSheet {
 }
 
 extension AddExerciseSheet {
+    /// The X calls the workout off (nil: it only closes the sheet).
+    func cancelling(_ action: (() -> Void)?) -> AddExerciseSheet {
+        var copy = self
+        copy.onCancel = action
+        return copy
+    }
+
     /// "Swap exercise", opened on the swapped exercise's group with the closest matches first.
     func swapping(_ exercise: Exercise) -> AddExerciseSheet {
         var copy = self

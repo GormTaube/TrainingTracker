@@ -13,11 +13,15 @@ struct LogTarget: Hashable {
 /// and the rest timer pill. End workout is in the timer card.
 struct ActiveWorkoutView: View {
     @Bindable var workout: Workout
+    /// Called off before anything was added: back to Home, nothing kept.
+    var onCancel: () -> Void
     var onFinish: () -> Void
 
     @Environment(\.modelContext) private var context
     @Environment(RestTimer.self) private var restTimer
     @State private var showPicker = false
+    /// The add-exercise sheet that opened with the workout, before anything was picked.
+    @State private var starting = false
     @State private var picked: LogTarget?
     @State private var logging: LogTarget?
     @State private var showTimer = false
@@ -185,6 +189,7 @@ struct ActiveWorkoutView: View {
         .overlay {
             if showPicker {
                 AddExerciseSheet(isPresented: $showPicker, fromButton: true) { exercise, variant in
+                    starting = false
                     // Stays in the workout even if no set gets logged (left out of the summary).
                     workout.add(exercise, variant: variant, in: context)
                     try? context.save()
@@ -194,6 +199,7 @@ struct ActiveWorkoutView: View {
                     if let picked { withAnimation(CardMotion.push) { logging = picked } }
                     picked = nil
                 }
+                .cancelling(starting ? onCancel : nil)
             }
         }
         .overlay {
@@ -248,6 +254,7 @@ struct ActiveWorkoutView: View {
             let id = workout.persistentModelID
             if workout.sets.isEmpty && workout.entries.isEmpty && !Self.pickerShown.contains(id) {
                 Self.pickerShown.insert(id)
+                starting = true
                 showPicker = true
             }
         }

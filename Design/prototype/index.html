@@ -281,7 +281,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.hp{top:780px;height:56px;border-radius:28px}.pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v123 · 30 Dec 15:39).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v124 · 30 Dec 15:46).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>addEventListener('error',e=>{if(document.querySelector('#phone .scr')||document.getElementById('perr'))return;const d=document.createElement('div');d.id='perr';d.style.cssText='position:fixed;left:16px;right:16px;top:80px;z-index:99;font:14px/20px monospace;color:#2b2d2c;background:#e6e5e3;padding:16px';d.textContent='The prototype did not start. Send Claude this line: '+e.message+' ('+e.lineno+')';document.body.appendChild(d);});</script>
@@ -1309,7 +1309,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash"><div class="sh">${HARES}</div>${t('m16',64,224,'<div class="st">WERKS</div>')}${t('r12',64,244,'<div class="st">Labor omnia vincit</div>')}</div>`;
- h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v123 · 30 Dec 15:39${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v124 · 30 Dec 15:46${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1491,7 +1491,7 @@ function act(a){
  case 'last':depth(1,0,()=>{S.detail=S.log[0]||DETAIL;S.detFrom='today';S.scr='wdetail';});return;
  case 'history':S.scr='history';break;
  case 'add':openPicker(null,true);return;
- case 'closepicker':if(S.pkFor==='swap'){S.pkFor=false;closePicker(()=>{S.scr='workout';render();});return;}if(S.pkFor){S.pkFor=false;closePicker(()=>{S.scr='pwork';render();});return;}closePicker();return;
+ case 'closepicker':if(S.pkFor==='swap'){S.pkFor=false;closePicker(()=>{S.scr='workout';render();});return;}if(S.pkFor){S.pkFor=false;closePicker(()=>{S.scr='pwork';render();});return;}if(!S.pkFrom&&S.w&&!S.w.groups.length){depth(-1,0,()=>{S.w=null;S.pk='';S.scr='today';});return;}closePicker();return;
  case 'pf':S.pf=S.pf===v?null:v;S.pv=null;render();return;
  case 'pex':{const k=+w,n=LIB[v][k][0];if(VARIANT[n]&&LIB[v][k][1]){const key=v+':'+k;S.pv=S.pv===key?null:key;render();return;}if(S.pkFor==='swap'){closePicker(()=>{S.pkFor=false;swapGroup(v,n,null);S.scr='workout';render();});return;}if(S.pkFor){closePicker(()=>{S.pkFor=false;addPlanItem(v,n,null);S.scr='pwork';render();});return;}closePicker(()=>{newGroup(v,n);S.scr='workout';render();depth(1,S.cur,()=>{S.scr='logger';});});return;}
  case 'grp':grpToggle(v);return;
