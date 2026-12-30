@@ -21,7 +21,9 @@ struct HistoryCalendarView: View {
 
     @State private var day = Calendar.current.startOfDay(for: .now)
     @State private var month = Calendar.current.dateInterval(of: .month, for: .now)?.start ?? .now
-    /// 1 = going to the next month (the dots leave to the left), -1 = the previous one.
+    /// The page the months are scrolled to. `month` follows it once the page is past halfway.
+    @State private var page: Date? = Calendar.current.dateInterval(of: .month, for: .now)?.start
+    /// 1 = going to the next month (its name comes in from the right), -1 = the previous one.
     @State private var direction: CGFloat = 1
 
     private var calendar: Calendar {
@@ -95,7 +97,9 @@ struct HistoryCalendarView: View {
     private var planned: [Date: PlanWorkout] {
         guard let plan = current.first,
               workouts.contains(where: { $0.planWorkoutName != nil && $0.date >= plan.createdAt }) else { return [:] }
-        let last = max(month, day)
+        // One month further than the one shown: it can be half in view under the finger.
+        let next = calendar.date(byAdding: .month, value: 1, to: month) ?? month
+        let last = max(next, day)
         guard let end = calendar.dateInterval(of: .month, for: last)?.end else { return [:] }
         return plan.plannedDays(through: end, workouts: workouts.map(\.date), calendar: calendar)
     }
@@ -257,34 +261,48 @@ struct HistoryCalendarView: View {
     private func goToday() {
         let today = calendar.startOfDay(for: .now)
         guard let thisMonth = calendar.dateInterval(of: .month, for: today)?.start else { return }
-        direction = thisMonth > month ? 1 : -1
-        DispatchQueue.main.async {
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) {
-                month = thisMonth
-                day = today
-            }
+        withAnimation(Self.slide) {
+            page = thisMonth
+            day = today
         }
     }
 
-    /// Sets the direction first, then changes the month on the next run loop, so the leaving
-    /// month already slides the right way.
+    private static let slide = Animation.spring(response: 0.42, dampingFraction: 0.9)
+
     private func step(_ by: Int) {
-        guard let next = calendar.date(byAdding: .month, value: by, to: month) else { return }
-        direction = by > 0 ? 1 : -1
+        guard let next = calendar.date(byAdding: .month, value: by, to: page ?? month),
+              months.contains(next) else { return }
+        withAnimation(Self.slide) { page = next }
+    }
+
+    /// The month that fills most of the page is the one named above it. The direction is set
+    /// first and the month on the next run loop, so the leaving name already slides the right way.
+    private func follow(_ shown: Date?) {
+        guard let shown, shown != month else { return }
+        direction = shown > month ? 1 : -1
         DispatchQueue.main.async {
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { month = next }
+            withAnimation(Self.slide) { month = shown }
         }
     }
 
-    /// Weekday letters, then 7 columns of DateMarks with 8 pt gutters both ways.
+    /// Every month there is to scroll to: from the first workout, at least a year back, to a year ahead.
+    private var months: [Date] {
+        guard let now = calendar.dateInterval(of: .month, for: .now)?.start,
+              let yearBack = calendar.date(byAdding: .month, value: -12, to: now) else { return [month] }
+        var first = yearBack
+        if let oldest = workouts.first?.date,
+           let start = calendar.dateInterval(of: .month, for: oldest)?.start, start < first {
+            first = start
+        }
+        let back = calendar.dateComponents([.month], from: first, to: now).month ?? 12
+        return (0...(back + 12)).compactMap { calendar.date(byAdding: .month, value: $0, to: first) }
+    }
+
+    /// Weekday letters, then the months side by side: they scroll with the finger and settle on
+    /// one (Gorm, 30 Dec; a swipe used to set off the change).
     private var grid: some View {
-        let days = calendar.range(of: .day, in: .month, for: month)?.count ?? 30
-        let lead = (calendar.component(.weekday, from: month) - calendar.firstWeekday + 7) % 7
         let trained = Set(workouts.map { calendar.startOfDay(for: $0.date) })
-        let cells: [Date?] = Array(repeating: nil, count: lead)
-            + (0..<days).map { calendar.date(byAdding: .day, value: $0, to: month) }
-        // The month's dots slide in from the side as the old ones slide out (a full screen width);
-        // swiping the dots sideways changes month too.
+        let due = planned
         // Gorm 21 Dec: weekday letters (Rounded 12) 15 pt under the bar, the dots 9 pt under them.
         return VStack(spacing: 9) {
             HStack(spacing: DateMark.gutter) {
@@ -293,30 +311,40 @@ struct HistoryCalendarView: View {
                 }
             }
             .accessibilityHidden(true)
-            ZStack(alignment: .topLeading) {
-                monthGrid(cells: cells, trained: trained, planned: planned)
-                    .id(month)
-                    .transition(.asymmetric(
-                        insertion: .offset(x: 393 * direction),
-                        removal: .offset(x: -393 * direction)))
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 0) {
+                    ForEach(months, id: \.self) { shown in
+                        monthGrid(cells: cells(of: shown), trained: trained, planned: due)
+                            .padding(.horizontal, Theme.margin)
+                            .containerRelativeFrame(.horizontal)
+                    }
+                }
+                .scrollTargetLayout()
             }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $page, anchor: .center)
+            .scrollIndicators(.hidden)
+            .padding(.horizontal, -Theme.margin) // a page is the whole screen wide
+            .onChange(of: page) { _, shown in follow(shown) }
         }
         .padding(.top, 15)
-        .contentShape(Rectangle())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 20)
-                .onEnded { value in
-                    let dx = value.translation.width, dy = value.translation.height
-                    guard abs(dx) > 40, abs(dx) > abs(dy) * 1.5 else { return }
-                    step(dx < 0 ? 1 : -1)
-                }
-        )
+    }
+
+    /// Always six rows, so every page is as tall and nothing jumps between months.
+    private func cells(of month: Date) -> [Date?] {
+        let days = calendar.range(of: .day, in: .month, for: month)?.count ?? 30
+        let lead = (calendar.component(.weekday, from: month) - calendar.firstWeekday + 7) % 7
+        var cells: [Date?] = Array(repeating: nil, count: lead)
+        for offset in 0..<days {
+            cells.append(calendar.date(byAdding: .day, value: offset, to: month))
+        }
+        while cells.count < 42 { cells.append(nil) }
+        return cells
     }
 
     /// Plain rows, not a lazy grid: lazy cells faded in and out while the calendar moved.
     private func monthGrid(cells: [Date?], trained: Set<Date>, planned: [Date: PlanWorkout]) -> some View {
-        let padded = cells + Array(repeating: nil, count: (7 - cells.count % 7) % 7)
-        let rows = stride(from: 0, to: padded.count, by: 7).map { Array(padded[$0..<$0 + 7]) }
+        let rows: [[Date?]] = stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<$0 + 7]) }
         return VStack(spacing: DateMark.gutter) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: DateMark.gutter) {

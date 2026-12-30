@@ -281,7 +281,7 @@ html.night{--c-legs:#E03700;--t-legs:#000000;--c-back:#BF2F00;--t-back:#000000;-
 .tools button{color:#cfcfcb;border:1px solid #555;border-radius:20px;padding:10px 16px;font:300 14px var(--rnd);min-height:44px}
 .pill.hp{top:780px;height:56px;border-radius:28px}.pill.big{top:756px;height:80px;border-radius:40px;font-size:24px;line-height:24px;letter-spacing:-.48px}
 </style></head><body>
-<p class="note"><b>Werks prototype, PR 2 (v125 · 30 Dec 15:53).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
+<p class="note"><b>Werks prototype, PR 2 (v126 · 30 Dec 15:58).</b> Tap through it like the app: Start, pick an exercise, log sets, tap the timer pill. Sample data. On an iPhone or Mac in Safari it uses SF Mono and SF Pro Rounded; elsewhere stand-in fonts.</p>
 <div class="wrap" id="wrap"><div class="phone" id="phone"></div></div>
 <div class="tools"><button id="restart">Restart</button><button id="figma">Show Figma frame</button></div>
 <script>addEventListener('error',e=>{if(document.querySelector('#phone .scr')||document.getElementById('perr'))return;const d=document.createElement('div');d.id='perr';d.style.cssText='position:fixed;left:16px;right:16px;top:80px;z-index:99;font:14px/20px monospace;color:#2b2d2c;background:#e6e5e3;padding:16px';d.textContent='The prototype did not start. Send Claude this line: '+e.message+' ('+e.lineno+')';document.body.appendChild(d);});</script>
@@ -755,13 +755,15 @@ function histTotal(){
  const cal=ibtn('chevron-left',16,0,24,'calm:-1','Previous month')+`<div id="callab" class="a m16" style="left:0;width:393px;text-align:center;pointer-events:none;top:4px">${months[C.m]}</div>`+ibtn('chevron-right',353,0,24,'calm:1','Next month')+todayLink(C)
   /* Gorm 21 Dec: month name Mono 16, weekday letters (Rounded 12) 39 pt under the bar, dots 60 pt under it. */
   +['M','T','W','T','F','S','S'].map((l,i)=>`<div class="a r12" style="left:${16+DP*i}px;top:39px;width:${DS}px;text-align:center;pointer-events:none">${l}</div>`).join('');
- const first=(new Date(C.y,C.m,1).getDay()+6)%7,days=new Date(C.y,C.m+1,0).getDate();let dots='';
- for(let d=1;d<=days;d++){const i=first+d-1,cx=16+DP*(i%7),cy=60+DP*Math.floor(i/7),k=key(C.y,C.m,d);
+ /* The months on either side lie beside this one, so the finger pulls them in (Gorm, 30 Dec). */
+ const dotsOf=o=>{const D0=new Date(C.y,C.m+o,1),Y=D0.getFullYear(),M=D0.getMonth(),first=(D0.getDay()+6)%7,days=new Date(Y,M+1,0).getDate();let dots='';
+ for(let d=1;d<=days;d++){const i=first+d-1,cx=16+DP*(i%7),cy=60+DP*Math.floor(i/7),k=key(Y,M,d);
   /* Same as the week strip: charcoal = trained, sage = planned, sage outline = nothing, orange
      today and picked: dateMark. */
   const st=(DAYW[k]||(k===todayK&&S.log.length))?'d':AH[k]?'p':'r';
-  dots+=`<button class="a" data-act="cald:${d}" aria-label="${d} ${months[C.m]}" style="pointer-events:auto;left:${cx}px;top:${cy}px;width:${DS}px;height:${DS}px;border-radius:50%">${dateMark(0,0,st,k===todayK,k===selK)}</button>`;}
- const gh=60+DP*Math.ceil((first+days)/7),H=mY+gh+40;
+  dots+=`<button class="a" ${o?'tabindex="-1" aria-hidden="true"':`data-act="cald:${d}"`} aria-label="${d} ${months[M]}" style="pointer-events:auto;left:${cx}px;top:${cy}px;width:${DS}px;height:${DS}px;border-radius:50%">${dateMark(0,0,st,k===todayK,k===selK)}</button>`;}
+ return o?`<div class="a calnb" style="left:${393*o}px;top:0;width:393px;height:100%">${dots}</div>`:dots;},dots=dotsOf(-1)+dotsOf(0)+dotsOf(1);
+ const gh=60+DP*6,H=mY+gh+40;
  return `<div class="scr">${ibtn('arrow-left',16,64,40,'back:history','Back')}${line(120,1)}<div class="scroll" style="left:0;top:121px;width:393px;height:731px;overflow-x:hidden"><div class="rel" style="top:-121px;height:${H}px">${h}<div id="calblk" class="a" style="left:0;top:${mY}px;width:393px;height:${gh}px">${cal}<div id="caldots" class="a" style="left:0;top:0;width:393px;height:${gh}px;touch-action:pan-y;pointer-events:none">${dots}</div></div></div></div></div>`;}
 /* Day or month change on the calendar: keep the scroll, slide the calendar block from where it
    was to where it lands (entries above it changed), and on a month change slide the old dots out
@@ -772,7 +774,7 @@ function calChange(fn,dir){const box=ph.querySelector('.scroll'),st=box?box.scro
  fn();render();const b2=ph.querySelector('.scroll');if(b2)b2.scrollTop=st;
  const nb=$('#calblk');if(!nb)return;const dy=oy-nb.offsetTop;
  if(dy)nb.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:480,easing:CALE});
- if(!dir)return;const nd=$('#caldots'),nl=$('#callab');
+ if(!dir)return;const nd=$('#caldots'),nl=$('#callab');if(od)od.querySelectorAll('.calnb').forEach(e=>e.remove());if(nd){const nb2=nd.querySelectorAll('.calnb');nb2.forEach(e=>e.style.visibility='hidden');setTimeout(()=>nb2.forEach(e=>e.style.visibility=''),430);}
  [[od,nd,393,false],[ol,nl,60,true]].forEach(([o,n,dist,fade])=>{if(!o||!n)return;o.removeAttribute('id');o.style.pointerEvents='none';n.parentNode.insertBefore(o,n);
   o.animate([{transform:'none',opacity:1},{transform:`translateX(${-dir*dist}px)`,opacity:fade?0:1}],{duration:420,easing:CALE,fill:'forwards'}).onfinish=()=>o.remove();
   n.animate([{transform:`translateX(${dir*dist}px)`,opacity:fade?0:1},{transform:'none',opacity:1}],{duration:420,easing:CALE});});}
@@ -1320,7 +1322,7 @@ function renderCore(){
  if(S.menu){h+=menu();dark=S.menuState==='open';}
  if(S.timerOpen)h+=timerLayer();
  if(S.scr==='splash')h=today()+`<div id="splash"><div class="sh">${HARES}</div>${t('m16',64,224,'<div class="st">WERKS</div>')}${t('r12',64,244,'<div class="st">Labor omnia vincit</div>')}</div>`;
- h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v125 · 30 Dec 15:53${S.fresh?" · empty states":""}</div>`;
+ h+=status(dark||S.scr==='wcam')+`<div id="ver" data-act="fresh">v126 · 30 Dec 15:58${S.fresh?" · empty states":""}</div>`;
  if(S.ref)h+=`<div class="ref" style="background-image:url(${REF[refName()]||''})"></div>`;
  ph.innerHTML=h;
  animStack();
@@ -1741,10 +1743,18 @@ function blobSelect(el){const box=$('#bubbles');if(BL.el===el){blobClear();retur
  
  l.classList.remove('on');l.getBoundingClientRect();l.classList.add('on');
  clearTimeout(BL.t);BL.t=setTimeout(blobClear,4500);}
-// swipe the calendar dots sideways to change month
+// the months follow the finger and settle on the nearest one (Gorm, 30 Dec); a quick flick turns the page too
 let CALP=null,CALSW=0;
-ph.addEventListener('pointerdown',e=>{const d=e.target.closest('#calblk');CALP=d?{x:e.clientX,y:e.clientY}:null;});
-ph.addEventListener('pointerup',e=>{if(!CALP)return;const sc=ph.getBoundingClientRect().width/393,dx=(e.clientX-CALP.x)/sc,dy=(e.clientY-CALP.y)/sc;CALP=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5){CALSW=performance.now();calMonth(dx<0?1:-1);}});
+ph.addEventListener('pointerdown',e=>{const d=e.target.closest('#calblk');CALP=d?{x:e.clientX,y:e.clientY,t:performance.now(),dx:0,h:false,id:e.pointerId}:null;});
+ph.addEventListener('pointermove',e=>{const c=CALP;if(!c||e.pointerId!==c.id)return;const sc=ph.getBoundingClientRect().width/393,dx=(e.clientX-c.x)/sc,dy=(e.clientY-c.y)/sc;
+ if(!c.h){if(Math.abs(dy)>8&&Math.abs(dy)>Math.abs(dx)){CALP=null;return;}if(Math.abs(dx)<6)return;c.h=true;c.x0=dx;try{$('#calblk').setPointerCapture(c.id);}catch(_){}}
+ const n=performance.now();if(n-c.t>60||c.lx==null){c.v=c.lx==null?0:(dx-c.lx)/Math.max(1,n-c.t);c.lx=dx;c.t=n;}
+ c.dx=dx-c.x0;const s=$('#caldots');if(s)s.style.transform=`translateX(${c.dx}px)`;});
+function calDrop(e){const c=CALP;CALP=null;if(!c||!c.h)return;CALSW=performance.now();const to=c.dx+(performance.now()-c.t<120?(c.v||0)*160:0),dir=to<-196?1:to>196?-1:0,from=c.dx+dir*393,ol=dir?$('#callab').cloneNode(true):null;
+ const box=ph.querySelector('.scroll'),st=box?box.scrollTop:0;if(dir){const D=new Date(S.cal.y,S.cal.m+dir,1);S.cal.y=D.getFullYear();S.cal.m=D.getMonth();render();const b2=ph.querySelector('.scroll');if(b2)b2.scrollTop=st;}
+ const s=$('#caldots');s.style.transform='';s.animate([{transform:`translateX(${from}px)`},{transform:'none'}],{duration:420,easing:CALE});
+ if(dir){const n=$('#callab');ol.removeAttribute('id');n.parentNode.insertBefore(ol,n);ol.animate([{transform:'none',opacity:1},{transform:`translateX(${-dir*60}px)`,opacity:0}],{duration:420,easing:CALE,fill:'forwards'}).onfinish=()=>ol.remove();n.animate([{transform:`translateX(${dir*60}px)`,opacity:0},{transform:'none',opacity:1}],{duration:420,easing:CALE});}}
+ph.addEventListener('pointerup',calDrop);ph.addEventListener('pointercancel',calDrop);
 let LASTX=0;ph.addEventListener('click',e=>{LASTX=e.clientX;const bub=e.target.closest('#bubbles .bub');if(BL.el){blobClear();if(bub||!e.target.closest('[data-act]'))return;}if(bub){blobSelect(bub);return;}
  const sw=e.target.closest('.sw');if(sw&&performance.now()-(+sw.dataset.swiped||0)<300){e.stopPropagation();return;}
  if(performance.now()-DR.end<350){e.stopPropagation();return;}
