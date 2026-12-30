@@ -195,22 +195,37 @@ struct AddExerciseSheet: View {
         let pool = all.filter { $0.persistentModelID != replacing?.persistentModelID }
         guard filter != nil else { return pool.sorted { $0.name < $1.name } }
         let target = replacing?.name
-        return pool.filter { $0.category?.name == filter }
-            .map { (exercise: $0, score: target.map($0.likeness(to:)) ?? 0, used: $0.sets.count) }
-            .sorted { a, b in
-                if a.score != b.score { return a.score > b.score }
-                if a.used != b.used { return a.used > b.used }
-                return a.exercise.name < b.exercise.name
-            }
-            .map(\.exercise)
+        let group: [Exercise] = pool.filter { $0.category?.name == filter }
+        return Self.ranked(group) { exercise in
+            guard let target else { return 0 }
+            return Double(exercise.likeness(to: target))
+        }
+    }
+
+    /// Best score first, then most used (by logged sets), then by name. In plain steps: as one
+    /// chain the compiler gave up on it.
+    private static func ranked(_ list: [Exercise], score: (Exercise) -> Double) -> [Exercise] {
+        struct Ranked {
+            let exercise: Exercise
+            let score: Double
+            let used: Int
+        }
+        var rows: [Ranked] = []
+        for exercise in list {
+            rows.append(Ranked(exercise: exercise, score: score(exercise), used: exercise.sets.count))
+        }
+        rows.sort { (a: Ranked, b: Ranked) -> Bool in
+            if a.score != b.score { return a.score > b.score }
+            if a.used != b.used { return a.used > b.used }
+            return a.exercise.name < b.exercise.name
+        }
+        return rows.map { $0.exercise }
     }
 
     /// Unfiltered, the exercises already trained lead, most used first (Gorm, 30 Dec).
     private var yours: [Exercise] {
-        exercises.map { (exercise: $0, used: $0.sets.count) }
-            .filter { $0.used > 0 }
-            .sorted { $0.used != $1.used ? $0.used > $1.used : $0.exercise.name < $1.exercise.name }
-            .map(\.exercise)
+        let trained: [Exercise] = exercises.filter { !$0.sets.isEmpty }
+        return Self.ranked(trained) { _ in 0 }
     }
 
     private var others: [Exercise] { exercises.filter { $0.sets.isEmpty } }
@@ -222,13 +237,20 @@ struct AddExerciseSheet: View {
     private var hits: [Exercise] {
         let pool = all.filter { $0.persistentModelID != replacing?.persistentModelID }
         guard !trimmed.isEmpty else { return yours + others }
-        let words = trimmed.lowercased().split(separator: " ").map(String.init)
-        let found = pool.filter { exercise in
-            let names = [exercise.name] + (ExerciseLibrary.entry(for: exercise.name)?.aliases ?? [])
-            return names.contains { name in words.allSatisfy { name.localizedCaseInsensitiveContains($0) } }
+        let text: String = trimmed.lowercased()
+        let words: [String] = text.split(separator: " ").map { String($0) }
+        var first: [Exercise] = []
+        var rest: [Exercise] = []
+        for exercise in pool {
+            var names: [String] = [exercise.name]
+            if let entry = ExerciseLibrary.entry(for: exercise.name) { names.append(contentsOf: entry.aliases) }
+            let isHit = names.contains { (name: String) -> Bool in
+                words.allSatisfy { (word: String) -> Bool in name.localizedCaseInsensitiveContains(word) }
+            }
+            guard isHit else { continue }
+            if exercise.name.lowercased().hasPrefix(text) { first.append(exercise) } else { rest.append(exercise) }
         }
-        let first = found.filter { $0.name.lowercased().hasPrefix(trimmed.lowercased()) }
-        return first + found.filter { hit in !first.contains { $0 === hit } }
+        return first + rest
     }
 
     private func label(_ text: String) -> some View {

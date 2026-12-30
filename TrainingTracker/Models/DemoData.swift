@@ -161,7 +161,8 @@ enum DemoData {
 
         for week in 0...12 {
             guard let day = calendar.date(byAdding: .day, value: week * 7 - 1, to: first) else { continue }
-            let kg = 84 - Double(week) * 0.25 + [0, 0.3, -0.2, 0.1][week % 4]
+            let wobble: [Double] = [0, 0.3, -0.2, 0.1]
+            let kg: Double = 84 - Double(week) * 0.25 + wobble[week % 4]
             context.insert(BodyMeasurement(date: day.addingTimeInterval(8 * 3600), kind: "Weight",
                                            value: (kg * 10).rounded() / 10, unit: "kg"))
         }
@@ -193,7 +194,9 @@ enum DemoData {
             let end = goal[item.persistentModelID] ?? 0
             let step = max(exercise.step, 0.5)
             // From about 80 % of today's weight, in the exercise's own steps.
-            let kg = end > 0 ? max(step, (end * (0.8 + 0.2 * share) / step).rounded() * step) : 0
+            let grown: Double = 0.8 + 0.2 * share
+            let steps: Double = (end * grown / step).rounded()
+            let kg: Double = end > 0 ? max(step, steps * step) : 0
             if place == 0, kg >= 40 {
                 add(exercise, item.variant, (kg * 0.5 / step).rounded() * step, 8, warmUp: true)
             }

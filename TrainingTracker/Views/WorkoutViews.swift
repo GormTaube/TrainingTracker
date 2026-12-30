@@ -668,10 +668,11 @@ struct ExerciseLogView: View {
         }
         // Never done (Gorm, 30 Dec): a light weight and 8 reps to adjust from.
         let kind = exercise.kind
-        return (kind.usesWeight ? StartingWeights.weight(for: exercise, variant: variant, reps: 8) : 0,
-                kind.usesReps ? 8 : 0,
-                kind.usesDistance ? 600 : kind.usesTime ? 30 : 0,
-                kind.usesDistance ? 1000 : 0)
+        let startKg: Double = kind.usesWeight ? StartingWeights.weight(for: exercise, variant: variant, reps: 8) : 0
+        let startReps: Int = kind.usesReps ? 8 : 0
+        let startSeconds: Int = kind.usesDistance ? 600 : (kind.usesTime ? 30 : 0)
+        let startMeters: Double = kind.usesDistance ? 1000 : 0
+        return (startKg, startReps, startSeconds, startMeters)
     }
 
     @Environment(\.modelContext) private var context
@@ -800,7 +801,10 @@ struct ExerciseLogView: View {
                     // − / + move in lb, and the exact kg is saved (same pin next time).
                     let lb = GymSettings.usesLb(for: exercise.name)
                     let pounds = (weight / GymSettings.kgPerLb * 2).rounded() / 2
-                    StepperField(label: kind == .bodyweightReps ? "Added weight" : perSide ? "Weight per side" : "Weight",
+                    let added = kind == .bodyweightReps
+                    let fullLabel: String = added ? "Added weight" : (perSide ? "Weight per side" : "Weight")
+                    let shortLabel: String? = added ? "Added" : (perSide ? "Per side" : nil)
+                    StepperField(label: fullLabel,
                                  value: lb ? weight.rounded().oneDecimal : weight.oneDecimal,
                                  onMinus: {
                                      if lb { weight = max(0, pounds - GymSettings.lbStep) * GymSettings.kgPerLb }
@@ -818,7 +822,7 @@ struct ExerciseLogView: View {
                                              * GymSettings.lbStep * GymSettings.kgPerLb : value
                                      }
                                  },
-                                 compact: compact, compactLabel: kind == .bodyweightReps ? "Added" : perSide ? "Per side" : nil,
+                                 compact: compact, compactLabel: shortLabel,
                                  unit: "kg",
                                  note: lb ? pounds.clean + " lb" : nil,
                                  onUnit: lb || GymSettings.equipment(for: exercise.name) == .machine
@@ -1180,8 +1184,11 @@ struct ExerciseLogView: View {
     /// Under the name: equipment and variant, then last time's sets (Gorm, 30 Dec). With the
     /// plates on they share one line, clear of the bar.
     private func underName(_ group: ExerciseGroup, previous: [SetEntry]) -> [String] {
-        let lines = [group.shown.detail, Exercise.lastLine(previous)].compactMap { $0 }
-        return usesPlates && stackOn ? (lines.isEmpty ? [] : [lines.joined(separator: " · ")]) : lines
+        var lines: [String] = []
+        if let detail = group.shown.detail { lines.append(detail) }
+        if let last = Exercise.lastLine(previous) { lines.append(last) }
+        guard usesPlates && stackOn, !lines.isEmpty else { return lines }
+        return [lines.joined(separator: " · ")]
     }
 
     /// Tap the number: a working set becomes a warm-up (W) and back (Gorm, 30 Dec).

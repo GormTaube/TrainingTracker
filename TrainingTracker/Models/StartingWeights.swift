@@ -30,7 +30,11 @@ enum StartingWeights {
     static func weight(for exercise: Exercise, variant: Variant?, reps: Int) -> Double {
         let last = exercise.sets
             .filter { $0.isDone && !$0.isWarmup && $0.variant?.persistentModelID == variant?.persistentModelID }
-            .max { ($0.completedAt ?? $0.workout?.date ?? .distantPast) < ($1.completedAt ?? $1.workout?.date ?? .distantPast) }
+            .max { (a: SetEntry, b: SetEntry) -> Bool in
+                let first: Date = a.completedAt ?? a.workout?.date ?? .distantPast
+                let second: Date = b.completedAt ?? b.workout?.date ?? .distantPast
+                return first < second
+            }
         if let last, last.weightKg > 0 { return last.weightKg }
         if exercise.kind == .bodyweightReps { return 0 }
         let halved = (variant?.isPerSide ?? false) && exercise.equipment == .machine
