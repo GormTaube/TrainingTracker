@@ -540,7 +540,12 @@ struct ExerciseLogView: View {
         if let set = previous.first {
             return (set.weightKg, set.reps, set.seconds, set.distanceMeters)
         }
-        return (0, 0, 0, 0)
+        // Never done (Gorm, 30 Dec): a light weight and 8 reps to adjust from.
+        let kind = exercise.kind
+        return (kind.usesWeight ? StartingWeights.weight(for: exercise, variant: variant, reps: 8) : 0,
+                kind.usesReps ? 8 : 0,
+                kind.usesDistance ? 600 : kind.usesTime ? 30 : 0,
+                kind.usesDistance ? 1000 : 0)
     }
 
     @Environment(\.modelContext) private var context
@@ -557,6 +562,9 @@ struct ExerciseLogView: View {
     @State private var didLoad = false
     @State private var showAim = false
     @State private var showImport = false
+    /// Before the iPhone asks about notifications, at the first logged set.
+    @State private var explainSignal = false
+    @State private var holdsScreen = false
     /// The plate stack under the title (barbell lifts); Gorm's sketches keep it on or off for all.
     @AppStorage("logger.plateStack") private var showStack = false
     /// What's drawn. An @AppStorage change reaches the view outside withAnimation, so the
@@ -769,6 +777,8 @@ struct ExerciseLogView: View {
                     // Both pills 80 pt (Gorm 28 Dec: don't mix sizes).
                     Button("Log extra set") { logSet(group) }
                         .buttonStyle(PillButtonStyle.largeSecondary)
+                        .disabled(!canLog)
+                        .opacity(canLog ? 1 : 0.4)
                     if let next = nextTarget {
                         Button("Next exercise") { onNext?(next) }
                             .buttonStyle(PillButtonStyle.large)
@@ -783,6 +793,8 @@ struct ExerciseLogView: View {
             } else {
                 Button(editing == nil ? "Log set" : "Update set") { logSet(group) }
                     .buttonStyle(PillButtonStyle.large)
+                    .disabled(!canLog)
+                    .opacity(canLog ? 1 : 0.4)
                     .padding(.top, 8)
                     .typingDim(typingField != nil)
             }
@@ -802,6 +814,8 @@ struct ExerciseLogView: View {
         .background(Theme.background.ignoresSafeArea())
         .figmaOverlay("logger")
         .toolbar(.hidden, for: .navigationBar)
+        .onAppear { if !isPast, !holdsScreen { holdsScreen = true; ScreenAwake.hold() } }
+        .onDisappear { if holdsScreen { holdsScreen = false; ScreenAwake.release() } }
         .onAppear {
             barKg = GymSettings.barKg(for: exercise.name)
             guard !didLoad else { return }
@@ -824,6 +838,16 @@ struct ExerciseLogView: View {
                                start: workout.startedAt ?? workout.date,
                                setCount: workout.sets.filter(\.isDone).count,
                                gymName: workout.gymName, onEnd: onEndWorkout)
+            }
+            if explainSignal {
+                ConfirmCard(title: "Rest signal",
+                            message: "Get a signal when your rest is over, also with the phone locked. The iPhone asks for your OK next.",
+                            action: "Turn on", cancel: "Not now") {
+                    explainSignal = false
+                    Task {
+                        if await RestSignal.ask() == .on { restTimer.signalRunningRest() }
+                    }
+                } onCancel: { explainSignal = false }
             }
             if showImport {
                 ChoiceCard(title: "Import sets", options: importOptions(aim: aim, previous: previous),
@@ -951,6 +975,11 @@ struct ExerciseLogView: View {
     private var settingNote: String {
         guard let gym = workout.gymName, !gym.isEmpty else { return "Show the next time this machine is used." }
         return "Show the next time this machine is used at \(gym)."
+    }
+
+    /// Nothing done is nothing to log: 0 reps, or no time and no distance.
+    private var canLog: Bool {
+        exercise.kind.usesReps ? reps > 0 : seconds > 0 || distance > 0
     }
 
     /// Opened from a finished workout's Edit mode (History) to fix its sets.
@@ -1096,8 +1125,16 @@ struct ExerciseLogView: View {
             return
         }
         if let planned = group.sets.first(where: { !$0.isDone }) {
+            let before = planned.weightKg
             store(into: planned)
             planned.isDone = true
+            // Gorm (30 Dec): a changed weight carries over to the sets left that were planned the
+            // same. Warm-ups keep their own weights.
+            if !isPast, !planned.isWarmup, weight != before {
+                for set in group.sets where !set.isDone && !set.isWarmup && set.weightKg == before {
+                    set.weightKg = weight
+                }
+            }
             planned.completedAt = isPast ? (workout.finishedAt ?? workout.date) : .now
         } else {
             let set = SetEntry(workout: workout, exercise: exercise, variant: variant, order: workout.nextOrder,
@@ -1114,6 +1151,12 @@ struct ExerciseLogView: View {
         }
         RestActivity.exercise = exercise.name.uppercased()
         restTimer.start(seconds: exercise.defaultRestSeconds)
+
+        Task {
+            guard await RestSignal.needsExplaining() else { return }
+            UserDefaults.standard.set(true, forKey: RestSignal.explainedKey)
+            explainSignal = true
+        }
 
         // Move on to the next planned set's numbers, if there is one.
         if let next = workout.group(exercise, variant).sets.first(where: { !$0.isDone }) {
@@ -1299,6 +1342,8 @@ struct StepperField: View {
         .typingDim((active?.wrappedValue).map { $0 != label } ?? false)
         .onChange(of: focused) { _, isFocused in
             if !isFocused && editing { commit() }
+            // Focusing can drop the selection: set it again while nothing is typed yet.
+            if isFocused && draft == value { selection = TextSelection(range: draft.startIndex..<draft.endIndex) }
         }
         .onChange(of: active?.wrappedValue) { _, now in
             if editing && now != label { focused = false }
@@ -1334,15 +1379,12 @@ struct StepperField: View {
                 .monospacedDigit()
                 .minimumScaleFactor(0.5)
                 .contentShape(Rectangle())
-                .onTapGesture(coordinateSpace: .local) { point in
+                .onTapGesture {
                     guard onCommit != nil else { return }
                     draft = value
-                    // The cursor goes where the number was tapped (Mono: every character is
-                    // the same width, so the tap's x gives the gap between characters).
-                    let width = Self.characterWidth
-                    let index = min(value.count, max(0, Int((point.x / width).rounded())))
-                    let at = value.index(value.startIndex, offsetBy: index)
-                    selection = TextSelection(insertionPoint: at)
+                    // Gorm (30 Dec): the first tap selects the whole number, so typing replaces it.
+                    // A second tap is the text field's own and places the cursor.
+                    selection = TextSelection(range: draft.startIndex..<draft.endIndex)
                     editing = true
                     active?.wrappedValue = label
                 }
@@ -1350,9 +1392,6 @@ struct StepperField: View {
                 .accessibilityHint(onCommit == nil ? "" : "Type a new value")
         }
     }
-
-    /// SF Mono's advance is 0.6 em, less the style's 2 % tracking: 37.12 pt at 64.
-    static let characterWidth: CGFloat = 64 * 0.58
 
     private func commit() {
         let text = draft.trimmingCharacters(in: .whitespaces)

@@ -14,6 +14,7 @@ struct SettingsView: View {
     /// Connected, but the weight sync was never asked for.
     @State private var healthMore = false
     @State private var editingRest = false
+    @State private var restSignal: RestSignal = .notAsked
     @State private var export: TrainingCSV?
     @State private var showExport = false
     @State private var exportError: String?
@@ -25,7 +26,7 @@ struct SettingsView: View {
 
     private var healthNote: String {
         if healthConnected {
-            return healthMore ? "Finished workouts are saved to Health. Tap to sync your weight too."
+            return healthMore ? "Finished workouts are saved to Health. Tap to fill in your weight and profile too."
                 : "Finished workouts are saved to Health, and body measurements stay in sync."
         }
         if HealthService.shared.status == .sharingDenied {
@@ -42,9 +43,20 @@ struct SettingsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         SettingsSection("Workouts", top: 23) {
-                            SettingsRow("Default rest timer", value: defaultRest.minutesSeconds) {
-                                editingRest = true
+                            VStack(alignment: .leading, spacing: 28) {
+                                SettingsRow("Default rest timer", value: defaultRest.minutesSeconds) {
+                                    editingRest = true
+                                }
+                                SettingsRow("Rest signal", value: restSignal.label,
+                                            note: "A notification when your rest is over, also with the phone locked.") {
+                                    if restSignal == .notAsked {
+                                        Task { restSignal = await RestSignal.ask() }
+                                    } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                                        openURL(url)
+                                    }
+                                }
                             }
+                            .task(id: scenePhase) { restSignal = await RestSignal.status() }
                         }
                         GymSection()
                         SettingsSection("Connections", top: 32) {
@@ -59,6 +71,7 @@ struct SettingsView: View {
                                     Task {
                                         healthConnected = await HealthService.shared.requestAccess()
                                         healthMore = await HealthService.shared.hasMoreToAsk()
+                                        HealthService.shared.fillProfile()
                                         await BodySync.shared.sync(in: context)
                                     }
                                 }

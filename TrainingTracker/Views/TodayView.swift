@@ -10,6 +10,9 @@ struct TodayView: View {
     @Query(filter: #Predicate<Workout> { $0.isActive }, sort: \Workout.date, order: .reverse)
     private var active: [Workout]
     @State private var summary: Workout?
+    /// The workout whose summary was just closed: Apple Health is asked about once, after the first.
+    @State private var finished: Workout?
+    @State private var askHealth = false
     @Environment(\.openMenu) private var openMenu
 
     var body: some View {
@@ -38,7 +41,12 @@ struct TodayView: View {
         .onChange(of: active.isEmpty) { _, none in
             if none { workoutOpen = false }
         }
-        .fullScreenCover(item: $summary) { workout in
+        .background {
+            Color.clear.fullScreenCover(isPresented: $askHealth) { HealthAskView(workout: finished) }
+        }
+        .fullScreenCover(item: $summary) {
+            if finished != nil, HealthAskView.isDue { askHealth = true }
+        } content: { workout in
             // In a stack so an exercise row can open its info page.
             NavigationStack {
                 WorkoutSummaryView(workout: workout)
@@ -48,6 +56,7 @@ struct TodayView: View {
             // here (an exercise page opened from the summary) would open the menu hidden
             // behind it. Close the summary first, then open the menu.
             .environment(\.openMenu) {
+                finished = nil
                 summary = nil
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { openMenu() }
             }
@@ -95,6 +104,7 @@ struct TodayView: View {
             plans.first?.advance(past: name)
         }
         try? context.save()
+        finished = workout
         summary = workout
 
         let start = workout.startedAt ?? workout.date

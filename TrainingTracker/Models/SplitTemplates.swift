@@ -293,9 +293,10 @@ extension Plan {
             context.insert(workout)
             workout.plan = plan
             for (n, item) in day.items.enumerated() {
-                let exercise = Exercise.named(item.exercise, category: item.category, in: context)
+                let (exercise, variant) = Exercise.planned(item.exercise, category: item.category, in: context)
                 let planItem = PlanItem(exercise: exercise, order: n, sets: item.sets, reps: item.reps)
                 context.insert(planItem)
+                planItem.variant = variant
                 planItem.workout = workout
             }
         }
@@ -305,12 +306,34 @@ extension Plan {
 }
 
 extension Exercise {
+    /// A template's exercise: "Leg Extension, Single Leg" is the exercise's own Single leg variant
+    /// when there is one and no exercise by the full name.
+    static func planned(_ name: String, category: String, in context: ModelContext) -> (Exercise, Variant?) {
+        let parts = name.components(separatedBy: ", ")
+        if parts.count == 2 {
+            let all = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
+            if match(name, in: all) == nil, let base = match(parts[0], in: all),
+               let variant = base.variants.first(where: { $0.name.caseInsensitiveCompare(parts[1]) == .orderedSame }) {
+                return (base, variant)
+            }
+        }
+        return (named(name, category: category, in: context), nil)
+    }
+
+    /// By name (any case), else by one of the library's other names for the same exercise.
+    static func match(_ name: String, in all: [Exercise]) -> Exercise? {
+        for candidate in ExerciseLibrary.names(for: name) {
+            if let found = all.first(where: { $0.name.caseInsensitiveCompare(candidate) == .orderedSame }) {
+                return found
+            }
+        }
+        return nil
+    }
+
     /// The library exercise with this name (any case), made in the category if there is none.
     static func named(_ name: String, category: String, in context: ModelContext) -> Exercise {
         let all = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
-        if let found = all.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
-            return found
-        }
+        if let found = match(name, in: all) { return found }
         let categories = (try? context.fetch(FetchDescriptor<ExerciseCategory>())) ?? []
         let group = categories.first { $0.name.caseInsensitiveCompare(category) == .orderedSame }
             ?? {
@@ -318,7 +341,8 @@ extension Exercise {
                 context.insert(made)
                 return made
             }()
-        let exercise = Exercise(name: name, category: group)
+        let exercise = Exercise(name: name, category: group,
+                                kind: ExerciseLibrary.entry(for: name)?.kind ?? .weightReps)
         context.insert(exercise)
         return exercise
     }

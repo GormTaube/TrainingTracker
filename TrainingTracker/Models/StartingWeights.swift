@@ -32,10 +32,26 @@ enum StartingWeights {
             .filter { $0.isDone && !$0.isWarmup && $0.variant?.persistentModelID == variant?.persistentModelID }
             .max { ($0.completedAt ?? $0.workout?.date ?? .distantPast) < ($1.completedAt ?? $1.workout?.date ?? .distantPast) }
         if let last, last.weightKg > 0 { return last.weightKg }
-        guard let (max, share) = estimate(exercise.name.lowercased()), max > 0 else { return 20 }
+        let halved = (variant?.isPerSide ?? false) && exercise.equipment == .machine
+        let light = light(for: exercise.name) * (halved ? 0.5 : 1)
+        guard let (max, share) = estimate(exercise.name.lowercased()), max > 0 else { return light }
         // Working weight for the reps (Epley turned round), at 90 % to leave a rep in hand.
-        let working = max * share / (1 + Double(reps) / 30) * 0.9
-        return Swift.max(2.5, (working / 2.5).rounded(.down) * 2.5)
+        let working = max * share / (1 + Double(reps) / 30) * 0.9 * (halved ? 0.5 : 1)
+        // A barbell is never lighter than the empty bar.
+        return Swift.max(exercise.equipment == .barbell ? light : 2.5, (working / 2.5).rounded(.down) * 2.5)
+    }
+
+    /// Where an exercise starts when nothing is known (Gorm, 30 Dec: a light start by equipment):
+    /// the empty bar, 5 kg dumbbells, 20 kg on leg machines, 10 kg on the rest.
+    static func light(for name: String) -> Double {
+        let n = name.lowercased()
+        if n.contains("ez bar") || n.contains("ez-bar") { return 10 }
+        return switch GymSettings.equipment(for: name) {
+        case .barbell: GymSettings.barKg(for: name)
+        case .dumbbell: 5
+        case .machine: n.contains("leg ") || n.contains("squat") || n.contains("calf") ? 20 : 10
+        case .other: 10
+        }
     }
 
     /// Weight and reps for a plan item's sets today: progression from the last session of the
@@ -54,19 +70,27 @@ enum StartingWeights {
 
     /// Which max an exercise follows, and what share of it.
     private static func estimate(_ n: String) -> (Double, Double)? {
+        // Both ways of naming: "Incline Dumbbell Bench Press" and "Incline Bench Press (Dumbbell)".
+        // Dumbbell shares are for one dumbbell.
+        let one = n.contains("dumbbell") || n.contains("kettlebell")
+        let bends = n.contains("stiff-leg") || n.contains("romanian")
+        let press = n.contains("bench press")
         let rules: [(Bool, Double, Double)] = [
+            (n.contains("goblet"), squat, 0.35),
+            (n.contains("split squat"), squat, one ? 0.15 : 0.5),
             (n.contains("front squat"), squat, 0.8),
             (n.contains("leg press"), squat, 1.5),
-            (n.contains("squat") && !n.contains("air"), squat, 1),
-            (n.contains("stiff-legged") || n.contains("romanian"), deadlift, 0.6),
-            (n.contains("deadlift"), deadlift, 1),
-            (n.contains("close grip") && n.contains("bench"), bench, 0.85),
-            (n.contains("incline barbell"), bench, 0.85),
-            (n.contains("dumbbell") && n.contains("bench"), bench, 0.37),
-            (n.contains("barbell bench"), bench, 1),
+            (n.contains("squat") && !n.contains("air") && !one, squat, 1),
+            (bends, deadlift, one ? 0.25 : 0.6),
+            (n.contains("deadlift") && !one, deadlift, 1),
+            (press && one, bench, 0.37),
+            (press && (n.contains("close grip") || n.contains("close-grip")), bench, 0.85),
+            (press && n.contains("incline"), bench, 0.85),
+            (press, bench, 1),
+            (one && (n.contains("overhead press") || n.contains("shoulder press") || n.contains("arnold")
+                     || n.contains("dumbbell press")), bench, 0.25),
             (n.contains("overhead press") || n.contains("seated barbell press"), bench, 0.65),
-            (n.contains("barbell row"), bench, 0.75),
-            (n.contains("dumbbell press"), bench, 0.25),
+            ((n.contains("barbell row") || n.contains("bent-over row")) && !one, bench, 0.75),
         ]
         guard let rule = rules.first(where: { $0.0 }) else { return nil }
         return (rule.1, rule.2)

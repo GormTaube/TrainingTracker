@@ -81,15 +81,27 @@ extension Plan {
         return calendar.startOfDay(for: day) < calendar.startOfDay(for: startsAt)
     }
 
+    /// The workouts the cadence counts: those done since the plan was put to use. Training before
+    /// that doesn't make the chosen start day a rest day (Gorm, 30 Dec).
+    private func counted(_ workouts: [Date]) -> [Date] {
+        let from = max(startsAt ?? createdAt, createdAt)
+        return workouts.filter { $0 >= from }
+    }
+
     /// Rest by the cadence, or the plan hasn't started yet.
     func isRestDay(workouts: [Date], now: Date = .now, calendar: Calendar = .current) -> Bool {
+        rests(after: counted(workouts), now: now, calendar: calendar)
+    }
+
+    /// The same for workouts already counted, or projected ahead.
+    private func rests(after workouts: [Date], now: Date, calendar: Calendar) -> Bool {
         notStarted(on: now, calendar: calendar) || cadence.isRestDay(workouts: workouts, now: now, calendar: calendar)
     }
 
     /// The next day with a planned workout: the start day while the plan hasn't started.
     func nextTrainingDay(workouts: [Date], now: Date = .now, calendar: Calendar = .current) -> Date {
         if notStarted(on: now, calendar: calendar), let startsAt { return startsAt }
-        return cadence.nextTrainingDay(workouts: workouts, now: now, calendar: calendar)
+        return cadence.nextTrainingDay(workouts: counted(workouts), now: now, calendar: calendar)
     }
 
     /// Monday to Sunday of this week: past days done or rest from the log; today and later
@@ -101,7 +113,7 @@ extension Plan {
         let today = calendar.startOfDay(for: now)
         let order = orderedWorkouts
         var turn = nextIndex
-        var projected = workouts
+        var projected = counted(workouts)
         var days: [PlanDay] = []
         for offset in 0..<7 {
             guard let day = calendar.date(byAdding: .day, value: offset, to: week.start) else { continue }
@@ -113,7 +125,7 @@ extension Plan {
                 days.append(PlanDay(date: day, state: .rest, isToday: false, workout: nil))
             } else {
                 let noon = day.addingTimeInterval(12 * 3600)
-                if isRestDay(workouts: projected, now: noon, calendar: calendar) || order.isEmpty {
+                if rests(after: projected, now: noon, calendar: calendar) || order.isEmpty {
                     days.append(PlanDay(date: day, state: .rest, isToday: isToday, workout: nil))
                 } else {
                     let name = order[((turn % order.count) + order.count) % order.count].name
@@ -134,12 +146,12 @@ extension Plan {
         guard !order.isEmpty else { return [:] }
         var day = calendar.startOfDay(for: now)
         var turn = nextIndex
-        var projected = workouts
+        var projected = counted(workouts)
         var result: [Date: PlanWorkout] = [:]
         while day <= end {
             let trained = workouts.contains { calendar.isDate($0, inSameDayAs: day) }
             let noon = day.addingTimeInterval(12 * 3600)
-            if !trained, !isRestDay(workouts: projected, now: noon, calendar: calendar) {
+            if !trained, !rests(after: projected, now: noon, calendar: calendar) {
                 result[day] = order[((turn % order.count) + order.count) % order.count]
                 projected.append(noon)
                 turn += 1

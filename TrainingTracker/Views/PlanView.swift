@@ -10,7 +10,16 @@ struct PlanView: View {
     private var current: [Plan]
     @Query(filter: #Predicate<Plan> { $0.isSaved && !$0.isCurrent }, sort: \Plan.createdAt)
     private var mine: [Plan]
+    @Query(filter: #Predicate<Workout> { !$0.isActive }) private var workouts: [Workout]
+    @Query(filter: #Predicate<Workout> { $0.isActive }) private var running: [Workout]
     @Environment(\.modelContext) private var context
+    @Environment(\.showScreen) private var showScreen
+
+    /// A workout is due today and none is running (Gorm, 30 Dec: start it from here too).
+    private var isDue: Bool {
+        guard let plan = current.first, let next = plan.next, !next.items.isEmpty, running.isEmpty else { return false }
+        return !plan.isRestDay(workouts: workouts.map(\.date))
+    }
 
     var body: some View {
         NavigationStack {
@@ -43,12 +52,12 @@ struct PlanView: View {
                             if !mine.isEmpty {
                                 Text("My splits").type(.rounded(12))
                                     .padding(.top, 44)
-                                VStack(alignment: .leading, spacing: 16) {
+                                VStack(alignment: .leading, spacing: 24) {
                                     ForEach(mine) { plan in
                                         NavigationLink {
                                             SplitPreviewView(source: .saved(plan))
                                         } label: {
-                                            splitRow(plan.name)
+                                            splitRow(plan.name, workouts: plan.workouts.count, cadence: plan.cadence)
                                         }
                                         .buttonStyle(.plain)
                                     }
@@ -57,12 +66,12 @@ struct PlanView: View {
                             }
                             Text("Pre-made plans").type(.rounded(12))
                                 .padding(.top, 44)
-                            VStack(alignment: .leading, spacing: 16) {
+                            VStack(alignment: .leading, spacing: 24) {
                                 ForEach(SplitTemplate.all) { template in
                                     NavigationLink {
                                         SplitPreviewView(source: .template(template))
                                     } label: {
-                                        splitRow(template.name)
+                                        splitRow(template.name, workouts: template.days.count, cadence: template.cadence)
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -73,7 +82,17 @@ struct PlanView: View {
                     .padding(.bottom, 40)
                 }
                 .scrollFade()
+                if isDue {
+                    Button("Start a workout") {
+                        StartRequest.pending = true
+                        showScreen(.today)
+                    }
+                    .buttonStyle(PillButtonStyle(height: 56))
+                    .padding(.top, 8)
+                    .padding(.bottom, Theme.bottomInset)
+                }
             }
+            .ignoresSafeArea(.container, edges: .bottom)
             .padding(.horizontal, Theme.margin)
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -83,12 +102,16 @@ struct PlanView: View {
         }
     }
 
-    /// Split name (Mono 16), no arrow (Gorm, 20 Dec: only the current plan row has one).
-    private func splitRow(_ name: String) -> some View {
-        Text(name).type(.mono(16))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 16)
-            .contentShape(Rectangle())
+    /// Split name (Mono 16), no arrow (Gorm, 20 Dec: only the current plan row has one), and
+    /// under it "2 workouts, every other day" (Gorm, 30 Dec).
+    private func splitRow(_ name: String, workouts: Int, cadence: Cadence) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(name).type(.mono(16))
+            Text("\(workouts) \(workouts == 1 ? "workout" : "workouts"), \(cadence.label.lowercased())")
+                .type(.rounded(12))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -105,7 +128,8 @@ struct WeekStrip: View {
 
     var body: some View {
         let days = plan.week(workouts: workouts.map(\.date))
-        let started = workouts.contains { $0.planWorkoutName != nil && $0.date >= plan.createdAt }
+        // From the chosen start day on (Gorm, 30 Dec), not first after the first workout.
+        let started = !plan.notStarted(on: .now)
         VStack(alignment: .leading, spacing: 0) {
             Text("This week").type(.rounded(12))
             HStack(spacing: DateMark.gutter) {
@@ -188,10 +212,7 @@ struct WeekStrip: View {
                         .padding(.top, 20)
                 } else {
                     Text(name).type(.mono(16)).padding(.top, 20)
-                    Text("The plan starts once the first workout is completed.")
-                        .font(Theme.rounded(12)).tracking(0.24)
-                        .frame(maxWidth: 200, alignment: .leading)
-                        .padding(.top, 8)
+                    Text("Starts \((plan.startsAt ?? next.date).werksDay)").type(.rounded(12)).padding(.top, 8)
                 }
             }
         }
@@ -584,8 +605,12 @@ struct SplitPreviewView: View {
     /// the user lands back on the Plan page (Gorm, 28 Dec: not pushed over to Workout).
     private func make() {
         guard let draft else { return }
-        let start = Calendar.current.date(byAdding: .day, value: startOffset, to: .now)
-        draft.makeCurrent(in: context, startsAt: startOffset == 0 ? nil : start, firstIndex: firstIndex)
+        // Today counts from this moment, a later day from its midnight: only workouts after it move
+        // the cadence, so the chosen day is always a workout day (Gorm, 30 Dec).
+        let calendar = Calendar.current
+        let start = startOffset == 0 ? Date.now
+            : calendar.date(byAdding: .day, value: startOffset, to: calendar.startOfDay(for: .now))
+        draft.makeCurrent(in: context, startsAt: start, firstIndex: firstIndex)
         self.draft = nil
         dismiss()
     }
@@ -601,9 +626,10 @@ struct StartingWeightsView: View {
     /// true when the plan should be made (weights used or skipped), false when cancelled.
     var onDone: (Bool) -> Void
 
-    @State private var bench = max(StartingWeights.bench, 60)
-    @State private var squat = max(StartingWeights.squat, 80)
-    @State private var deadlift = max(StartingWeights.deadlift, 100)
+    /// Empty until filled in (Gorm, 30 Dec); 0 = not known.
+    @State private var bench = StartingWeights.bench
+    @State private var squat = StartingWeights.squat
+    @State private var deadlift = StartingWeights.deadlift
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -611,53 +637,108 @@ struct StartingWeightsView: View {
                 IconButton(.close, label: "Cancel") { onDone(false) }
             }
             VStack(alignment: .leading, spacing: 31) {
-                row("Bench press 1RM", $bench)
-                row("Squat 1RM", $squat)
-                row("Deadlift 1RM", $deadlift)
+                MaxRow(label: "Bench press, heaviest single lift", kg: $bench)
+                MaxRow(label: "Squat, heaviest single lift", kg: $squat)
+                MaxRow(label: "Deadlift, heaviest single lift", kg: $deadlift)
             }
             .padding(.leading, 16)
             .padding(.top, 23)
             VStack(alignment: .leading, spacing: 12) {
-                Text("Nothing is logged yet, so the plan sets its starting weight from these lifts.")
-                Text("You can change any weights as you start training.")
+                Text("The plan works out your first weights from these. Fill in the ones you know.")
+                Text("Without them you start light, and can change any weight as you train.")
             }
             .font(Theme.rounded(12)).tracking(0.24)
-            .frame(maxWidth: 210, alignment: .leading)
+            .frame(maxWidth: 240, alignment: .leading)
             .padding(.leading, 16)
             .padding(.top, 54)
             Spacer(minLength: 24)
-            Button("Use these weights") {
-                StartingWeights.save(bench: bench, squat: squat, deadlift: deadlift)
-                onDone(true)
+            VStack(spacing: 8) {
+                let known = bench > 0 || squat > 0 || deadlift > 0
+                Button("Use these weights") {
+                    StartingWeights.save(bench: bench, squat: squat, deadlift: deadlift)
+                    onDone(true)
+                }
+                .buttonStyle(PillButtonStyle())
+                .disabled(!known)
+                .opacity(known ? 1 : 0.4)
+                Button("Skip") { onDone(true) }
+                    .buttonStyle(PillButtonStyle.secondary)
             }
-            .buttonStyle(PillButtonStyle())
-            Button("Skip") { onDone(true) }
-                .buttonStyle(PillButtonStyle.secondary)
-                .padding(.top, 8)
-                .padding(.bottom, Theme.bottomInset)
+            .padding(.bottom, Theme.bottomInset)
+            .hiddenWhileTyping()
         }
         .padding(.horizontal, Theme.margin)
         .foregroundStyle(Theme.ink)
         .background(Theme.background.ignoresSafeArea())
         .ignoresSafeArea(edges: .bottom)
     }
+}
 
-    /// Label (Rounded 12), the weight in Mono 32 21 pt below, − and + at the right.
-    private func row(_ label: String, _ value: Binding<Double>) -> some View {
+/// Label (Rounded 12), the weight in Mono 32 21 pt below (tap to type, "Not set" while empty),
+/// − and + at the right. From empty, + starts at the empty bar.
+private struct MaxRow: View {
+    let label: String
+    @Binding var kg: Double
+
+    @State private var editing = false
+    @State private var draft = ""
+    @State private var selection: TextSelection?
+    @FocusState private var focused: Bool
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 21) {
             Text(label).type(.rounded(12))
             HStack(spacing: 0) {
-                Text(value.wrappedValue.formatted(.number.locale(.werks).precision(.fractionLength(1))) + "kg")
-                    .type(.mono(32))
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: value.wrappedValue)
+                if editing {
+                    TextField(label, text: $draft, selection: $selection)
+                        .type(.mono(32))
+                        .keyboardType(.decimalPad)
+                        .tint(Theme.accent)
+                        .focused($focused)
+                        .onAppear { focused = true }
+                        .onChange(of: focused) { _, now in
+                            if now { selectAll() } else { commit() }
+                        }
+                        .toolbar {
+                            ToolbarItemGroup(placement: .keyboard) {
+                                if focused {
+                                    Spacer()
+                                    Button("Done") { focused = false }
+                                }
+                            }
+                        }
+                } else {
+                    Text(kg > 0 ? kg.oneDecimal + "kg" : "Not set")
+                        .type(.mono(32))
+                        .opacity(kg > 0 ? 1 : 0.3)
+                        .contentTransition(.numericText())
+                        .animation(.snappy, value: kg)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            draft = kg > 0 ? kg.oneDecimal : ""
+                            selectAll()
+                            editing = true
+                        }
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityHint("Type a weight")
+                }
                 Spacer(minLength: 8)
-                IconButton(.minus, size: 32, label: "Less") { value.wrappedValue = max(0, value.wrappedValue - 2.5) }
-                IconButton(.plus, size: 32, label: "More") { value.wrappedValue += 2.5 }
+                IconButton(.minus, size: 32, label: "Less") { kg = kg > 20 ? kg - 2.5 : 0 }
+                IconButton(.plus, size: 32, label: "More") { kg = kg > 0 ? kg + 2.5 : 20 }
                     .padding(.leading, 48)
             }
             .frame(height: 32)
         }
+    }
+
+    private func selectAll() {
+        selection = draft.isEmpty ? nil : TextSelection(range: draft.startIndex..<draft.endIndex)
+    }
+
+    private func commit() {
+        editing = false
+        let text = draft.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        if text.isEmpty { kg = 0 } else if let value = Double(text), value >= 0 { kg = value }
     }
 }
 

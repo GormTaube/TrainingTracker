@@ -150,6 +150,8 @@ enum GymEquipment: String, Codable, CaseIterable, Identifiable {
         func need(_ items: GymEquipment...) { if !result.contains(items) { result.append(items) } }
 
         if has("smith") { return [[.smith]] }
+        // Cardio machines aren't on the list.
+        if has("rowing machine") { return [] }
         // Machines and cables
         if has("pulldown", "pull down") && !has("straight") { need(.latPulldown, .cable) }
         else if has("seated row", "seated cable row", "machine row") { need(.seatedRow, .cable) }
@@ -158,8 +160,8 @@ enum GymEquipment: String, Codable, CaseIterable, Identifiable {
         if has("hack squat") { need(.hackSquat) }
         if has("leg extension") { need(.legExtension) }
         if has("leg curl") && !has("nordic") { need(.legCurl) }
-        if has("seated calf", "calf raise machine", "machine calf") { need(.calfRaise) }
-        if has("pec deck", "machine fly", "machine flies") { need(.pecDeck, .cable) }
+        if has("seated calf", "calf raise machine", "machine calf", "calf raise (machine") { need(.calfRaise) }
+        if has("pec deck", "machine fly", "machine flies", "fly (machine") { need(.pecDeck, .cable) }
         if has("machine") && result.isEmpty {
             if has("chest", "bench") { need(.chestPress) }
             else if has("shoulder", "overhead") { need(.shoulderPress) }
@@ -193,7 +195,7 @@ enum GymEquipment: String, Codable, CaseIterable, Identifiable {
         if has("back extension", "hyperextension", "ghd") { need(.backExtension) }
         if !machine && !has("bench dip") {
             if has("incline", "decline", "seated incline") { need(.adjustableBench) }
-            else if has("bench", "lying", "skull") { need(.bench, .adjustableBench) }
+            else if has("bench", "lying", "skull") && !has("leg raise") { need(.bench, .adjustableBench) }
             else if has("seated") && has("dumbbell", "barbell") { need(.adjustableBench, .bench) }
         }
         return result

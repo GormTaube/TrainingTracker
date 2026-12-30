@@ -56,6 +56,11 @@ final class RestTimer {
         Task { @MainActor in RestActivity.show(endDate: nil, pausedSeconds: remaining, totalSeconds: totalSeconds) }
     }
 
+    /// Notifications were just allowed: also signal the rest that is running.
+    func signalRunningRest() {
+        if let endDate, endDate > .now { scheduleNotification(at: endDate) }
+    }
+
     func resume() {
         guard let paused = pausedSeconds else { return }
         if paused > 0 { run(seconds: paused) } else { stop() }
@@ -132,8 +137,10 @@ final class RestTimer {
     private func scheduleNotification(at date: Date) {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.notificationID])
-        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
-            guard granted else { return }
+        // Never asks by itself: the logger explains first (RestSignal).
+        center.getNotificationSettings { settings in
+            guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+            else { return }
             let content = UNMutableNotificationContent()
             content.title = "Rest is over"
             content.body = "Time for the next set."
@@ -141,6 +148,54 @@ final class RestTimer {
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSinceNow), repeats: false)
             center.add(UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: trigger))
         }
+    }
+}
+
+/// The notification when rest is over (Gorm, 30 Dec: explain it before the iPhone asks).
+enum RestSignal {
+    case notAsked, on, off
+
+    /// "Not now" on the logger's card: don't bring it up again. Settings still has it.
+    static let explainedKey = "restSignal.explained"
+
+    var label: String {
+        switch self {
+        case .notAsked: "Turn on"
+        case .on: "On"
+        case .off: "Off"
+        }
+    }
+
+    static func status() async -> RestSignal {
+        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        case .notDetermined: .notAsked
+        case .denied: .off
+        default: .on
+        }
+    }
+
+    /// Shows the iPhone's question.
+    static func ask() async -> RestSignal {
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        return await status()
+    }
+
+    /// The logger's card is due: never explained and the iPhone hasn't asked.
+    static func needsExplaining() async -> Bool {
+        guard !UserDefaults.standard.bool(forKey: explainedKey) else { return false }
+        return await status() == .notAsked
+    }
+}
+
+/// Keeps the screen on while an exercise is open (Gorm, 30 Dec). Counted, because the next
+/// exercise's logger appears before the last one is gone.
+@MainActor
+enum ScreenAwake {
+    private static var holders = 0
+    static func hold() { holders += 1; UIApplication.shared.isIdleTimerDisabled = true }
+    static func release() {
+        holders = max(0, holders - 1)
+        UIApplication.shared.isIdleTimerDisabled = holders > 0
     }
 }
 

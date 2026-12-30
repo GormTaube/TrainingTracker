@@ -55,8 +55,27 @@ enum FitNotesImporter {
                 return c
             }
 
+            // The built-in library's names are not FitNotes' names: "Flat Barbell Bench Press" lands
+            // on "Bench Press (Barbell)". Two exercises of the file never share one, so their
+            // histories stay apart (rope and V-bar push downs).
+            var taken: Set<String> = []
+            /// An exercise nothing was logged on yet takes the way it was tracked in FitNotes.
+            func use(_ e: Exercise, kind: TrackingKind) -> Exercise {
+                if e.sets.isEmpty, taken.insert(e.name.lowercased()).inserted {
+                    e.kind = kind
+                    summary.exercises += 1
+                }
+                return e
+            }
+            let inFile = Set(sets.map { $0.exercise.lowercased() })
+
             func exercise(_ name: String, categoryName: String, kind: TrackingKind) -> Exercise {
-                if let e = exercises[name.lowercased()] { return e }
+                if let e = exercises[name.lowercased()] { return use(e, kind: kind) }
+                if let entry = ExerciseLibrary.entry(for: name), let e = exercises[entry.name.lowercased()],
+                   !taken.contains(entry.name.lowercased()), !inFile.contains(entry.name.lowercased()) {
+                    exercises[name.lowercased()] = e
+                    return use(e, kind: kind)
+                }
                 let e = Exercise(name: name, category: category(categoryName), kind: kind)
                 context.insert(e)
                 exercises[name.lowercased()] = e
@@ -72,7 +91,7 @@ enum FitNotesImporter {
             let accepted = Dictionary(merges.filter(\.accepted).map { ($0.source, $0) }, uniquingKeysWith: { a, _ in a })
             var mapping: [String: (Exercise, Variant?)] = [:]
             var newVariants: [String: Variant] = [:]
-            for (name, row) in firstRow {
+            for (name, row) in firstRow.sorted(by: { $0.key < $1.key }) {
                 let kind = trackingKind(row.kind)
                 if let merge = accepted[name] {
                     let targetCategory = firstRow[merge.target]?.category ?? row.category

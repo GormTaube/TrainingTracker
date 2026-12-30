@@ -17,6 +17,7 @@ final class HealthService {
 
     private static let share = BodySync.sampleTypes.union([HKObjectType.workoutType()])
     private static let read = Set<HKObjectType>(BodySync.sampleTypes)
+        .union([HKCharacteristicType(.biologicalSex), HKCharacteristicType(.dateOfBirth)])
 
     /// Something on the list was never asked for (connected before the weight sync existed).
     func hasMoreToAsk() async -> Bool {
@@ -34,6 +35,20 @@ final class HealthService {
             return false
         }
         return isConnected
+    }
+
+    /// Sex and year of birth for the strength comparison, where nothing is filled in yet.
+    func fillProfile() {
+        guard isAvailable else { return }
+        let d = UserDefaults.standard
+        if LifterProfile.sex == nil, let sex = try? store.biologicalSex().biologicalSex {
+            if sex == .male { d.set(StrengthStandards.Sex.male.rawValue, forKey: LifterProfile.sexKey) }
+            if sex == .female { d.set(StrengthStandards.Sex.female.rawValue, forKey: LifterProfile.sexKey) }
+        }
+        if d.integer(forKey: LifterProfile.birthYearKey) == 0,
+           let year = try? store.dateOfBirthComponents().year {
+            d.set(year, forKey: LifterProfile.birthYearKey)
+        }
     }
 
     /// Saves a strength training workout from START to FINISH.

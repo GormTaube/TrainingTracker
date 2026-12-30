@@ -190,7 +190,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = WERKS;
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Fills in Tracking with your weight, height and lean body mass, also used for strength comparisons.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Fills in Tracking with your weight, height and lean body mass, and compares your lifts with people of your sex and age.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Saves your finished workouts and the body measurements you log to Apple Health.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Picks the gym you are at when you start a workout. Only used for gyms you have saved.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take pictures for your notes and progress. They stay in WERKS on this phone.";
@@ -227,7 +227,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = WERKS;
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Fills in Tracking with your weight, height and lean body mass, also used for strength comparisons.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Fills in Tracking with your weight, height and lean body mass, and compares your lifts with people of your sex and age.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Saves your finished workouts and the body measurements you log to Apple Health.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Picks the gym you are at when you start a workout. Only used for gyms you have saved.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take pictures for your notes and progress. They stay in WERKS on this phone.";

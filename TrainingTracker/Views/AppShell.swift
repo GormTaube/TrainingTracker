@@ -95,6 +95,7 @@ struct RootView: View {
         // was added or removed). Pages keep their own 16 pt gap to the edge, as in Figma.
         .ignoresSafeArea(.container, edges: .bottom)
         .preference(key: MenuOpenKey.self, value: menuOpen)
+        .onAppear { ExerciseLibrary.addIfEmpty(in: context) }
         // New weights from a scale or another app: at launch and each time the app comes back.
         .task(id: scenePhase) {
             if scenePhase == .active { await BodySync.shared.sync(in: context) }
