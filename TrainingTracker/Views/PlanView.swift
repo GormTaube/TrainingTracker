@@ -258,6 +258,13 @@ struct PlanLine: Identifiable {
         detail = "\(item.sets) x \(item.repsText)"
     }
 
+    /// One of a ready-made workout's exercises, before anything is made from it.
+    init(template item: SplitTemplate.Item) {
+        group = item.category
+        title = item.exercise
+        detail = "\(item.sets) x \(item.reps)"
+    }
+
     /// A logged exercise: working sets x the reps done most often.
     init(group logged: ExerciseGroup) {
         group = logged.exercise.category?.name
@@ -384,6 +391,7 @@ struct SplitPreviewView: View {
     @State private var confirmRemove = false
     @State private var showWizard = false
     @State private var added: PlanWorkout?
+    @State private var addingWorkout = false
     /// Set while the name card is up: true when the split is used after saving.
     @State private var naming: Bool?
     @State private var asking = false
@@ -444,6 +452,14 @@ struct SplitPreviewView: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear(perform: makeDraft)
         .navigationDestination(item: $added) { PlanWorkoutView(workout: $0, isNew: true) }
+        .overlay {
+            if addingWorkout, let draft {
+                AddWorkoutSheet(isPresented: $addingWorkout) { ready in
+                    withAnimation(CardMotion.open) { _ = ready.make(in: context, for: draft) }
+                    try? context.save()
+                } onOwn: { addWorkout(to: draft) }
+            }
+        }
         .overlay {
             if let thenUse = naming {
                 NotesCard(title: "Name your split", placeholder: "Name",
@@ -513,7 +529,7 @@ struct SplitPreviewView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    AddRow(title: "Add workout") { addWorkout(to: draft) }
+                    AddRow(title: "Add workout") { addingWorkout = true }
                 }
             }
             .padding(.top, 29)
@@ -777,6 +793,7 @@ struct PlanEditView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmStop = false
     @State private var opened: PlanWorkout?
+    @State private var addingWorkout = false
     @State private var dragging: PersistentIdentifier?
     @State private var dragOffset: CGFloat = 0
     @State private var dragPoint: CGPoint = .zero
@@ -865,6 +882,14 @@ struct PlanEditView: View {
         .animation(CardMotion.open, value: onTrash)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(item: $opened) { PlanWorkoutView(workout: $0, isNew: true) }
+        .overlay {
+            if addingWorkout {
+                AddWorkoutSheet(isPresented: $addingWorkout) { ready in
+                    withAnimation(CardMotion.open) { _ = ready.make(in: context, for: plan) }
+                    try? context.save()
+                } onOwn: { addWorkout() }
+            }
+        }
         .sensoryFeedback(.impact, trigger: dragging) { _, new in new != nil }
         .sensoryFeedback(.impact(weight: .heavy), trigger: overTrash) { _, new in new }
         .onDisappear {
@@ -925,7 +950,10 @@ struct PlanEditView: View {
                     .offset(y: offset(index: index, lifted: lifted, list: list))
                     .simultaneousGesture(lift(workout, index: index, count: list.count))
             }
-            AddRow(title: "Add workout", action: addWorkout)
+            AddRow(title: "Add workout") {
+                finishRemoval()
+                addingWorkout = true
+            }
                 .padding(.top, 22)
         }
     }

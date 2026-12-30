@@ -22,6 +22,8 @@ struct ActiveWorkoutView: View {
     @State private var showPicker = false
     /// The add-exercise sheet that opened with the workout, before anything was picked.
     @State private var starting = false
+    /// Ready-made workouts are offered while the workout is empty as the sheet opens.
+    @State private var offersReady = false
     @State private var picked: LogTarget?
     @State private var logging: LogTarget?
     @State private var showTimer = false
@@ -138,7 +140,10 @@ struct ActiveWorkoutView: View {
             .sensoryFeedback(.impact, trigger: dragging) { _, new in new != nil }
 
             // Figma: 80 pt circle at x 297, y 756 with a 40 pt plus.
-            Button { showPicker = true } label: {
+            Button {
+                offersReady = workout.sets.isEmpty && workout.entries.isEmpty
+                showPicker = true
+            } label: {
                 IconView(.plus)
                     .foregroundStyle(Theme.paper)
                     .frame(width: 80, height: 80)
@@ -200,6 +205,14 @@ struct ActiveWorkoutView: View {
                     picked = nil
                 }
                 .cancelling(starting ? onCancel : nil)
+                .offering(offered) { pick in
+                    starting = false
+                    switch pick {
+                    case .planned(let planned): workout.fill(from: planned, in: context)
+                    case .ready(let ready): workout.fill(from: ready, in: context)
+                    }
+                    try? context.save()
+                }
             }
         }
         .overlay {
@@ -255,9 +268,17 @@ struct ActiveWorkoutView: View {
             if workout.sets.isEmpty && workout.entries.isEmpty && !Self.pickerShown.contains(id) {
                 Self.pickerShown.insert(id)
                 starting = true
+                offersReady = true
                 showPicker = true
             }
         }
+    }
+
+    /// The plan's own workouts for the top of the ready-made list; nil when it isn't offered.
+    private var offered: [PlanWorkout]? {
+        guard offersReady else { return nil }
+        guard let plan = plans.first else { return [] }
+        return plan.orderedWorkouts.filter { !$0.items.isEmpty }
     }
 
     /// One exercise: tap to open, swipe for Swap and Delete, long press to move.

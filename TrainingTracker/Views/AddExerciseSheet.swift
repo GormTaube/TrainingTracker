@@ -16,6 +16,10 @@ struct AddExerciseSheet: View {
     /// Set when the sheet opened by starting a workout: the X (or a tap beside it) calls the
     /// workout off instead of closing onto an empty one (Gorm, 30 Dec).
     var onCancel: (() -> Void)? = nil
+    /// Set for an empty workout: a pill at the bottom opens the ready-made workouts, with these of
+    /// the plan's own first (Gorm, 30 Dec).
+    var planned: [PlanWorkout]? = nil
+    var onReadyMade: (ReadyMadePick) -> Void = { _ in }
     /// "Add exercise", or "Swap exercise" when picking a stand-in for today.
     var title = "Add exercise"
     /// The exercise being swapped out: the sheet opens on its muscle group, closest matches first.
@@ -30,6 +34,8 @@ struct AddExerciseSheet: View {
     /// Search takes over the title row (Gorm, 30 Dec), as on the Exercises page.
     @State private var searching = false
     @State private var query = ""
+    /// The ready-made workouts stand in for the exercises; the X goes back to them.
+    @State private var browsing = false
     @FocusState private var searchFocused: Bool
 
     /// Figma: the sheet's top edge at y 132.
@@ -84,17 +90,19 @@ struct AddExerciseSheet: View {
                         .onAppear { searchFocused = true }
                         .padding(.leading, 8)
                 } else {
-                    Text(title).type(.mono(16))
+                    Text(browsing ? "Ready-made workouts" : title).type(.mono(16))
                 }
                 Spacer(minLength: 8)
-                if !searching {
+                if !searching && !browsing {
                     IconButton(.search, label: "Search") {
                         withAnimation(CardMotion.open) { searching = true; open = nil }
                     }
                     .padding(.trailing, 8)
                 }
-                IconButton(.close, label: searching ? "Close search" : "Close") {
-                    if searching {
+                IconButton(.close, label: closeLabel) {
+                    if browsing {
+                        withAnimation(CardMotion.open) { browsing = false }
+                    } else if searching {
                         searchFocused = false
                         withAnimation(CardMotion.open) { searching = false; open = nil }
                         query = ""
@@ -108,51 +116,79 @@ struct AddExerciseSheet: View {
             .padding(.top, 32)
             .buildIn(0, shown: shown)
 
-            if !searching {
-                chips
-                    .padding(.top, 45)
-                    .buildIn(1, shown: shown)
-            }
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if searching {
-                        ForEach(hits) { row($0) }
-                        if hits.isEmpty {
-                            Text("No exercise matches \u{201C}\(trimmed)\u{201D}.")
-                                .paragraph(.rounded(16))
-                                .opacity(0.6)
-                                .padding(.vertical, 12)
-                        }
-                    } else if filter == nil && !yours.isEmpty {
-                        label("Used before")
-                        ForEach(yours) { row($0) }
-                        label("All others").padding(.top, 24)
-                        ForEach(others) { row($0) }
-                    } else {
-                        ForEach(exercises) { row($0) }
-                    }
-                    Button { showNew = true } label: {
-                        HStack(spacing: 8) {
-                            IconView(.plus, size: 16)
-                            Text("New exercise").type(.rounded(12))
-                        }
-                        .frame(height: 40)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .opacity(open == nil ? 1 : 0.4)
-                    .padding(.top, 8)
+            if browsing {
+                ReadyMadeList(planned: planned ?? [], action: "Start this workout") { pick in
+                    onReadyMade(pick)
+                    close()
                 }
-                .padding(.top, 36)
-                .padding(.bottom, 48 + Theme.bottomInset)
+                .transition(.opacity)
+            } else {
+                exerciseContent
             }
-            .scrollFade()
-            .scrollIndicators(.hidden)
-            .buildIn(2, shown: shown)
         }
         .padding(.horizontal, 32)
         .foregroundStyle(Theme.paper)
+    }
+
+    private var closeLabel: String {
+        if searching { return "Close search" }
+        return browsing ? "Back to exercises" : "Close"
+    }
+
+    /// Chips, the exercises, and for an empty workout the way to the ready-made ones.
+    @ViewBuilder private var exerciseContent: some View {
+        if !searching {
+            chips
+                .padding(.top, 45)
+                .buildIn(1, shown: shown)
+        }
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if searching {
+                    ForEach(hits) { row($0) }
+                    if hits.isEmpty {
+                        Text("No exercise matches \u{201C}\(trimmed)\u{201D}.")
+                            .paragraph(.rounded(16))
+                            .opacity(0.6)
+                            .padding(.vertical, 12)
+                    }
+                } else if filter == nil && !yours.isEmpty {
+                    label("Used before")
+                    ForEach(yours) { row($0) }
+                    label("All others").padding(.top, 24)
+                    ForEach(others) { row($0) }
+                } else {
+                    ForEach(exercises) { row($0) }
+                }
+                Button { showNew = true } label: {
+                    HStack(spacing: 8) {
+                        IconView(.plus, size: 16)
+                        Text("New exercise").type(.rounded(12))
+                    }
+                    .frame(height: 40)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .opacity(open == nil ? 1 : 0.4)
+                .padding(.top, 8)
+            }
+            .padding(.top, 36)
+            .padding(.bottom, planned != nil && !searching ? 8 : 48 + Theme.bottomInset)
+        }
+        .scrollFade()
+        .scrollIndicators(.hidden)
+        .buildIn(2, shown: shown)
+
+        if planned != nil && !searching {
+            Button("Ready-made workout") {
+                withAnimation(CardMotion.open) { browsing = true; open = nil }
+            }
+            .buttonStyle(PillButtonStyle(foreground: Theme.paper, outlined: true))
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+            .buildIn(3, shown: shown)
+        }
     }
 
     // MARK: Chips
@@ -378,6 +414,14 @@ extension AddExerciseSheet {
 }
 
 extension AddExerciseSheet {
+    /// Offers the ready-made workouts, the plan's own first (nil: not offered).
+    func offering(_ planned: [PlanWorkout]?, onPick: @escaping (ReadyMadePick) -> Void) -> AddExerciseSheet {
+        var copy = self
+        copy.planned = planned
+        copy.onReadyMade = onPick
+        return copy
+    }
+
     /// The X calls the workout off (nil: it only closes the sheet).
     func cancelling(_ action: (() -> Void)?) -> AddExerciseSheet {
         var copy = self
